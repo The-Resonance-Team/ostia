@@ -1,0 +1,1651 @@
+{
+  "_provenance": {
+    "baseline": {
+      "repository": "xirothedev/hub",
+      "sha": "c73fb6313f0037290c0f4356d7d383545aa036d6"
+    },
+    "sources": [
+      "control/docs/access-flows/catalog.yaml",
+      "control/docs/access-flows/policies.yaml",
+      "control/api/src/flows/flow-policy.ts",
+      "control/api/src/flows/flow-config.ts",
+      "control/api/src/providers/provider-catalog.ts",
+      "packages/control-contracts/src/index.ts"
+    ],
+    "generatedBy": "scripts/migration/wave0-flow-policy.mjs",
+    "note": "Flow states are resolved from the YAML, not read from a database. retired is empty at this baseline."
+  },
+  "policyRevision": 2,
+  "counts": {
+    "catalogFlows": 66,
+    "providerFlows": 64,
+    "otherFlows": 2,
+    "providers": 17,
+    "enabled": 4,
+    "disabled": 62,
+    "retired": 0,
+    "explicitPolicyEntries": 6,
+    "pathOverrides": 1,
+    "retiredEntries": 0,
+    "qaOverrides": 3,
+    "mismatches": 3
+  },
+  "flows": [
+    {
+      "id": "ai.inference",
+      "provider": "ai",
+      "service": "inference",
+      "profile": "",
+      "yaml": {
+        "source": "explicit",
+        "status": "disabled",
+        "reason": "Enable after a scoped inference handler and account-scoped quota evidence are available."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Enable after a scoped inference handler and account-scoped quota evidence are available.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Enable after a scoped inference handler and account-scoped quota evidence are available.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "aws.dynamodb.single-native",
+      "provider": "aws",
+      "service": "dynamodb",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "aws.ebs.single-control",
+      "provider": "aws",
+      "service": "ebs",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "aws.ec2.single-control",
+      "provider": "aws",
+      "service": "ec2",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "aws.lambda.single-native",
+      "provider": "aws",
+      "service": "lambda",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "aws.rds.single-native",
+      "provider": "aws",
+      "service": "rds",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "aws.s3.single-native",
+      "provider": "aws",
+      "service": "s3",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "azure.ai-services.single-control",
+      "provider": "azure",
+      "service": "ai-services",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "azure.app-service.single-control",
+      "provider": "azure",
+      "service": "app-service",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "azure.container-apps.single-control",
+      "provider": "azure",
+      "service": "container-apps",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "azure.functions.single-native",
+      "provider": "azure",
+      "service": "functions",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "azure.openai.single-control",
+      "provider": "azure",
+      "service": "openai",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "azure.virtual-machines.single-control",
+      "provider": "azure",
+      "service": "virtual-machines",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "cloudflare.d1.single-control",
+      "provider": "cloudflare",
+      "service": "d1",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {
+          "existing-database": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          },
+          "new-database": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          }
+        }
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {
+          "existing-database": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          },
+          "new-database": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          }
+        }
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "cloudflare.dns-cdn.single-native",
+      "provider": "cloudflare",
+      "service": "dns-cdn",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "cloudflare.email-routing.single-control",
+      "provider": "cloudflare",
+      "service": "email-routing",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "cloudflare.queues.single-control",
+      "provider": "cloudflare",
+      "service": "queues",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {
+          "existing-queue": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          },
+          "new-queue": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          }
+        }
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {
+          "existing-queue": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          },
+          "new-queue": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          }
+        }
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "cloudflare.r2.single-native",
+      "provider": "cloudflare",
+      "service": "r2",
+      "profile": "single-native",
+      "yaml": {
+        "source": "explicit",
+        "status": "enabled",
+        "reason": null
+      },
+      "runtime": {
+        "status": "enabled",
+        "reason": null,
+        "paths": {
+          "existing-bucket": {
+            "status": "enabled",
+            "reason": null
+          },
+          "new-bucket": {
+            "status": "disabled",
+            "reason": "This provisioning path needs measured R2 allowance."
+          }
+        }
+      },
+      "qaRuntime": {
+        "status": "enabled",
+        "reason": null,
+        "paths": {
+          "existing-bucket": {
+            "status": "enabled",
+            "reason": null
+          },
+          "new-bucket": {
+            "status": "disabled",
+            "reason": "This provisioning path needs measured R2 allowance."
+          }
+        }
+      },
+      "matrixServices": [
+        "live read",
+        "verify",
+        "grant",
+        "provision"
+      ]
+    },
+    {
+      "id": "cloudflare.vectorize.single-control",
+      "provider": "cloudflare",
+      "service": "vectorize",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "cloudflare.workers-ai.single-control",
+      "provider": "cloudflare",
+      "service": "workers-ai",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "cloudflare.workers-kv.single-control",
+      "provider": "cloudflare",
+      "service": "workers-kv",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {
+          "existing-namespace": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          },
+          "new-namespace": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          }
+        }
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {
+          "existing-namespace": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          },
+          "new-namespace": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          }
+        }
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "cloudflare.workers-logs.single-control",
+      "provider": "cloudflare",
+      "service": "workers-logs",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "cloudflare.workers.single-control",
+      "provider": "cloudflare",
+      "service": "workers",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "context7.documentation.balanced-control",
+      "provider": "context7",
+      "service": "documentation",
+      "profile": "balanced-control",
+      "yaml": {
+        "source": "explicit",
+        "status": "enabled",
+        "reason": null
+      },
+      "runtime": {
+        "status": "enabled",
+        "reason": null,
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Only the Cloudflare R2 Flow is available during local QA.",
+        "paths": {}
+      },
+      "matrixServices": [
+        "live read",
+        "collector"
+      ]
+    },
+    {
+      "id": "firecrawl.agent.single-control",
+      "provider": "firecrawl",
+      "service": "agent",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "firecrawl.search.balanced-control",
+      "provider": "firecrawl",
+      "service": "search",
+      "profile": "balanced-control",
+      "yaml": {
+        "source": "explicit",
+        "status": "enabled",
+        "reason": null
+      },
+      "runtime": {
+        "status": "enabled",
+        "reason": null,
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Only the Cloudflare R2 Flow is available during local QA.",
+        "paths": {}
+      },
+      "matrixServices": [
+        "live read",
+        "collector"
+      ]
+    },
+    {
+      "id": "github.actions.single-control",
+      "provider": "github",
+      "service": "actions",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "google-cloud.cloud-functions.single-native",
+      "provider": "google-cloud",
+      "service": "cloud-functions",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "google-cloud.cloud-logging.single-control",
+      "provider": "google-cloud",
+      "service": "cloud-logging",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "google-cloud.cloud-monitoring.single-control",
+      "provider": "google-cloud",
+      "service": "cloud-monitoring",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "google-cloud.cloud-run.single-native",
+      "provider": "google-cloud",
+      "service": "cloud-run",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "google-cloud.cloud-sql.single-native",
+      "provider": "google-cloud",
+      "service": "cloud-sql",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "google-cloud.cloud-storage.single-native",
+      "provider": "google-cloud",
+      "service": "cloud-storage",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "google-cloud.cloud-tasks.single-native",
+      "provider": "google-cloud",
+      "service": "cloud-tasks",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "google-cloud.compute-engine.single-control",
+      "provider": "google-cloud",
+      "service": "compute-engine",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "google-cloud.firestore.single-control",
+      "provider": "google-cloud",
+      "service": "firestore",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "google-cloud.persistent-disk.single-control",
+      "provider": "google-cloud",
+      "service": "persistent-disk",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "google-cloud.pubsub.single-native",
+      "provider": "google-cloud",
+      "service": "pubsub",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "google-cloud.spanner.single-native",
+      "provider": "google-cloud",
+      "service": "spanner",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "google-cloud.vertex-ai.single-control",
+      "provider": "google-cloud",
+      "service": "vertex-ai",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "grafana-cloud.stacks.single-native",
+      "provider": "grafana-cloud",
+      "service": "stacks",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "mcp.remote-oauth",
+      "provider": "mcp",
+      "service": "remote-oauth",
+      "profile": "",
+      "yaml": {
+        "source": "explicit",
+        "status": "enabled",
+        "reason": null
+      },
+      "runtime": {
+        "status": "enabled",
+        "reason": null,
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Only the Cloudflare R2 Flow is available during local QA.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "mongodb-atlas.database.single-native",
+      "provider": "mongodb-atlas",
+      "service": "database",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "neon.postgres.single-native",
+      "provider": "neon",
+      "service": "postgres",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "oracle-cloud.autonomous-database.single-native",
+      "provider": "oracle-cloud",
+      "service": "autonomous-database",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "oracle-cloud.block-storage.single-control",
+      "provider": "oracle-cloud",
+      "service": "block-storage",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "oracle-cloud.compute.single-control",
+      "provider": "oracle-cloud",
+      "service": "compute",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "oracle-cloud.monitoring.single-control",
+      "provider": "oracle-cloud",
+      "service": "monitoring",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "oracle-cloud.mysql.single-native",
+      "provider": "oracle-cloud",
+      "service": "mysql",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "oracle-cloud.network.single-control",
+      "provider": "oracle-cloud",
+      "service": "network",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "oracle-cloud.nosql.single-control",
+      "provider": "oracle-cloud",
+      "service": "nosql",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {
+          "existing-table": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          },
+          "new-table": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          }
+        }
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {
+          "existing-table": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          },
+          "new-table": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          }
+        }
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "oracle-cloud.notifications.single-control",
+      "provider": "oracle-cloud",
+      "service": "notifications",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "oracle-cloud.object-storage.single-control",
+      "provider": "oracle-cloud",
+      "service": "object-storage",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {
+          "existing-bucket": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          },
+          "new-bucket": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          }
+        }
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {
+          "existing-bucket": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          },
+          "new-bucket": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          }
+        }
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "resend.email.balanced-control",
+      "provider": "resend",
+      "service": "email",
+      "profile": "balanced-control",
+      "yaml": {
+        "source": "explicit",
+        "status": "disabled",
+        "reason": "Requires verified independent quota pools and equivalent sender grants."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Requires verified independent quota pools and equivalent sender grants.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Requires verified independent quota pools and equivalent sender grants.",
+        "paths": {}
+      },
+      "matrixServices": [
+        "write",
+        "collector"
+      ]
+    },
+    {
+      "id": "resend.email.single-native",
+      "provider": "resend",
+      "service": "email",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "sentry.projects.single-control",
+      "provider": "sentry",
+      "service": "projects",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "supabase.edge-functions.single-control",
+      "provider": "supabase",
+      "service": "edge-functions",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "supabase.postgres.single-native",
+      "provider": "supabase",
+      "service": "postgres",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "supabase.storage.single-control",
+      "provider": "supabase",
+      "service": "storage",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {
+          "existing-bucket": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          },
+          "new-bucket": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          }
+        }
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {
+          "existing-bucket": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          },
+          "new-bucket": {
+            "status": "disabled",
+            "reason": "Flow needs a verified issuance and operation contract."
+          }
+        }
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "turso.database.single-native",
+      "provider": "turso",
+      "service": "database",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "upstash.qstash.single-control",
+      "provider": "upstash",
+      "service": "qstash",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "upstash.redis.single-native",
+      "provider": "upstash",
+      "service": "redis",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "upstash.vector.single-native",
+      "provider": "upstash",
+      "service": "vector",
+      "profile": "single-native",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "vercel.deployments.single-control",
+      "provider": "vercel",
+      "service": "deployments",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "vercel.notifications.single-control",
+      "provider": "vercel",
+      "service": "notifications",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    },
+    {
+      "id": "vercel.observability.single-control",
+      "provider": "vercel",
+      "service": "observability",
+      "profile": "single-control",
+      "yaml": {
+        "source": "default",
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract."
+      },
+      "runtime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "qaRuntime": {
+        "status": "disabled",
+        "reason": "Flow needs a verified issuance and operation contract.",
+        "paths": {}
+      },
+      "matrixServices": []
+    }
+  ],
+  "retired": [],
+  "mismatches": [
+    {
+      "kind": "qa-override",
+      "flow": "context7.documentation.balanced-control",
+      "runtime": "enabled",
+      "qaRuntime": "disabled",
+      "reason": "Only the Cloudflare R2 Flow is available during local QA."
+    },
+    {
+      "kind": "qa-override",
+      "flow": "firecrawl.search.balanced-control",
+      "runtime": "enabled",
+      "qaRuntime": "disabled",
+      "reason": "Only the Cloudflare R2 Flow is available during local QA."
+    },
+    {
+      "kind": "qa-override",
+      "flow": "mcp.remote-oauth",
+      "runtime": "enabled",
+      "qaRuntime": "disabled",
+      "reason": "Only the Cloudflare R2 Flow is available during local QA."
+    }
+  ]
+}

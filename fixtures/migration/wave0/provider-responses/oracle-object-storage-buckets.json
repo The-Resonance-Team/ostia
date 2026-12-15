@@ -1,0 +1,9 @@
+[
+  {
+    "name": "fixture-bucket",
+    "namespace": "fixturenamespace",
+    "compartmentId": "ocid1.compartment.oc1..fixture0000000000000000000000000000000000000000000000",
+    "etag": "fixture-etag",
+    "timeCreated": "2026-01-01T00:00:00.000Z"
+  }
+]

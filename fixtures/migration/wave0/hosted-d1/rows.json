@@ -1,0 +1,316 @@
+{
+  "_provenance": {
+    "repository": "xirothedev/hub",
+    "sha": "c73fb6313f0037290c0f4356d7d383545aa036d6",
+    "source": "control/state/migrations/*.sql applied to in-memory SQLite",
+    "generatedBy": "scripts/migration/wave0-fixtures.mjs",
+    "redaction": "Every row is invented: fixture labels, zero-padded IDs, and ciphertext placeholders. No production row was read."
+  },
+  "tables": {
+    "access_keys": {
+      "columns": [
+        "id",
+        "digest",
+        "record",
+        "created_at",
+        "expires_at",
+        "revoked_at"
+      ],
+      "rows": [
+        {
+          "id": "fixture-key-id",
+          "digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "record": "{\"key\":{\"id\":\"fixture-key-id\",\"label\":\"Fixture key\",\"type\":\"gateway\",\"operation\":\"search\",\"catalogId\":\"firecrawl.search.balanced-control\",\"accounts\":[],\"allAccounts\":true,\"createdAt\":\"2026-12-16T00:00:00.000Z\",\"expiresAt\":\"2026-12-17T00:00:00.000Z\",\"revokedAt\":null}}",
+          "created_at": "2026-12-16T00:00:00.000Z",
+          "expires_at": "2026-12-17T00:00:00.000Z",
+          "revoked_at": null
+        },
+        {
+          "id": "fixture-r2-key-id",
+          "digest": null,
+          "record": "{\"key\":{\"id\":\"fixture-r2-key-id\",\"label\":\"Fixture R2 key\",\"type\":\"r2\",\"account\":\"default\",\"bucket\":\"fixture-bucket\",\"jurisdiction\":\"default\",\"permission\":\"read\",\"catalogId\":\"cloudflare.r2.single-native\",\"createdAt\":\"2026-12-16T00:00:00.000Z\",\"expiresAt\":\"2026-12-17T00:00:00.000Z\",\"revokedAt\":null},\"providerToken\":{\"accountId\":\"0123456789abcdef0123456789abcdef\",\"tokenId\":\"fixture-native-token-id\"}}",
+          "created_at": "2026-12-16T00:00:00.000Z",
+          "expires_at": "2026-12-17T00:00:00.000Z",
+          "revoked_at": null
+        }
+      ]
+    },
+    "collector_runs": {
+      "columns": [
+        "id",
+        "last_attempt_at",
+        "last_success_at",
+        "last_error_at",
+        "last_error"
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "last_attempt_at": "2026-12-16T00:00:00.000Z",
+          "last_success_at": "2026-12-16T00:00:00.000Z",
+          "last_error_at": null,
+          "last_error": null
+        }
+      ]
+    },
+    "control_changes": {
+      "columns": [
+        "id",
+        "category",
+        "subject",
+        "before_value",
+        "after_value",
+        "actor",
+        "created_at"
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "category": "flow-policy",
+          "subject": "firecrawl.search.balanced-control",
+          "before_value": "disabled",
+          "after_value": "enabled",
+          "actor": "fixture-operator",
+          "created_at": "2026-12-16T00:00:00.000Z"
+        }
+      ]
+    },
+    "control_records": {
+      "columns": [
+        "collection",
+        "key",
+        "version",
+        "value",
+        "changed_at"
+      ],
+      "rows": [
+        {
+          "collection": "key-retirements",
+          "key": "fixture-r2-key-id",
+          "version": 1,
+          "value": "{\"retryAt\":1765843260000,\"failed\":false}",
+          "changed_at": 1765843200
+        },
+        {
+          "collection": "mcp-authorizations",
+          "key": "00000000-0000-4000-8000-00000000000b",
+          "version": 0,
+          "value": "{\"id\":\"00000000-0000-4000-8000-00000000000b\",\"clientId\":\"fixture-client-id\",\"clientName\":\"Fixture MCP Client\",\"subject\":\"fixture-operator\",\"level\":\"read\",\"services\":[{\"provider\":\"cloudflare\",\"capability\":\"storage\",\"fullAccounts\":true,\"accountIds\":[]}],\"createdAt\":\"2026-12-16T00:00:00.000Z\",\"revokedAt\":null}",
+          "changed_at": 1765843200
+        }
+      ]
+    },
+    "credentials": {
+      "columns": [
+        "provider",
+        "account_id",
+        "capability",
+        "field",
+        "ciphertext"
+      ],
+      "rows": [
+        {
+          "provider": "cloudflare",
+          "account_id": "00000000-0000-4000-8000-00000000000a",
+          "capability": "notifications",
+          "field": "cloudflareApiToken",
+          "ciphertext": "v2.fixture.not-a-real-envelope"
+        },
+        {
+          "provider": "oracle-cloud",
+          "account_id": "default",
+          "capability": "storage",
+          "field": "oraclePrivateKey",
+          "ciphertext": "v2.fixture.not-a-real-envelope"
+        }
+      ]
+    },
+    "exhausted_quotas": {
+      "columns": [
+        "provider",
+        "account_id",
+        "capability",
+        "until"
+      ],
+      "rows": [
+        {
+          "provider": "resend",
+          "account_id": "default",
+          "capability": "notifications",
+          "until": 1765929600
+        }
+      ]
+    },
+    "health_observations": {
+      "columns": [
+        "id",
+        "component",
+        "status",
+        "summary",
+        "checked_at"
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "component": "proxy",
+          "status": "healthy",
+          "summary": "fixture observation",
+          "checked_at": "2026-12-16T00:00:00.000Z"
+        }
+      ]
+    },
+    "provider_accounts": {
+      "columns": [
+        "provider",
+        "id",
+        "label",
+        "note",
+        "email"
+      ],
+      "rows": [
+        {
+          "provider": "cloudflare",
+          "id": "00000000-0000-4000-8000-00000000000a",
+          "label": "fixture-account",
+          "note": null,
+          "email": "fixture@example.com"
+        },
+        {
+          "provider": "resend",
+          "id": "default",
+          "label": "default",
+          "note": "fixture account",
+          "email": null
+        }
+      ]
+    },
+    "quota_counts": {
+      "columns": [
+        "provider",
+        "account_id",
+        "capability",
+        "window_start",
+        "used"
+      ],
+      "rows": [
+        {
+          "provider": "cloudflare",
+          "account_id": "00000000-0000-4000-8000-00000000000a",
+          "capability": "notifications",
+          "window_start": 1765843200,
+          "used": 12
+        }
+      ]
+    },
+    "quota_limit_baseline": {
+      "columns": [
+        "subject",
+        "quota_limit"
+      ],
+      "rows": [
+        {
+          "subject": "cloudflare:notifications:default",
+          "quota_limit": "100"
+        }
+      ]
+    },
+    "quota_observations": {
+      "columns": [
+        "provider",
+        "account",
+        "capability",
+        "bucket",
+        "observed_at",
+        "headroom",
+        "used",
+        "quota_limit",
+        "measurement"
+      ],
+      "rows": [
+        {
+          "provider": "cloudflare",
+          "account": "default",
+          "capability": "notifications",
+          "bucket": "monthly",
+          "observed_at": "2026-12-16T00:00:00.000Z",
+          "headroom": 42.5,
+          "used": 88,
+          "quota_limit": 100,
+          "measurement": "{\"source\":\"fixture\"}"
+        }
+      ]
+    },
+    "quota_window": {
+      "columns": [
+        "id",
+        "started_at"
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "started_at": 1765843200
+        }
+      ]
+    },
+    "routing_decisions": {
+      "columns": [
+        "id",
+        "provider",
+        "capability",
+        "reason",
+        "headroom_percent",
+        "outcome",
+        "detail",
+        "created_at",
+        "account",
+        "request_id",
+        "operation",
+        "final"
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "provider": "cloudflare",
+          "capability": "notifications",
+          "reason": "pinned",
+          "headroom_percent": 42.5,
+          "outcome": "sent",
+          "detail": "fixture decision",
+          "created_at": "2026-12-16T00:00:00.000Z",
+          "account": "default",
+          "request_id": "fixture-request-1",
+          "operation": "notify",
+          "final": 1
+        },
+        {
+          "id": 2,
+          "provider": "resend",
+          "capability": "notifications",
+          "reason": "fallback",
+          "headroom_percent": null,
+          "outcome": "failed",
+          "detail": "Provider quota rejected",
+          "created_at": "2026-12-16T00:05:00.000Z",
+          "account": "default",
+          "request_id": "fixture-request-2",
+          "operation": "notify",
+          "final": 1
+        }
+      ]
+    },
+    "routing_state": {
+      "columns": [
+        "id",
+        "pin",
+        "rotation"
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "pin": "cloudflare",
+          "rotation": 3
+        }
+      ]
+    }
+  }
+}

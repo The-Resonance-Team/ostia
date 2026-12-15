@@ -1,0 +1,20 @@
+{
+  "success": true,
+  "result": {
+    "buckets": [
+      {
+        "name": "fixture-bucket",
+        "creation_date": "2026-01-01T00:00:00.000Z",
+        "location": "apac",
+        "storage_class": "Standard"
+      }
+    ]
+  },
+  "result_info": {
+    "page": 1,
+    "per_page": 100,
+    "count": 1,
+    "total_count": 1,
+    "total_pages": 1
+  }
+}
