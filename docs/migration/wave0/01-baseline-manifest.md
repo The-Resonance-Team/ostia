@@ -15,6 +15,7 @@ Baseline inventory for the Control extraction from Hub to Ostia. This manifest c
 | Baseline SHA | c73fb6313f0037290c0f4356d7d383545aa036d6 |
 | Baseline date | 2026-12-16T00:55:23+07:00 |
 | Baseline subject | chore(openbot): back up the global skills and refresh the ai-job-search sync (#204) |
+| Baseline command | git -C /home/xiro/workspace/hub rev-parse HEAD |
 | Path scope | Every tracked path under control/ |
 | Manifest paths | 659 |
 | Drift reference | 651 paths under control/ at plan baseline 916c3e3c (2026-12-15) |
@@ -25,17 +26,20 @@ The plan baseline in the source plan is `916c3e3c`. The map says not to use it a
 ## Reproduce
 
 ```sh
+# Confirm the Hub checkout is at the baseline SHA
+git -C /home/xiro/workspace/hub rev-parse HEAD
+
 # Print the tracked path list from the pinned SHA
 node scripts/migration/wave0-baseline.mjs --paths
 
-# Verify this manifest against the pinned SHA (coverage, duplicates, columns)
+# Verify this manifest against the pinned SHA (coverage, duplicates, columns, counts, drift)
 node scripts/migration/wave0-baseline.mjs --check
 
 # Show the drift list against the plan baseline of 651 paths
 node scripts/migration/wave0-baseline.mjs --drift
 ```
 
-The script reads the Hub checkout from `HUB_DIR` and defaults to `/home/xiro/workspace/hub`. It does not write to the Hub checkout. `scripts/migration/wave0-plan-baseline.txt` holds the 651 paths from `916c3e3c`, extracted once through the GitHub trees API because that commit is not in the local Hub clone.
+The script reads the Hub checkout from `HUB_DIR` and defaults to `/home/xiro/workspace/hub`. It does not write to the Hub checkout. `--check` also verifies the count tables, section headers, baseline SHA and drift table against the rows and the plan baseline. `scripts/migration/wave0-plan-baseline.txt` holds the 651 paths from `916c3e3c`, extracted once through the GitHub trees API because that commit is not in the local Hub clone.
 
 ## Columns
 
