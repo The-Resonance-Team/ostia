@@ -1,0 +1,25 @@
+{
+  "id": "00000000-0000-4000-8000-00000000000b",
+  "clientId": "fixture-client-id",
+  "clientName": "Fixture MCP Client",
+  "subject": "fixture-operator",
+  "level": "read",
+  "services": [
+    {
+      "provider": "cloudflare",
+      "capability": "storage",
+      "fullAccounts": true,
+      "accountIds": []
+    },
+    {
+      "provider": "context7",
+      "capability": "ai",
+      "fullAccounts": false,
+      "accountIds": [
+        "00000000-0000-4000-8000-00000000000c"
+      ]
+    }
+  ],
+  "createdAt": "2026-12-16T00:00:00.000Z",
+  "revokedAt": null
+}

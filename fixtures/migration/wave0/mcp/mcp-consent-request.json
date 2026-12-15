@@ -1,0 +1,25 @@
+{
+  "level": "read",
+  "services": [
+    {
+      "provider": "cloudflare",
+      "capability": "storage",
+      "fullAccounts": true,
+      "accountIds": []
+    },
+    {
+      "provider": "context7",
+      "capability": "ai",
+      "fullAccounts": false,
+      "accountIds": [
+        "00000000-0000-4000-8000-00000000000c"
+      ]
+    }
+  ],
+  "client": {
+    "clientName": "Fixture MCP Client",
+    "redirectHost": "127.0.0.1",
+    "clientDomain": "fixture.example"
+  },
+  "handle": "fixture-oauth-handle-not-a-real-handle"
+}

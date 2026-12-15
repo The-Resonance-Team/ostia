@@ -1,0 +1,8 @@
+[
+  {
+    "database_id": "00000000-0000-4000-8000-000000000004",
+    "database_name": "fixture-cache",
+    "region": "ap-southeast-1",
+    "type": "regional"
+  }
+]

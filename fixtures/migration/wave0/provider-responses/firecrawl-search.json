@@ -1,0 +1,19 @@
+{
+  "success": true,
+  "id": "00000000-0000-4000-8000-000000000002",
+  "creditsUsed": 2,
+  "data": {
+    "web": [
+      {
+        "url": "https://example.dev/fixture/1",
+        "title": "Fixture result 1",
+        "description": "Synthetic search result."
+      },
+      {
+        "url": "https://example.dev/fixture/2",
+        "title": "Fixture result 2",
+        "description": "Synthetic search result."
+      }
+    ]
+  }
+}

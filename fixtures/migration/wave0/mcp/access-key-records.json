@@ -1,0 +1,42 @@
+[
+  {
+    "key": {
+      "id": "fixture-key-id",
+      "label": "Fixture search key",
+      "type": "gateway",
+      "operation": "search",
+      "accounts": [],
+      "allAccounts": true,
+      "catalogId": "firecrawl.search.balanced-control",
+      "createdAt": "2026-12-16T00:00:00.000Z",
+      "expiresAt": "2026-12-17T00:00:00.000Z",
+      "revokedAt": null
+    },
+    "allowed": [
+      {
+        "provider": "firecrawl",
+        "account": "default",
+        "identity": "fixture-identity"
+      }
+    ]
+  },
+  {
+    "key": {
+      "id": "fixture-r2-key-id",
+      "label": "Fixture R2 key",
+      "type": "r2",
+      "account": "default",
+      "bucket": "fixture-bucket",
+      "jurisdiction": "default",
+      "permission": "read",
+      "catalogId": "cloudflare.r2.single-native",
+      "createdAt": "2026-12-16T00:00:00.000Z",
+      "expiresAt": "2026-12-17T00:00:00.000Z",
+      "revokedAt": null
+    },
+    "providerToken": {
+      "accountId": "0123456789abcdef0123456789abcdef",
+      "tokenId": "fixture-native-token-id"
+    }
+  }
+]

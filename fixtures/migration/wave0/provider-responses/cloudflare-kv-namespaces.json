@@ -1,0 +1,17 @@
+{
+  "success": true,
+  "result": [
+    {
+      "id": "fixture00000000000000000000000000",
+      "title": "fixture-kv",
+      "supports_url_encoding": true
+    }
+  ],
+  "result_info": {
+    "page": 1,
+    "per_page": 100,
+    "count": 1,
+    "total_count": 1,
+    "total_pages": 1
+  }
+}

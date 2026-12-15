@@ -1,0 +1,11 @@
+[
+  {
+    "id": "fixture-project-id",
+    "ref": "fixtureproject000000",
+    "name": "fixture-project",
+    "region": "ap-southeast-1",
+    "organization_slug": "fixture-org",
+    "status": "ACTIVE_HEALTHY",
+    "created_at": "2026-01-01T00:00:00Z"
+  }
+]
