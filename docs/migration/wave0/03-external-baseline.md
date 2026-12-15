@@ -48,11 +48,11 @@ A subtree row covers every tracked path below it except paths listed separately.
 
 ## Counts
 
-### By kind (40 tracked items)
+### By kind (42 tracked items)
 
 | Kind | Items |
 | --- | --- |
-| Hub infrastructure in use | 30 |
+| Hub infrastructure in use | 32 |
 | product source | 7 |
 | upstream shared asset | 3 |
 
@@ -60,7 +60,7 @@ A subtree row covers every tracked path below it except paths listed separately.
 
 | Disposition | Items |
 | --- | --- |
-| stay | 21 |
+| stay | 23 |
 | replace | 9 |
 | port | 8 |
 | archive | 1 |
@@ -70,7 +70,7 @@ A subtree row covers every tracked path below it except paths listed separately.
 
 | Owner | Items |
 | --- | --- |
-| Platform | 36 |
+| Platform | 38 |
 | API/data | 3 |
 | Frontend | 1 |
 
@@ -154,15 +154,17 @@ Hub owns one OCI tenancy. Control uses the MySQL HeatWave data plane through the
 | [infra/homelab/cloudflared/](https://github.com/xirothedev/hub/tree/c73fb6313f0037290c0f4356d7d383545aa036d6/infra/homelab/cloudflared) | 20a3daa5caf9 | Hub infrastructure in use | stay | Platform | 5 tracked paths: Cloudflare tunnel unit, config examples and env template. |
 | [infra/homelab/stacks/cloudflared/compose.yaml](https://github.com/xirothedev/hub/blob/c73fb6313f0037290c0f4356d7d383545aa036d6/infra/homelab/stacks/cloudflared/compose.yaml) | 630df91965ae | Hub infrastructure in use | stay | Platform | Runs the tunnel container on xiroserver and pins the upstream cloudflared image by digest. |
 
-### 5. Client tooling config (MCP config, scripts) (8 items)
+### 5. Client tooling config (MCP config, scripts) (10 items)
 
-Hub renders MCP client configuration for its agent powers through `adapters/` and installs it with the `scripts/*agent-powers*` scripts. None of this is Control source; it is shared Hub agent tooling. The Control MCP registration itself is user-scoped and untracked (see the next table).
+Hub renders MCP client configuration for its agent powers through `adapters/` and installs it with `scripts/install-agent-powers.mjs`, which runs the `scripts/agent-powers/` engine; the build, validation, Kiro mirror and OpenCode rules plugin scripts are listed below. None of this is Control source; it is shared Hub agent tooling. The Control MCP registration itself is user-scoped and untracked (see the next table).
 
 | path/link | SHA | kind | disposition | owner | rationale |
 | --- | --- | --- | --- | --- | --- |
 | [adapters/opencode/](https://github.com/xirothedev/hub/tree/c73fb6313f0037290c0f4356d7d383545aa036d6/adapters/opencode) | 1690232f0d6f | Hub infrastructure in use | stay | Platform | Renders OpenCode MCP client config (`mcp.servers`) for agent powers; generic Hub tooling, not Control source. |
 | [adapters/claude-code/](https://github.com/xirothedev/hub/tree/c73fb6313f0037290c0f4356d7d383545aa036d6/adapters/claude-code) | d91ceea9d2d1 | Hub infrastructure in use | stay | Platform | Same renderer for Claude Code; generic. |
 | [adapters/pi/](https://github.com/xirothedev/hub/tree/c73fb6313f0037290c0f4356d7d383545aa036d6/adapters/pi) | e79423b30ad7 | Hub infrastructure in use | stay | Platform | Pi MCP bridge; generic. |
+| [adapters/codex/](https://github.com/xirothedev/hub/tree/c73fb6313f0037290c0f4356d7d383545aa036d6/adapters/codex) | 974e7d956f8a | Hub infrastructure in use | stay | Platform | Renders Codex custom-role TOML and per-power MCP profile fragments; generic Hub tooling, not Control source. |
+| [adapters/antigravity/](https://github.com/xirothedev/hub/tree/c73fb6313f0037290c0f4356d7d383545aa036d6/adapters/antigravity) | 2f5ad422e1ec | Hub infrastructure in use | stay | Platform | Renders Antigravity agent Markdown and MCP profile fragments; generic Hub tooling, not Control source. |
 | [scripts/install-agent-powers.mjs](https://github.com/xirothedev/hub/blob/c73fb6313f0037290c0f4356d7d383545aa036d6/scripts/install-agent-powers.mjs) | b04fa8084145 | Hub infrastructure in use | stay | Platform | Installs rendered powers and their MCP config into a client. |
 | [scripts/build-agent-powers.mjs](https://github.com/xirothedev/hub/blob/c73fb6313f0037290c0f4356d7d383545aa036d6/scripts/build-agent-powers.mjs) | be99f56b5f11 | Hub infrastructure in use | stay | Platform | Builds the power bundles. |
 | [scripts/validate-agent-powers.mjs](https://github.com/xirothedev/hub/blob/c73fb6313f0037290c0f4356d7d383545aa036d6/scripts/validate-agent-powers.mjs) | 1004b3cb70c3 | Hub infrastructure in use | stay | Platform | Validates power definitions and MCP references. |
@@ -180,7 +182,7 @@ These are part of the Control baseline but are not tracked Hub paths, so they ha
 | Cloudflare Access OIDC application for remote MCP | [control/mcp/README.md](https://github.com/xirothedev/hub/blob/c73fb6313f0037290c0f4356d7d383545aa036d6/control/mcp/README.md) | Hub infrastructure in use | replace | Platform | Remote MCP OAuth; Ostia needs its own application and secrets. |
 | OCI tenancy credentials, Vault secret, MySQL admin password and Terraform state | [infra/oracle-cloud/README.md](https://github.com/xirothedev/hub/blob/c73fb6313f0037290c0f4356d7d383545aa036d6/infra/oracle-cloud/README.md) | Hub infrastructure in use | stay | Platform | Secrets live outside the repo; shared Hub tenancy until Ostia has its own. |
 | control-proxy host and `cloudflared-control-proxy` deployment | [infra/ARCHITECTURE.md](https://github.com/xirothedev/hub/blob/c73fb6313f0037290c0f4356d7d383545aa036d6/infra/ARCHITECTURE.md) | Hub infrastructure in use | replace | Platform | Named in the diagram only; no tracked unit, compose file or config. |
-| GitHub Actions secrets and variables (`TURBO_TEAM`, `TURBO_TOKEN`, `CRON_SECRET`, Vercel tokens) | [.github/workflows/ci.yml](https://github.com/xirothedev/hub/blob/c73fb6313f0037290c0f4356d7d383545aa036d6/.github/workflows/ci.yml) | Hub infrastructure in use | replace | Platform | Repository-level CI and deploy secrets. |
+| GitHub Actions secrets and variables (`TURBO_TEAM`, `TURBO_TOKEN`) and deploy credentials (`CRON_SECRET`, Vercel deploy auth) | [.github/workflows/ci.yml](https://github.com/xirothedev/hub/blob/c73fb6313f0037290c0f4356d7d383545aa036d6/.github/workflows/ci.yml), [control/README.md](https://github.com/xirothedev/hub/blob/c73fb6313f0037290c0f4356d7d383545aa036d6/control/README.md) | Hub infrastructure in use | replace | Platform | CI remote-cache credentials plus the hosted deployment's scheduled-job and deploy secrets. |
 | OpenCode MCP client registration for the Control server | [control/mcp/README.md](https://github.com/xirothedev/hub/blob/c73fb6313f0037290c0f4356d7d383545aa036d6/control/mcp/README.md) | product source | port | API/data | User-scoped config, not tracked in Hub; Ostia should ship its own setup. |
 
 ## Items needing a Wave 1 decision
