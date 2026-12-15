@@ -1,476 +1,603 @@
 # Wave 0.2 - Provider x Service x operation matrix
 
-Baseline inventory of every Provider surface at the pinned Hub SHA: what the code implements, what the test environment actually exercises, and what the target policy asks for.
-
-## Baseline
+Baseline inventory of every Provider operation the Control center serves, the operations the target
+catalog proposes, and the state of each between them. This is the source of truth for later
+port/replace/retire decisions.
 
 | Field | Value |
 | --- | --- |
-| Ticket | The-Resonance-Team/ostia#3 (Wave 0.2, map #1) |
+| Ticket | The-Resonance-Team/ostia#3 (map #1) |
 | Owner | API/data |
 | Written | 2026-12-16 |
 | Source repository | xirothedev/hub |
-| Source checkout | /home/xiro/workspace/hub |
-| Source plan | docs/specs/provider-first-saas-rewrite.md (Wave 0, item 0.2) |
 | Baseline SHA | c73fb6313f0037290c0f4356d7d383545aa036d6 |
-| Baseline date | 2026-12-16T00:55:23+07:00 |
-| Baseline subject | chore(openbot): back up the global skills and refresh the ai-job-search sync (#204) |
-| Companion manifest | docs/migration/wave0/01-baseline-manifest.md (659 paths, dispositions reused here) |
-| Target policy | ADR 0016, control/docs/access-flows/catalog.yaml, control/docs/access-flows/policies.yaml (revision 2) |
-| Providers in scope | 17 |
-| Reproduce | see Reproduce at the end |
+| Source plan | docs/specs/provider-first-saas-rewrite.md (Wave 0.2) |
+| Target policy | ADR 0016, control/docs/access-flows/catalog.yaml, control/docs/access-flows/policies.yaml |
+| Manifest | docs/migration/wave0/01-baseline-manifest.md (659 paths) |
+| Providers | 17 (PROVIDERS in control/api/src/providers/provider-catalog.ts) |
+| Target services | 63 |
+| Target operations | 115 |
+| Matrix rows | 175 (status: config-only 98, live read 55, verify 2, write 8, provision 7, grant 1, collector 4) |
+| Dispositions | port 169, replace 6 |
+| Review queue | 105 rows |
 
-All evidence paths are relative to the Hub checkout at the baseline SHA. Dispositions and owners reuse the 659-path categorization of the Wave 0.1 manifest instead of redoing it: a row takes the disposition of its primary code path.
+## Scope and method
 
-## How to read this document
+The plan was written against Hub 916c3e3c; this inventory is pinned to c73fb631 (Wave 0.1 drift: 8 added, 0 removed, all Oracle Cloud surfaces inside Control).
 
-### The three states
+A row is one Provider x Service x operation. Services and operations come from the versioned target
+catalog (control/docs/access-flows/catalog.yaml); baseline-only operations (inventory, act, provision,
+verify, collector) are added where the code serves something the catalog does not name. Every row
+carries an evidence path to Hub code at the pinned SHA and to the test that exercises it, the
+disposition and owner from the Wave 0.1 manifest, and the HTTP route or MCP surface that reaches it.
 
-| State | Meaning | Sources |
-| --- | --- | --- |
-| Code baseline | What the pinned Hub code registers, renders and enforces right now. | control/api/src, control/mcp/src, control/proxy/src, control/state |
-| Test environment | What the automated suites actually exercise, with which doubles. | control/api/src/**/*.spec.ts, control/api/test, control/proxy/test, control/mcp/test |
-| Target policy | What the migrated product should enforce after cutover. | ADR 0016, catalog.yaml, policies.yaml |
+### Three states kept apart
 
-A row's evidence path shows which state it comes from: adapter and controller paths are code baseline; catalog.yaml and policies.yaml are target policy; the test column shows what the test environment covers.
+- Code baseline: what Hub code at c73fb631 actually implements, read from the adapters, registry,
+  controllers, MCP server, proxy and collectors.
+- Test environment: what the tests actually exercise. Contract tests run adapters against
+  emulated upstreams (control/api/test/support/fake-server.ts and fakes/), e2e tests drive the
+  Nest app with fake credentials, and UI e2e drives the dashboard with fixtures. No test reaches a
+  real Provider, and CONTROL_CLOUDFLARE_ONLY_QA=1 narrows the active Provider set to Cloudflare in QA.
+- Target policy: ADR 0016 plus the versioned catalog and policies. The catalog proposes 63
+  services; policies.yaml enables only four flows at this revision: cloudflare.r2.single-native
+  (new-bucket path disabled), firecrawl.search.balanced-control, context7.documentation.balanced-control
+  and mcp.remote-oauth. resend.email.balanced-control and ai.inference are disabled.
 
 ### Status vocabulary
 
 | Status | Meaning in this matrix |
 | --- | --- |
-| config-only | The Provider and Capability are registered from Credentials only (inventorySource: configuration); no Provider API call. |
-| live read | A read-only Provider call: resource inventory, search, documentation search, or a cache read. |
-| verify | The read-only access check behind POST /credentials-check and POST /credential-verifications. |
-| write | An Act depth that sends or changes something (email, KV put/delete, Redis set/delete, inference). |
-| provision | A Provision depth that creates or destroys a resource. |
-| grant | Key or authorization issuance, rotation or revocation (R2 native key, gateway key, MCP OAuth grant, AI inference key). |
-| collector | A quota collector that measures a Provider allowance. |
+| config-only | Only a credential or configuration adapter exists; no runtime operation is implemented. The generic adapter (api/credentials/credential-capability.adapter.ts) lists credential fields with unknown headroom. |
+| live read | A read-only call is implemented: an inventory (list) call, or a read action through act() (get, read, search). |
+| verify | An access verification call is implemented (verifyAccess). |
+| write | A mutating act() operation is implemented (put, set, delete, infer, send, publish). |
+| provision | A provision() create/destroy operation is implemented. |
+| grant | Key or Flow issuance is implemented (access keys, native R2 token, MCP OAuth). |
+| collector | A quota collector measures the Provider allowance. |
 
-### Test verdicts
+A target operation with no baseline handler is config-only and enters the review queue with a
+reason. write, provision, grant and verify are used only where the baseline code really
+implements that depth.
 
-| Verdict | Meaning |
+### Path legend
+
+Evidence paths are relative to the Hub root at c73fb631:
+
+| Prefix | Expands to |
 | --- | --- |
-| unit | An adapter spec against a stub fetch, or a registry spec. |
-| contract | A contract spec against a fake server or emulator (control/api/test/contract). |
-| e2e | An application e2e suite (control/api/test/*.e2e-spec.ts). |
-| policy | The flow catalog/policy e2e (control/api/test/flow-policy.e2e-spec.ts). |
-| generic | Only the shared credential-adapter registration spec covers the pair. |
-| none | No test; the row is in the review queue with a reason. |
-
-### Disposition and owner
-
-port, replace, retire and archive come from the Wave 0.1 manifest. Owners are the manifest owners: API/data, Frontend, QA, Platform, Docs, Product.
+| api/ | control/api/src/ |
+| api-test/ | control/api/test/ |
+| mcp/ | control/mcp/src/ |
+| mcp-test/ | control/mcp/test/ |
+| proxy/ | control/proxy/src/ |
+| proxy-test/ | control/proxy/test/ |
+| policy/ | control/docs/access-flows/ |
+| contracts/ | packages/control-contracts/src/ |
+| deploy/ | control/deploy/ |
+| ui/ | control/ui/src/ |
 
 ## Three-state comparison
 
-### Code baseline (pinned SHA)
+| Provider | Code baseline at c73fb631 | What the test environment exercises | Target policy (ADR 0016 + versioned catalog) |
+| --- | --- | --- | --- |
+| cloudflare | Specific adapters for AI, cache, compute, database (D1), network, queue, search, storage (R2) and notifications (Email Worker); provisioning for R2, D1, KV and Queues; native R2 key issuance. | contract/cloudflare (D1 create then inventory then destroy); its adapter specs; flows, network, provision, routing, settings e2e; UI provider-services. | 10 services; only cloudflare.r2.single-native is enabled (new-bucket path disabled); every other Flow is disabled by default. |
+| oracle-cloud | Specific adapters for network, database, storage, compute, monitoring and notifications (ONS publish); provisioning for NoSQL tables and Object Storage buckets. | contract/oracle-cloud (every served capability, two accounts, opc-next-page); its adapter specs; network, routing, settings and analytics e2e; UI oracle-cloud. | 9 services; no OCI Flow is enabled (defaults are disabled). |
+| vercel | Deployment inventory only; notifications and monitoring are credential-only. | contract/vercel; deployment adapter spec. | 3 services; all Flows disabled. |
+| firecrawl | Team credit inventory, search act and credit collector. | contract/firecrawl; search adapter spec; firecrawl collector spec. | 2 services; search balanced-control enabled, agent disabled. |
+| context7 | Teamspace inventory, documentation search act and usage collector. | contract/context7; AI adapter spec; provider-allowances (one ledger per verified teamspace). | 1 service; documentation balanced-control enabled. |
+| neon | Project inventory only. | contract/neon; project adapter spec. | 1 service; disabled. |
+| supabase | Project, bucket and edge-function inventory; storage bucket provisioning. | contract/supabase; three adapter specs. | 3 services; disabled. |
+| turso | Organization database inventory. | contract/turso; adapter spec. | 1 service; disabled. |
+| upstash | Redis, QStash and Vector inventory; Redis act; bandwidth collector. | contract/upstash; three adapter specs; upstash collector spec. | 3 services; disabled. |
+| resend | Email send and usage collector. | contract/resend; adapter spec; provider-allowances. | 1 service; both profiles disabled (balanced needs independent verified pools). |
+| aws | Cloud Control inventory for compute, storage and database. | cloud-inventory spec with an injected Cloud Control list; no contract test. | 6 services; disabled. |
+| google-cloud | Cloud Asset inventory for compute, storage, database, queue, ai and monitoring. | cloud-inventory spec with an injected fetch and a generated key. | 13 services; disabled. |
+| azure | ARM inventory for compute and ai. | cloud-inventory spec with an injected fetch. | 6 services; disabled. |
+| github | Workflow inventory and access verification. | contract/github; adapter spec. | 1 service; disabled. |
+| grafana-cloud | Stack inventory. | contract/grafana-cloud; adapter spec. | 1 service; disabled. |
+| mongodb-atlas | Cluster inventory with Digest auth. | contract/mongodb-atlas; adapter spec. | 1 service; disabled. |
+| sentry | Project inventory with Link pagination. | contract/sentry; adapter spec. | 1 service; disabled. |
 
-- Provider registry: 17 Providers, 10 Capabilities, 46 Provider x Capability pairs (control/api/src/providers/provider-catalog.ts).
-- Capability adapters: 39 Provider-specific inventory adapters, plus 3 notification adapters and 4 Credential-only pairs (cloudflare monitoring, vercel notifications, vercel monitoring, firecrawl ai).
-- Act depths on 8 Provider x Capability pairs, 12 operations: Cloudflare KV put/get/delete, Upstash Redis set/get/delete, Workers AI infer, Context7 documentation search, Firecrawl web search, and email send through Cloudflare Email, OCI ONS and Resend.
-- Provision depths, 7 kinds: Cloudflare D1 database, R2 bucket, KV namespace and Queue; Supabase Storage bucket; OCI NoSQL table and Object Storage bucket.
-- Dedicated verifyAccess: GitHub Actions only; every other remote adapter is verified by running its read-only inventory.
-- Quota collectors: 4 (Context7 ai, Firecrawl search, Resend notifications, Upstash cache).
-- Grants: native R2 keys, gateway keys for Web Search and Documentation Search, MCP OAuth grants. AI inference is catalogued but disabled and has no handler.
-- Data plane: a separate Bun TCP relay for MySQL (control/proxy), never on Vercel.
-
-### Test environment
-
-Contract suites (14 Providers): cloudflare (D1 create to inventory to destroy only), context7, firecrawl, github, grafana-cloud, mongodb-atlas, neon, oracle-cloud (storage, compute, network, database, monitoring and ONS), resend (send only), sentry, supabase (database, storage, functions), turso, upstash (Redis, QStash, Redis act), vercel.
-
-No contract suite for aws, google-cloud or azure: their three inventory adapters are covered only by control/api/src/capabilities/cloud-inventory/cloud-inventory.spec.ts.
-
-Doubles: in-process fake servers for cloudflare, context7, firecrawl, grafana-cloud, neon, oracle-cloud, sentry, supabase, turso and upstash (control/api/test/support/fakes); the emulate-server for github, mongoatlas, resend and vercel. Unit adapter specs use stub fetches. The e2e suites boot the real Nest app with temp data directories and replace Providers with fakes.
-
-Not exercised by the test environment: live Provider Credentials, Cloudflare services other than D1 in contract tests (R2, KV, Queues, Workers, Vectorize, Workers AI, zones, email), R2 token issue/rotate/revoke over HTTP, Supabase and OCI bucket provisioning, Resend domain inventory, the AWS/Google/Azure adapters against a Provider-shaped emulator, and the Docker MySQL proxy integration when Docker is absent (control/proxy/test/mysql.integration.test.ts is skipped).
-
-### Target policy
-
-ADR 0016 replaces Unified Search with a versioned access catalog: single-account Direct, balanced Direct, AI Inference and MCP authorization, each bounded by Provider, service, operation and approved account scope. Disabled and retired Flows have explicit lifecycle effects, and retired IDs stay reserved.
-
-- catalog.yaml (schemaVersion 1) covers 63 services across all 17 Providers. It defines three profiles (single-native, single-control, balanced-control) and two other Flows (mcp.remote-oauth, ai.inference).
-- policies.yaml (revision 2) defaults every Flow to disabled and every provisioning path to disabled.
-- Enabled: cloudflare.r2.single-native (existing-bucket only; new-bucket disabled), firecrawl.search.balanced-control, context7.documentation.balanced-control, mcp.remote-oauth.
-- Disabled with a reason: resend.email.balanced-control, ai.inference, and every provisioning path.
-- Retired: none yet.
-
-Only 3 direct bindings have executable handlers in the baseline (r2, search, documentation) plus MCP; every other catalog Flow is defined but disabled. The delta between target and code is therefore mostly handler work, not policy work.
-
-### Provider-by-Provider state
-
-Target services are the catalog service IDs; * marks a Flow enabled by policies revision 2.
-
-| Provider | Capabilities | Baseline handlers | Test coverage | Target services (catalog; * enabled) |
-| --- | --- | --- | --- | --- |
-| cloudflare | 10 | inventory all 10 (9 specific + 1 configuration); act cache, ai; provision D1, R2, KV, Queues; R2 native grant | contract D1 only; unit for most adapters; Vectorize inventory untested | r2*, d1, workers-kv, queues, workers, dns-cdn, email-routing, workers-logs, workers-ai, vectorize |
-| oracle-cloud | 6 | inventory all 6; ONS send; provision NoSQL table, Object Storage bucket | contract all served capabilities; unit for every adapter | notifications, network, autonomous-database, mysql, nosql, object-storage, block-storage, compute, monitoring |
-| vercel | 3 | inventory deployments; configuration only for notifications and observability | contract deployments; no adapter test for the two configuration pairs | deployments, notifications, observability |
-| firecrawl | 2 | inventory + act + collector for search; configuration only for agent | contract search; collector unit; no agent adapter test | search*, agent |
-| context7 | 1 | inventory, act and collector for documentation | contract inventory; act unit; collector through provider-allowances | documentation* |
-| neon | 1 | inventory | contract inventory | postgres |
-| supabase | 3 | inventory database, storage, edge functions; provision storage bucket | contract for the three inventories; provision untested | postgres, storage, edge-functions |
-| turso | 1 | inventory | contract inventory; headroom min across organizations | database |
-| upstash | 3 | inventory redis, qstash, vector; act redis; collector bandwidth | contract redis, qstash and redis act; vector inventory untested | redis, qstash, vector |
-| resend | 1 | send, domain inventory, collector | contract send; collector through provider-allowances; domain inventory untested | email |
-| aws | 3 | inventory via Cloud Control for compute, storage, database | unit only (cloud-inventory.spec); no contract test | ec2, lambda, s3, ebs, rds, dynamodb |
-| google-cloud | 6 | inventory via Cloud Asset for compute, storage, database, queue, ai, monitoring | unit only (cloud-inventory.spec); no contract test | compute-engine, cloud-run, cloud-functions, cloud-storage, persistent-disk, cloud-sql, firestore, spanner, pubsub, cloud-tasks, vertex-ai, cloud-monitoring, cloud-logging |
-| azure | 2 | inventory via ARM for compute and ai | unit only (cloud-inventory.spec); no contract test | app-service, functions, virtual-machines, container-apps, openai, ai-services |
-| github | 1 | inventory workflows; dedicated verifyAccess | contract repository scoping; adapter spec | actions |
-| grafana-cloud | 1 | inventory stacks | contract inventory | stacks |
-| mongodb-atlas | 1 | inventory clusters | contract inventory; Digest covered by unit fake | database |
-| sentry | 1 | inventory projects | contract inventory with Link pagination | projects |
-
-## Matrix
-
-One row per operation at the baseline. The operation names the depth and the resource or action; bracketed lists are the resource kinds or actions one adapter serves.
-
+## Provider matrix
 ### cloudflare
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 10 services. Baseline rows: 34.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| cloudflare | d1 | inventory: d1-database | live read | control/api/src/capabilities/database/cloudflare-d1.adapter.ts / control/api/src/capabilities/database/cloudflare-d1.adapter.spec.ts; control/api/test/contract/cloudflare.contract.spec.ts | 401/403 as ProviderHttpError; page loop stops on empty page or total_pages | https://api.cloudflare.com/client/v4/accounts/{account}/d1/database | GET /inventory; contract D1 cycle | port | API/data | unit+contract |
-| cloudflare | d1 | provision: d1-database (create, destroy) | provision | control/api/src/capabilities/provision/cloudflare-d1.adapter.ts / control/api/src/capabilities/provision/cloudflare-d1.adapter.spec.ts; control/api/test/contract/cloudflare.contract.spec.ts | Wrong kind refused by name; Provider envelope errors keep their status | https://api.cloudflare.com/client/v4/accounts/{account}/d1/database | POST /provision; contract D1 cycle | port | API/data | unit+contract |
-| cloudflare | workers-kv | inventory: kv-namespace | live read | control/api/src/capabilities/cache/cloudflare-kv.adapter.ts / control/api/src/capabilities/cache/cloudflare-kv.adapter.spec.ts | 401/403; page loop stops at total_count | https://api.cloudflare.com/client/v4/accounts/{account}/storage/kv/namespaces | GET /inventory | port | API/data | unit |
-| cloudflare | workers-kv | act: put-entry | write | control/api/src/capabilities/cache/cloudflare-kv.adapter.ts / control/api/src/capabilities/cache/cloudflare-kv.adapter.spec.ts | Needs namespaceId, key and value; path escape rejected; 401/403 | .../kv/namespaces/{namespace}/values/{key} | POST /act | port | API/data | unit |
-| cloudflare | workers-kv | act: get-entry | live read | control/api/src/capabilities/cache/cloudflare-kv.adapter.ts / control/api/src/capabilities/cache/cloudflare-kv.adapter.spec.ts | Raw value returned as-is; path escape rejected | .../kv/namespaces/{namespace}/values/{key} | POST /act | port | API/data | unit |
-| cloudflare | workers-kv | act: delete-entry | write | control/api/src/capabilities/cache/cloudflare-kv.adapter.ts / control/api/src/capabilities/cache/cloudflare-kv.adapter.spec.ts | Needs namespaceId and key; 401/403 | .../kv/namespaces/{namespace}/values/{key} | POST /act | port | API/data | unit |
-| cloudflare | workers-kv | provision: kv-namespace (create, destroy) | provision | control/api/src/capabilities/provision/cloudflare-kv.adapter.ts / control/api/src/capabilities/provision/cloudflare-kv.adapter.spec.ts | Wrong kind refused by name; id required for destroy | https://api.cloudflare.com/client/v4/accounts/{account}/storage/kv/namespaces | POST /provision | port | API/data | unit |
-| cloudflare | queues | inventory: queue | live read | control/api/src/capabilities/queue/cloudflare-queues.adapter.ts / control/api/src/capabilities/queue/cloudflare-queues.adapter.spec.ts | 401/403; page loop stops at total_pages | https://api.cloudflare.com/client/v4/accounts/{account}/queues | GET /inventory | port | API/data | unit |
-| cloudflare | queues | provision: queue (create, destroy) | provision | control/api/src/capabilities/provision/cloudflare-queues.adapter.ts / control/api/src/capabilities/provision/cloudflare-queues.adapter.spec.ts | Wrong kind refused by name; id required for destroy | https://api.cloudflare.com/client/v4/accounts/{account}/queues | POST /provision | port | API/data | unit |
-| cloudflare | workers | inventory: worker-script | live read | control/api/src/capabilities/compute/cloudflare-workers.adapter.ts / control/api/src/capabilities/compute/cloudflare-workers.adapter.spec.ts | 401/403; whole collection in one request | https://api.cloudflare.com/client/v4/accounts/{account}/workers/scripts | GET /inventory | port | API/data | unit |
-| cloudflare | workers-ai | inventory: workers-ai-model | live read | control/api/src/capabilities/ai/cloudflare-workers-ai.adapter.ts / control/api/src/capabilities/ai/cloudflare-workers-ai.adapter.spec.ts | 401/403; page loop stops at total_pages | https://api.cloudflare.com/client/v4/accounts/{account}/ai/models/search | GET /inventory | port | API/data | unit |
-| cloudflare | workers-ai | act: infer | write | control/api/src/capabilities/ai/cloudflare-workers-ai.adapter.ts / control/api/src/capabilities/ai/cloudflare-workers-ai.adapter.spec.ts | Needs a prompt; model path segment encoded; missing response text is an error | https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model} | POST /act | port | API/data | unit |
-| cloudflare | vectorize | inventory: vectorize-index | live read | control/api/src/capabilities/search/cloudflare-vectorize.adapter.ts / - | 401/403; no pagination | https://api.cloudflare.com/client/v4/accounts/{account}/vectorize/v2/indexes | GET /inventory | port | API/data | none |
-| cloudflare | r2 | inventory: r2-bucket [default, eu, us, fedramp] | live read | control/api/src/capabilities/storage/cloudflare-r2.adapter.ts / control/api/src/capabilities/storage/cloudflare-r2.adapter.spec.ts | Per-jurisdiction failures become warnings when another answered; cursor loop guard | https://api.cloudflare.com/client/v4/accounts/{account}/r2/buckets | GET /inventory?includeRegions | port | API/data | unit |
-| cloudflare | r2 | provision: r2-bucket (create, destroy) | provision | control/api/src/capabilities/provision/cloudflare-r2.adapter.ts / control/api/src/capabilities/provision/cloudflare-r2.adapter.spec.ts | Jurisdiction, storage class and location validated; bucket must be empty to destroy | https://api.cloudflare.com/client/v4/accounts/{account}/r2/buckets | POST /provision | port | API/data | unit |
-| cloudflare | r2 | grant: verify-bucket + bucket details | grant | control/api/src/access-keys/r2-access.ts / control/api/src/access-keys/r2-access.spec.ts (partial); control/api/test/flows.e2e-spec.ts | BadGateway when the bucket cannot be read in the selected jurisdiction; account must match | https://api.cloudflare.com/client/v4/accounts/{account}/r2/buckets/{bucket} | GET /inventory/r2-details; POST /access-keys | replace | API/data | e2e |
-| cloudflare | r2 | grant: issue-key | grant | control/api/src/access-keys/r2-access.ts / control/api/src/access-keys/r2-access.spec.ts (partial); control/api/test/flows.e2e-spec.ts | BadGateway when the permission group or token creation fails; S3 secret is SHA-256 of the token value | Cloudflare account tokens; S3 https://{accountId}.r2.cloudflarestorage.com | POST /access-keys | replace | API/data | e2e |
-| cloudflare | r2 | grant: rotate-key | grant | control/api/src/access-keys/r2-access.ts / control/api/src/access-keys/r2-access.spec.ts (partial); control/api/test/flows.e2e-spec.ts | BadGateway when Cloudflare does not confirm rotation; successor delivered before old revocation | PUT /accounts/{account}/tokens/{id}/value | POST /access-keys/:id/rotate | replace | API/data | e2e |
-| cloudflare | r2 | grant: revoke-key | grant | control/api/src/access-keys/r2-access.ts / control/api/src/access-keys/r2-access.spec.ts (partial); control/api/test/flows.e2e-spec.ts | 404 accepted only when every token candidate answered 404; otherwise BadGateway | DELETE /accounts/{account}/tokens/{id} | DELETE /access-keys/:id | replace | API/data | e2e |
-| cloudflare | dns-cdn | inventory: dns-zone | live read | control/api/src/capabilities/network/cloudflare-zones.adapter.ts / control/api/src/capabilities/network/cloudflare-zones.adapter.spec.ts | Multi-token union keeps the highest-ranked duplicate; all rejected throws the first error | https://api.cloudflare.com/client/v4/zones | GET /inventory | port | API/data | unit |
-| cloudflare | email-routing | act: send-email | write | control/api/src/notifications/cloudflare-email.adapter.ts / control/api/src/notifications/cloudflare-email.adapter.spec.ts | Endpoint and envelope have no defaults; hosted origin allowlist; a Worker answer without an id is an error | Operator-configured Cloudflare Email Worker HTTPS endpoint | POST /notify | port | API/data | unit |
-| cloudflare | email-routing | inventory: email-configuration | config-only | control/api/src/notifications/cloudflare-email.adapter.ts / control/api/src/providers/capability-adapters.provider.spec.ts | No remote inventory; configuration source only | n/a | GET /inventory | port | API/data | generic |
-| cloudflare | workers-logs | inventory: credential-configuration | config-only | control/api/src/credentials/credential-capability.adapter.ts / control/api/src/providers/capability-adapters.provider.spec.ts | No adapter; lists the credential field only and headroom unknown | n/a | GET /inventory | replace | API/data | generic |
-| cloudflare | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 recorded as rejected; IP allowlist 403 named; 12 s timeout as unavailable; 60 s manual cooldown | POST /credentials-check; POST /credential-verifications | routing e2e | port | API/data | e2e |
+| cloudflare | r2 | inventory | live read | api/capabilities/storage/cloudflare-r2.adapter.ts<br>api/capabilities/provision/cloudflare-r2.adapter.ts<br>api/access-keys/r2-access.ts | List pages by result_info.cursor; a missing token names the field; a bucket lookup failure is a 502; the new-bucket path is disabled by policy. Inventory: R2 bucket list. | https://api.cloudflare.com/client/v4; R2 endpoint https://{accountId}[.{jurisdiction}].r2.cloudflarestorage.com | GET /inventory | port | API/data | api/capabilities/storage/cloudflare-r2.adapter.spec.ts<br>api/capabilities/provision/cloudflare-r2.adapter.spec.ts<br>api/access-keys/r2-access.spec.ts<br>api-test/contract/cloudflare.contract.spec.ts |
+| cloudflare | r2 | verify-bucket (existing-bucket) | verify | api/capabilities/storage/cloudflare-r2.adapter.ts<br>api/capabilities/provision/cloudflare-r2.adapter.ts<br>api/access-keys/r2-access.ts | List pages by result_info.cursor; a missing token names the field; a bucket lookup failure is a 502; the new-bucket path is disabled by policy. | https://api.cloudflare.com/client/v4; R2 endpoint https://{accountId}[.{jurisdiction}].r2.cloudflarestorage.com | GET/POST /access-keys | replace | API/data | api/capabilities/storage/cloudflare-r2.adapter.spec.ts<br>api/capabilities/provision/cloudflare-r2.adapter.spec.ts<br>api/access-keys/r2-access.spec.ts<br>api-test/contract/cloudflare.contract.spec.ts |
+| cloudflare | r2 | issue-key (existing-bucket) | grant | api/capabilities/storage/cloudflare-r2.adapter.ts<br>api/capabilities/provision/cloudflare-r2.adapter.ts<br>api/access-keys/r2-access.ts | List pages by result_info.cursor; a missing token names the field; a bucket lookup failure is a 502; the new-bucket path is disabled by policy. | https://api.cloudflare.com/client/v4; R2 endpoint https://{accountId}[.{jurisdiction}].r2.cloudflarestorage.com | GET/POST /access-keys | replace | API/data | api/capabilities/storage/cloudflare-r2.adapter.spec.ts<br>api/capabilities/provision/cloudflare-r2.adapter.spec.ts<br>api/access-keys/r2-access.spec.ts<br>api-test/contract/cloudflare.contract.spec.ts |
+| cloudflare | r2 | provision-bucket-and-key (new-bucket) | provision | api/capabilities/storage/cloudflare-r2.adapter.ts<br>api/capabilities/provision/cloudflare-r2.adapter.ts<br>api/access-keys/r2-access.ts | List pages by result_info.cursor; a missing token names the field; a bucket lookup failure is a 502; the new-bucket path is disabled by policy. Resource provision exists; the key half has no baseline handler. | https://api.cloudflare.com/client/v4; R2 endpoint https://{accountId}[.{jurisdiction}].r2.cloudflarestorage.com | POST /provision | port | API/data | api/capabilities/storage/cloudflare-r2.adapter.spec.ts<br>api/capabilities/provision/cloudflare-r2.adapter.spec.ts<br>api/access-keys/r2-access.spec.ts<br>api-test/contract/cloudflare.contract.spec.ts |
+| cloudflare | d1 | inventory | live read | api/capabilities/database/cloudflare-d1.adapter.ts<br>api/capabilities/provision/cloudflare-d1.adapter.ts | page/per_page until total; a missing token names the field; Provider errors surface status and messages. Inventory: D1 database list. | https://api.cloudflare.com/client/v4/accounts/{accountId}/d1/database | GET /inventory | port | API/data | api/capabilities/database/cloudflare-d1.adapter.spec.ts<br>api/capabilities/provision/cloudflare-d1.adapter.spec.ts<br>api-test/contract/cloudflare.contract.spec.ts |
+| cloudflare | d1 | query | config-only | api/capabilities/database/cloudflare-d1.adapter.ts<br>api/capabilities/provision/cloudflare-d1.adapter.ts | page/per_page until total; a missing token names the field; Provider errors surface status and messages. | https://api.cloudflare.com/client/v4/accounts/{accountId}/d1/database | GET /providers | port | API/data | api/capabilities/database/cloudflare-d1.adapter.spec.ts<br>api/capabilities/provision/cloudflare-d1.adapter.spec.ts<br>api-test/contract/cloudflare.contract.spec.ts |
+| cloudflare | d1 | execute | config-only | api/capabilities/database/cloudflare-d1.adapter.ts<br>api/capabilities/provision/cloudflare-d1.adapter.ts | page/per_page until total; a missing token names the field; Provider errors surface status and messages. | https://api.cloudflare.com/client/v4/accounts/{accountId}/d1/database | GET /providers | port | API/data | api/capabilities/database/cloudflare-d1.adapter.spec.ts<br>api/capabilities/provision/cloudflare-d1.adapter.spec.ts<br>api-test/contract/cloudflare.contract.spec.ts |
+| cloudflare | d1 | verify-database (existing-database) | config-only | api/capabilities/database/cloudflare-d1.adapter.ts<br>api/capabilities/provision/cloudflare-d1.adapter.ts | page/per_page until total; a missing token names the field; Provider errors surface status and messages. No baseline handler for this path step. | https://api.cloudflare.com/client/v4/accounts/{accountId}/d1/database | GET /providers | port | API/data | api/capabilities/database/cloudflare-d1.adapter.spec.ts<br>api/capabilities/provision/cloudflare-d1.adapter.spec.ts<br>api-test/contract/cloudflare.contract.spec.ts |
+| cloudflare | d1 | issue-key (existing-database) | config-only | api/capabilities/database/cloudflare-d1.adapter.ts<br>api/capabilities/provision/cloudflare-d1.adapter.ts | page/per_page until total; a missing token names the field; Provider errors surface status and messages. No baseline handler for this path step. | https://api.cloudflare.com/client/v4/accounts/{accountId}/d1/database | GET /providers | port | API/data | api/capabilities/database/cloudflare-d1.adapter.spec.ts<br>api/capabilities/provision/cloudflare-d1.adapter.spec.ts<br>api-test/contract/cloudflare.contract.spec.ts |
+| cloudflare | d1 | provision-database-and-key (new-database) | provision | api/capabilities/database/cloudflare-d1.adapter.ts<br>api/capabilities/provision/cloudflare-d1.adapter.ts | page/per_page until total; a missing token names the field; Provider errors surface status and messages. Resource provision exists; the key half has no baseline handler. | https://api.cloudflare.com/client/v4/accounts/{accountId}/d1/database | POST /provision | port | API/data | api/capabilities/database/cloudflare-d1.adapter.spec.ts<br>api/capabilities/provision/cloudflare-d1.adapter.spec.ts<br>api-test/contract/cloudflare.contract.spec.ts |
+| cloudflare | workers-kv | inventory | live read | api/capabilities/cache/cloudflare-kv.adapter.ts<br>api/capabilities/provision/cloudflare-kv.adapter.ts | page/per_page until total_count; act needs a namespaceId and key; path escapes are rejected; values are read raw. Inventory: Workers KV namespace list. | https://api.cloudflare.com/client/v4/accounts/{accountId}/storage/kv/namespaces | GET /inventory | port | API/data | api/capabilities/cache/cloudflare-kv.adapter.spec.ts<br>api/capabilities/provision/cloudflare-kv.adapter.spec.ts |
+| cloudflare | workers-kv | get-entry | live read | api/capabilities/cache/cloudflare-kv.adapter.ts<br>api/capabilities/provision/cloudflare-kv.adapter.ts | page/per_page until total_count; act needs a namespaceId and key; path escapes are rejected; values are read raw. | https://api.cloudflare.com/client/v4/accounts/{accountId}/storage/kv/namespaces | GET /inventory | port | API/data | api/capabilities/cache/cloudflare-kv.adapter.spec.ts<br>api/capabilities/provision/cloudflare-kv.adapter.spec.ts |
+| cloudflare | workers-kv | put-entry | write | api/capabilities/cache/cloudflare-kv.adapter.ts<br>api/capabilities/provision/cloudflare-kv.adapter.ts | page/per_page until total_count; act needs a namespaceId and key; path escapes are rejected; values are read raw. | https://api.cloudflare.com/client/v4/accounts/{accountId}/storage/kv/namespaces | POST /act | port | API/data | api/capabilities/cache/cloudflare-kv.adapter.spec.ts<br>api/capabilities/provision/cloudflare-kv.adapter.spec.ts |
+| cloudflare | workers-kv | delete-entry | write | api/capabilities/cache/cloudflare-kv.adapter.ts<br>api/capabilities/provision/cloudflare-kv.adapter.ts | page/per_page until total_count; act needs a namespaceId and key; path escapes are rejected; values are read raw. | https://api.cloudflare.com/client/v4/accounts/{accountId}/storage/kv/namespaces | POST /act | port | API/data | api/capabilities/cache/cloudflare-kv.adapter.spec.ts<br>api/capabilities/provision/cloudflare-kv.adapter.spec.ts |
+| cloudflare | workers-kv | verify-namespace (existing-namespace) | config-only | api/capabilities/cache/cloudflare-kv.adapter.ts<br>api/capabilities/provision/cloudflare-kv.adapter.ts | page/per_page until total_count; act needs a namespaceId and key; path escapes are rejected; values are read raw. No baseline handler for this path step. | https://api.cloudflare.com/client/v4/accounts/{accountId}/storage/kv/namespaces | GET /providers | port | API/data | api/capabilities/cache/cloudflare-kv.adapter.spec.ts<br>api/capabilities/provision/cloudflare-kv.adapter.spec.ts |
+| cloudflare | workers-kv | issue-key (existing-namespace) | config-only | api/capabilities/cache/cloudflare-kv.adapter.ts<br>api/capabilities/provision/cloudflare-kv.adapter.ts | page/per_page until total_count; act needs a namespaceId and key; path escapes are rejected; values are read raw. No baseline handler for this path step. | https://api.cloudflare.com/client/v4/accounts/{accountId}/storage/kv/namespaces | GET /providers | port | API/data | api/capabilities/cache/cloudflare-kv.adapter.spec.ts<br>api/capabilities/provision/cloudflare-kv.adapter.spec.ts |
+| cloudflare | workers-kv | provision-namespace-and-key (new-namespace) | provision | api/capabilities/cache/cloudflare-kv.adapter.ts<br>api/capabilities/provision/cloudflare-kv.adapter.ts | page/per_page until total_count; act needs a namespaceId and key; path escapes are rejected; values are read raw. Resource provision exists; the key half has no baseline handler. | https://api.cloudflare.com/client/v4/accounts/{accountId}/storage/kv/namespaces | POST /provision | port | API/data | api/capabilities/cache/cloudflare-kv.adapter.spec.ts<br>api/capabilities/provision/cloudflare-kv.adapter.spec.ts |
+| cloudflare | queues | inventory | live read | api/capabilities/queue/cloudflare-queues.adapter.ts<br>api/capabilities/provision/cloudflare-queues.adapter.ts | page/per_page; a missing token names the field; no baseline publish handler. Inventory: Queue list. | https://api.cloudflare.com/client/v4/accounts/{accountId}/queues | GET /inventory | port | API/data | api/capabilities/queue/cloudflare-queues.adapter.spec.ts<br>api/capabilities/provision/cloudflare-queues.adapter.spec.ts |
+| cloudflare | queues | publish-message | config-only | api/capabilities/queue/cloudflare-queues.adapter.ts<br>api/capabilities/provision/cloudflare-queues.adapter.ts | page/per_page; a missing token names the field; no baseline publish handler. | https://api.cloudflare.com/client/v4/accounts/{accountId}/queues | GET /providers | port | API/data | api/capabilities/queue/cloudflare-queues.adapter.spec.ts<br>api/capabilities/provision/cloudflare-queues.adapter.spec.ts |
+| cloudflare | queues | verify-queue (existing-queue) | config-only | api/capabilities/queue/cloudflare-queues.adapter.ts<br>api/capabilities/provision/cloudflare-queues.adapter.ts | page/per_page; a missing token names the field; no baseline publish handler. No baseline handler for this path step. | https://api.cloudflare.com/client/v4/accounts/{accountId}/queues | GET /providers | port | API/data | api/capabilities/queue/cloudflare-queues.adapter.spec.ts<br>api/capabilities/provision/cloudflare-queues.adapter.spec.ts |
+| cloudflare | queues | issue-key (existing-queue) | config-only | api/capabilities/queue/cloudflare-queues.adapter.ts<br>api/capabilities/provision/cloudflare-queues.adapter.ts | page/per_page; a missing token names the field; no baseline publish handler. No baseline handler for this path step. | https://api.cloudflare.com/client/v4/accounts/{accountId}/queues | GET /providers | port | API/data | api/capabilities/queue/cloudflare-queues.adapter.spec.ts<br>api/capabilities/provision/cloudflare-queues.adapter.spec.ts |
+| cloudflare | queues | provision-queue-and-key (new-queue) | provision | api/capabilities/queue/cloudflare-queues.adapter.ts<br>api/capabilities/provision/cloudflare-queues.adapter.ts | page/per_page; a missing token names the field; no baseline publish handler. Resource provision exists; the key half has no baseline handler. | https://api.cloudflare.com/client/v4/accounts/{accountId}/queues | POST /provision | port | API/data | api/capabilities/queue/cloudflare-queues.adapter.spec.ts<br>api/capabilities/provision/cloudflare-queues.adapter.spec.ts |
+| cloudflare | workers | read-worker | live read | api/capabilities/compute/cloudflare-workers.adapter.ts | A missing token names the field; Provider errors surface status and messages. | https://api.cloudflare.com/client/v4/accounts/{accountId}/workers/scripts | GET /inventory | port | API/data | api/capabilities/compute/cloudflare-workers.adapter.spec.ts |
+| cloudflare | workers | invoke-worker | config-only | api/capabilities/compute/cloudflare-workers.adapter.ts | A missing token names the field; Provider errors surface status and messages. | https://api.cloudflare.com/client/v4/accounts/{accountId}/workers/scripts | GET /providers | port | API/data | api/capabilities/compute/cloudflare-workers.adapter.spec.ts |
+| cloudflare | dns-cdn | read-zone | live read | api/capabilities/network/cloudflare-zones.adapter.ts | page/per_page; partially scoped zone lists are unioned; a missing token names the field. | https://api.cloudflare.com/client/v4/zones?account.id={accountId} | GET /inventory | port | API/data | api/capabilities/network/cloudflare-zones.adapter.spec.ts |
+| cloudflare | dns-cdn | change-dns-record | config-only | api/capabilities/network/cloudflare-zones.adapter.ts | page/per_page; partially scoped zone lists are unioned; a missing token names the field. | https://api.cloudflare.com/client/v4/zones?account.id={accountId} | GET /providers | port | API/data | api/capabilities/network/cloudflare-zones.adapter.spec.ts |
+| cloudflare | email-routing | send-email | write | api/notifications/cloudflare-email.adapter.ts | Unconfigured without the API token; endpoint and envelope are required and never guessed; a Worker answer without an id surfaces the body; a Worker error keeps its status. | Worker endpoint from cloudflareEmailEndpoint (no default host); Email Routing binding lives in the Worker | POST /notify | port | API/data | api/notifications/cloudflare-email.adapter.spec.ts |
+| cloudflare | workers-logs | read-worker-logs | config-only | api/credentials/credential-capability.adapter.ts<br>api/credentials/stored-adapters.provider.ts | No specific adapter; Cloudflare monitoring is credential-only. | https://api.cloudflare.com/client/v4 | GET /providers | replace | API/data | api/providers/provider-registry.spec.ts |
+| cloudflare | workers-ai | inventory | live read | api/capabilities/ai/cloudflare-workers-ai.adapter.ts | page/per_page; act needs a prompt; a model name is path-encoded; a missing response text is an error. Inventory: Workers AI model list. | https://api.cloudflare.com/client/v4/accounts/{accountId}/ai | GET /inventory | port | API/data | api/capabilities/ai/cloudflare-workers-ai.adapter.spec.ts |
+| cloudflare | workers-ai | infer | write | api/capabilities/ai/cloudflare-workers-ai.adapter.ts | page/per_page; act needs a prompt; a model name is path-encoded; a missing response text is an error. | https://api.cloudflare.com/client/v4/accounts/{accountId}/ai | POST /act | port | API/data | api/capabilities/ai/cloudflare-workers-ai.adapter.spec.ts |
+| cloudflare | vectorize | inventory | live read | api/capabilities/search/cloudflare-vectorize.adapter.ts | One page only; no baseline query/upsert/delete handler. Inventory: Vectorize index list. | https://api.cloudflare.com/client/v4/accounts/{accountId}/vectorize/v2/indexes | GET /inventory | port | API/data | api/providers/provider-registry.spec.ts |
+| cloudflare | vectorize | query-index | config-only | api/capabilities/search/cloudflare-vectorize.adapter.ts | One page only; no baseline query/upsert/delete handler. | https://api.cloudflare.com/client/v4/accounts/{accountId}/vectorize/v2/indexes | GET /providers | port | API/data | api/providers/provider-registry.spec.ts |
+| cloudflare | vectorize | upsert-vector | config-only | api/capabilities/search/cloudflare-vectorize.adapter.ts | One page only; no baseline query/upsert/delete handler. | https://api.cloudflare.com/client/v4/accounts/{accountId}/vectorize/v2/indexes | GET /providers | port | API/data | api/providers/provider-registry.spec.ts |
+| cloudflare | vectorize | delete-vector | config-only | api/capabilities/search/cloudflare-vectorize.adapter.ts | One page only; no baseline query/upsert/delete handler. | https://api.cloudflare.com/client/v4/accounts/{accountId}/vectorize/v2/indexes | GET /providers | port | API/data | api/providers/provider-registry.spec.ts |
 
 ### oracle-cloud
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 9 services. Baseline rows: 27.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| oracle-cloud | notifications | inventory: notification-topic | live read | control/api/src/notifications/oci-ons.adapter.ts / control/api/src/notifications/oci-ons.adapter.spec.ts; control/api/test/contract/oracle-cloud.contract.spec.ts | Invalid OCI region; topic id mismatch | https://notification.{region}.oci.oraclecloud.com/20181201/topics/{topicId} | GET /inventory | port | API/data | unit+contract |
-| oracle-cloud | notifications | act: publish-message | write | control/api/src/notifications/oci-ons.adapter.ts / control/api/src/notifications/oci-ons.adapter.spec.ts; control/api/test/contract/oracle-cloud.contract.spec.ts | 429 kept for quota; answer without messageId is an error; topic change requires reload | https://notification.{region}.oci.oraclecloud.com/20181201/topics/{topicId}/messages | POST /notify | port | API/data | unit+contract |
-| oracle-cloud | network | inventory: vcn, load-balancer, network-load-balancer, ipsec-connection, bastion | live read | control/api/src/capabilities/network/oracle-cloud-vcn.adapter.ts / control/api/src/capabilities/network/oracle-cloud-vcn.adapter.spec.ts; control/api/test/contract/oracle-cloud.contract.spec.ts | opc-next-page loop guard; 401 NotAuthenticated; region validated as a host when hosted | iaas, network-load-balancer-api and bastion hosts in {region} | GET /inventory | port | API/data | unit+contract |
-| oracle-cloud | database | inventory: autonomous-database, mysql-db-system, nosql-table | live read | control/api/src/capabilities/database/oracle-cloud-databases.adapter.ts / control/api/src/capabilities/database/oracle-cloud-databases.adapter.spec.ts; control/api/test/contract/oracle-cloud.contract.spec.ts | opc-next-page loop guard; NoSQL items wrapped; 401 NotAuthenticated | database, mysql and nosql hosts in {region} | GET /inventory | port | API/data | unit+contract |
-| oracle-cloud | database | provision: nosql-table (create, destroy) | provision | control/api/src/capabilities/database/oracle-cloud-databases.adapter.ts / control/api/src/capabilities/database/oracle-cloud-databases.adapter.spec.ts | Work request FAILED/CANCELED surfaces its errors; unknown status or 120 s timeout fails; table name restricted | https://nosql.{region}.oci.oraclecloud.com/20190828/tables | POST /provision | port | API/data | unit |
-| oracle-cloud | object-storage | inventory: object-storage-bucket, volume, boot-volume, volume-backup, boot-volume-backup | live read | control/api/src/capabilities/storage/oracle-cloud-buckets.adapter.ts / control/api/src/capabilities/storage/oracle-cloud-buckets.adapter.spec.ts; control/api/test/contract/oracle-cloud.contract.spec.ts | opc-next-page loop guard; denied block lists become warnings; invalid region | https://objectstorage.{region}.oraclecloud.com and https://iaas.{region}.oraclecloud.com | GET /inventory | port | API/data | unit+contract |
-| oracle-cloud | object-storage | provision: object-storage-bucket (create, destroy) | provision | control/api/src/capabilities/storage/oracle-cloud-buckets.adapter.ts / - | Create must confirm the named bucket; delete checks compartment and ETag ownership first | https://objectstorage.{region}.oraclecloud.com/n/{namespace}/b | POST /provision | port | API/data | none |
-| oracle-cloud | compute | inventory: compute-instance | live read | control/api/src/capabilities/compute/oracle-cloud-instances.adapter.ts / control/api/src/capabilities/compute/oracle-cloud-instances.adapter.spec.ts; control/api/test/contract/oracle-cloud.contract.spec.ts | opc-next-page loop guard; 401 NotAuthenticated | https://iaas.{region}.oraclecloud.com/20160918/instances | GET /inventory | port | API/data | unit+contract |
-| oracle-cloud | monitoring | inventory: alarm, log-group, apm-domain, dashboard-group, dashboard, cost | live read | control/api/src/capabilities/monitoring/oracle-cloud-alarms.adapter.ts; control/api/src/capabilities/monitoring/oracle-cloud-costs.ts / control/api/src/capabilities/monitoring/oracle-cloud-alarms.adapter.spec.ts; control/api/src/capabilities/monitoring/oracle-cloud-costs.spec.ts; control/api/test/contract/oracle-cloud.contract.spec.ts | opc-next-page loop guard; billing failure becomes a warning; some lists return {items} | telemetry, logging, apm-cp, dashboard and usageapi hosts in {region} | GET /inventory | port | API/data | unit+contract |
-| oracle-cloud | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| oracle-cloud | notifications | publish-message | write | api/notifications/oci-ons.adapter.ts | A 429 keeps its status for quota; a topic mismatch refuses to publish; a missing topic id names the field; an answer without messageId surfaces the body. | https://notification.{region}.oci.oraclecloud.com/20181201/topics/{topicId} | POST /notify | port | API/data | api/notifications/oci-ons.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | network | read-resource | live read | api/capabilities/network/oracle-cloud-vcn.adapter.ts | opc-next-page pagination; a malformed signature is a 401; a missing region names the field. | https://iaas.{region}.oraclecloud.com; https://network-load-balancer-api.{region}.oci.oraclecloud.com; https://bastion.{region}.oci.oraclecloud.com | GET /inventory | port | API/data | api/capabilities/network/oracle-cloud-vcn.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | autonomous-database | inventory | live read | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; no baseline connect/query/execute handler. Inventory: Autonomous Database list. | https://database.{region}.oraclecloud.com/20160918/autonomousDatabases | GET /inventory | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | autonomous-database | connect | config-only | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; no baseline connect/query/execute handler. | https://database.{region}.oraclecloud.com/20160918/autonomousDatabases | GET /providers | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | autonomous-database | query | config-only | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; no baseline connect/query/execute handler. | https://database.{region}.oraclecloud.com/20160918/autonomousDatabases | GET /providers | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | autonomous-database | execute | config-only | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; no baseline connect/query/execute handler. | https://database.{region}.oraclecloud.com/20160918/autonomousDatabases | GET /providers | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | mysql | inventory | live read | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; no baseline connect/query/execute handler. Inventory: MySQL DB system list. | https://mysql.{region}.ocp.oraclecloud.com/20190415/dbSystems | GET /inventory | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | mysql | connect | config-only | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; no baseline connect/query/execute handler. | https://mysql.{region}.ocp.oraclecloud.com/20190415/dbSystems | GET /providers | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | mysql | query | config-only | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; no baseline connect/query/execute handler. | https://mysql.{region}.ocp.oraclecloud.com/20190415/dbSystems | GET /providers | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | mysql | execute | config-only | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; no baseline connect/query/execute handler. | https://mysql.{region}.ocp.oraclecloud.com/20190415/dbSystems | GET /providers | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | nosql | inventory | live read | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; only the table kind can be provisioned; an unsupported kind is refused by name; a table name that could change DDL is refused. Inventory: NoSQL table list. | https://nosql.{region}.oci.oraclecloud.com/20190828/tables | GET /inventory | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | nosql | read-row | config-only | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; only the table kind can be provisioned; an unsupported kind is refused by name; a table name that could change DDL is refused. | https://nosql.{region}.oci.oraclecloud.com/20190828/tables | GET /providers | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | nosql | write-row | config-only | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; only the table kind can be provisioned; an unsupported kind is refused by name; a table name that could change DDL is refused. | https://nosql.{region}.oci.oraclecloud.com/20190828/tables | GET /providers | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | nosql | delete-row | config-only | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; only the table kind can be provisioned; an unsupported kind is refused by name; a table name that could change DDL is refused. | https://nosql.{region}.oci.oraclecloud.com/20190828/tables | GET /providers | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | nosql | verify-table (existing-table) | config-only | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; only the table kind can be provisioned; an unsupported kind is refused by name; a table name that could change DDL is refused. No baseline handler for this path step. | https://nosql.{region}.oci.oraclecloud.com/20190828/tables | GET /providers | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | nosql | issue-key (existing-table) | config-only | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; only the table kind can be provisioned; an unsupported kind is refused by name; a table name that could change DDL is refused. No baseline handler for this path step. | https://nosql.{region}.oci.oraclecloud.com/20190828/tables | GET /providers | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | nosql | provision-table-and-key (new-table) | provision | api/capabilities/database/oracle-cloud-databases.adapter.ts | opc-next-page; only the table kind can be provisioned; an unsupported kind is refused by name; a table name that could change DDL is refused. Resource provision exists; the key half has no baseline handler. | https://nosql.{region}.oci.oraclecloud.com/20190828/tables | POST /provision | port | API/data | api/capabilities/database/oracle-cloud-databases.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | object-storage | inventory | live read | api/capabilities/storage/oracle-cloud-buckets.adapter.ts | opc-next-page with limit; no baseline object read/write/delete handler. Inventory: Object Storage bucket list. | https://objectstorage.{region}.oraclecloud.com/n/{namespace}/b | GET /inventory | port | API/data | api/capabilities/storage/oracle-cloud-buckets.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | object-storage | read-object | config-only | api/capabilities/storage/oracle-cloud-buckets.adapter.ts | opc-next-page with limit; no baseline object read/write/delete handler. | https://objectstorage.{region}.oraclecloud.com/n/{namespace}/b | GET /providers | port | API/data | api/capabilities/storage/oracle-cloud-buckets.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | object-storage | write-object | config-only | api/capabilities/storage/oracle-cloud-buckets.adapter.ts | opc-next-page with limit; no baseline object read/write/delete handler. | https://objectstorage.{region}.oraclecloud.com/n/{namespace}/b | GET /providers | port | API/data | api/capabilities/storage/oracle-cloud-buckets.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | object-storage | delete-object | config-only | api/capabilities/storage/oracle-cloud-buckets.adapter.ts | opc-next-page with limit; no baseline object read/write/delete handler. | https://objectstorage.{region}.oraclecloud.com/n/{namespace}/b | GET /providers | port | API/data | api/capabilities/storage/oracle-cloud-buckets.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | object-storage | verify-bucket (existing-bucket) | config-only | api/capabilities/storage/oracle-cloud-buckets.adapter.ts | opc-next-page with limit; no baseline object read/write/delete handler. No baseline handler for this path step. | https://objectstorage.{region}.oraclecloud.com/n/{namespace}/b | GET /providers | port | API/data | api/capabilities/storage/oracle-cloud-buckets.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | object-storage | issue-key (existing-bucket) | config-only | api/capabilities/storage/oracle-cloud-buckets.adapter.ts | opc-next-page with limit; no baseline object read/write/delete handler. No baseline handler for this path step. | https://objectstorage.{region}.oraclecloud.com/n/{namespace}/b | GET /providers | port | API/data | api/capabilities/storage/oracle-cloud-buckets.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | object-storage | provision-bucket-and-key (new-bucket) | provision | api/capabilities/storage/oracle-cloud-buckets.adapter.ts | opc-next-page with limit; no baseline object read/write/delete handler. Resource provision exists; the key half has no baseline handler. | https://objectstorage.{region}.oraclecloud.com/n/{namespace}/b | POST /provision | port | API/data | api/capabilities/storage/oracle-cloud-buckets.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | block-storage | read-resource | live read | api/capabilities/storage/oracle-cloud-buckets.adapter.ts | opc-next-page; storage inventory stays available when boot-volume backup access is denied. | https://iaas.{region}.oraclecloud.com/20160918/volumes | GET /inventory | port | API/data | api/capabilities/storage/oracle-cloud-buckets.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | compute | read-instance | live read | api/capabilities/compute/oracle-cloud-instances.adapter.ts | opc-next-page; the Authorization header is a verifiable signature; a missing region names the field. | https://iaas.{region}.oraclecloud.com/20160918/instances | GET /inventory | port | API/data | api/capabilities/compute/oracle-cloud-instances.adapter.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
+| oracle-cloud | monitoring | read-resource | live read | api/capabilities/monitoring/oracle-cloud-alarms.adapter.ts<br>api/capabilities/monitoring/oracle-cloud-costs.ts | opc-next-page; inventory stays available when the billing request is denied. | https://telemetry.{region}.oci.oraclecloud.com; https://logging.{region}.oci.oraclecloud.com; https://usageapi.{region}.oci.oraclecloud.com | GET /inventory | port | API/data | api/capabilities/monitoring/oracle-cloud-alarms.adapter.spec.ts<br>api/capabilities/monitoring/oracle-cloud-costs.spec.ts<br>api-test/contract/oracle-cloud.contract.spec.ts |
 
 ### vercel
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 3 services. Baseline rows: 4.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| vercel | deployments | inventory: vercel-deployment | live read | control/api/src/capabilities/compute/vercel-deployments.adapter.ts / control/api/src/capabilities/compute/vercel-deployments.adapter.spec.ts; control/api/test/contract/vercel.contract.spec.ts | pagination.next timestamp loop guard; 401/403 | https://api.vercel.com/v7/deployments | GET /inventory | port | API/data | unit+contract |
-| vercel | notifications | inventory: credential-configuration | config-only | control/api/src/credentials/credential-capability.adapter.ts / control/api/src/providers/capability-adapters.provider.spec.ts | No notification adapter registered; configuration only | n/a | GET /inventory | replace | API/data | generic |
-| vercel | observability | inventory: credential-configuration | config-only | control/api/src/credentials/credential-capability.adapter.ts / control/api/src/providers/capability-adapters.provider.spec.ts | No monitoring adapter registered; configuration only | n/a | GET /inventory | replace | API/data | generic |
-| vercel | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| vercel | deployments | read-deployment | live read | api/capabilities/compute/vercel-deployments.adapter.ts | limit/until cursor with a repeat guard; an account without its token fails before any request. | https://api.vercel.com/v6/deployments | GET /inventory | port | API/data | api/capabilities/compute/vercel-deployments.adapter.spec.ts<br>api-test/contract/vercel.contract.spec.ts |
+| vercel | deployments | trigger-approved-deployment | config-only | api/capabilities/compute/vercel-deployments.adapter.ts | limit/until cursor with a repeat guard; an account without its token fails before any request. | https://api.vercel.com/v6/deployments | GET /providers | port | API/data | api/capabilities/compute/vercel-deployments.adapter.spec.ts<br>api-test/contract/vercel.contract.spec.ts |
+| vercel | notifications | read-notification-configuration | config-only | api/credentials/credential-capability.adapter.ts<br>api/credentials/stored-adapters.provider.ts | No Vercel notification adapter in the baseline (Cloudflare, OCI ONS and Resend only). | https://api.vercel.com | GET /providers | replace | API/data | api/providers/provider-registry.spec.ts |
+| vercel | observability | read-observations | config-only | api/credentials/credential-capability.adapter.ts<br>api/credentials/stored-adapters.provider.ts | No Vercel monitoring adapter in the baseline. | https://api.vercel.com | GET /providers | replace | API/data | api/providers/provider-registry.spec.ts |
 
 ### firecrawl
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 2 services. Baseline rows: 4.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| firecrawl | search | inventory: team-credit-usage | live read | control/api/src/capabilities/search/firecrawl-search.adapter.ts / control/api/src/capabilities/search/firecrawl-search.adapter.spec.ts; control/api/test/contract/firecrawl.contract.spec.ts | success:false with 200 is an error; no credit info is an error | https://api.firecrawl.dev/v2/team/credit-usage | GET /inventory | port | API/data | unit+contract |
-| firecrawl | search | act: search-web | live read | control/api/src/capabilities/search/firecrawl-search.adapter.ts / control/api/test/contract/firecrawl.contract.spec.ts | Non-empty query; limit 1-100; 401/403 | https://api.firecrawl.dev/v2/search | POST /act; POST /gateway/search | port | API/data | contract |
-| firecrawl | search | collector: credits | collector | control/api/src/quotas/collectors/firecrawl.collector.ts / control/api/src/quotas/collectors/firecrawl.collector.spec.ts | Unverified plan, stale or oversized billing window returns undefined (fail closed) | https://api.firecrawl.dev/v2/team/credit-usage | quota refresh | port | API/data | unit |
-| firecrawl | search | grant: issue/rotate/revoke gateway key | grant | control/api/src/access-keys/access-keys.controller.ts / control/api/test/flows.e2e-spec.ts; control/api/test/flow-policy.e2e-spec.ts | Flow must be enabled; approved accounts must be connected; key is bound to provider, service and operation | POST /access-keys; POST /access-keys/:id/rotate; DELETE /access-keys/:id | flows e2e; flow-policy e2e | port | API/data | e2e |
-| firecrawl | agent | inventory: credential-configuration | config-only | control/api/src/credentials/credential-capability.adapter.ts / control/api/src/providers/capability-adapters.provider.spec.ts | No agent adapter; configuration only | n/a | GET /inventory | replace | API/data | generic |
-| firecrawl | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| firecrawl | search | inventory | live read | api/capabilities/search/firecrawl-search.adapter.ts<br>api/quotas/collectors/firecrawl.collector.ts | A success:false body with a 200 status is an error; limit is 1-100; a query is required; a wrong key is a 401 for inventory and act. Inventory: Team credit usage. Free plan: verified 1,000 credits per live billing period. | https://api.firecrawl.dev/v2; usage https://api.firecrawl.dev/v2/team/credit-usage | GET /inventory | port | API/data | api/capabilities/search/firecrawl-search.adapter.spec.ts<br>api-test/contract/firecrawl.contract.spec.ts<br>api/quotas/collectors/firecrawl.collector.spec.ts |
+| firecrawl | search | search-web | live read | api/capabilities/search/firecrawl-search.adapter.ts<br>api/quotas/collectors/firecrawl.collector.ts | A success:false body with a 200 status is an error; limit is 1-100; a query is required; a wrong key is a 401 for inventory and act. Free plan: verified 1,000 credits per live billing period. | https://api.firecrawl.dev/v2; usage https://api.firecrawl.dev/v2/team/credit-usage | GET /inventory | port | API/data | api/capabilities/search/firecrawl-search.adapter.spec.ts<br>api-test/contract/firecrawl.contract.spec.ts<br>api/quotas/collectors/firecrawl.collector.spec.ts |
+| firecrawl | search | credit-usage | collector | api/quotas/collectors/firecrawl.collector.ts | A success:false body with a 200 status is an error; limit is 1-100; a query is required; a wrong key is a 401 for inventory and act. Free plan: verified 1,000 credits per live billing period. | https://api.firecrawl.dev/v2; usage https://api.firecrawl.dev/v2/team/credit-usage | GET /sample-quotas, GET /quotas | port | API/data | api/quotas/collectors/firecrawl.collector.spec.ts |
+| firecrawl | agent | extract-web-data | config-only | api/credentials/credential-capability.adapter.ts<br>api/credentials/stored-adapters.provider.ts | No Firecrawl agent adapter in the baseline; the AI capability is credential-only. | https://api.firecrawl.dev/v2 | GET /providers | replace | API/data | api/providers/provider-registry.spec.ts |
 
 ### context7
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 1 services. Baseline rows: 3.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| context7 | documentation | inventory: teamspaces + usage headroom | live read | control/api/src/capabilities/ai/context7-ai.adapter.ts / control/api/src/capabilities/ai/context7-ai.adapter.spec.ts; control/api/test/contract/context7.contract.spec.ts | Failed usage call leaves headroom unknown; 401 | https://context7.com/api/v2/teamspaces; /v2/usage | GET /inventory | port | API/data | unit+contract |
-| context7 | documentation | act: search-documentation | live read | control/api/src/capabilities/ai/context7-ai.adapter.ts / control/api/src/capabilities/ai/context7-ai.adapter.spec.ts | Query required, max 4096; 404 no_documentation_found is an empty result; redirect refused | https://context7.com/api/v3/search | POST /act; POST /gateway/documentation | port | API/data | unit |
-| context7 | documentation | collector: requests | collector | control/api/src/quotas/collectors/context7.collector.ts / control/api/src/quotas/provider-allowances.spec.ts | Only free plan, 1000 requests and a live window verify; teamspace must be exactly one personal | https://context7.com/api/v2/usage; /v2/teamspaces | quota refresh | port | API/data | unit |
-| context7 | documentation | grant: issue/rotate/revoke gateway key | grant | control/api/src/access-keys/access-keys.controller.ts / control/api/test/flows.e2e-spec.ts; control/api/test/flow-policy.e2e-spec.ts | Flow must be enabled; approved accounts must be connected; key is bound to provider, service and operation | POST /access-keys; POST /access-keys/:id/rotate; DELETE /access-keys/:id | flows e2e; flow-policy e2e | port | API/data | e2e |
-| context7 | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| context7 | documentation | inventory | live read | api/capabilities/ai/context7-ai.adapter.ts<br>api/quotas/collectors/context7.collector.ts<br>api/capabilities/ai/context7-usage.ts | A 404 no_documentation_found returns an empty result; a query is capped at 4096 chars; 15s timeout; redirects are refused; an unavailable usage endpoint leaves headroom unknown. Inventory: Teamspace list + usage headroom. Free plan: verified 1,000 requests in a live monthly window, shared by a verified teamspace. | https://context7.com/api (v3/search, v2/usage, v2/teamspaces) | GET /inventory | port | API/data | api/capabilities/ai/context7-ai.adapter.spec.ts<br>api-test/contract/context7.contract.spec.ts<br>api/quotas/provider-allowances.spec.ts |
+| context7 | documentation | search-documentation | live read | api/capabilities/ai/context7-ai.adapter.ts<br>api/quotas/collectors/context7.collector.ts<br>api/capabilities/ai/context7-usage.ts | A 404 no_documentation_found returns an empty result; a query is capped at 4096 chars; 15s timeout; redirects are refused; an unavailable usage endpoint leaves headroom unknown. Free plan: verified 1,000 requests in a live monthly window, shared by a verified teamspace. | https://context7.com/api (v3/search, v2/usage, v2/teamspaces) | GET /inventory | port | API/data | api/capabilities/ai/context7-ai.adapter.spec.ts<br>api-test/contract/context7.contract.spec.ts<br>api/quotas/provider-allowances.spec.ts |
+| context7 | documentation | usage (collector) | collector | api/quotas/collectors/context7.collector.ts | A 404 no_documentation_found returns an empty result; a query is capped at 4096 chars; 15s timeout; redirects are refused; an unavailable usage endpoint leaves headroom unknown. Free plan: verified 1,000 requests in a live monthly window, shared by a verified teamspace. | https://context7.com/api (v3/search, v2/usage, v2/teamspaces) | GET /sample-quotas, GET /quotas | port | API/data | api/quotas/provider-allowances.spec.ts |
 
 ### neon
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 1 services. Baseline rows: 4.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| neon | postgres | inventory: neon-project | live read | control/api/src/capabilities/database/neon.adapter.ts / control/api/src/capabilities/database/neon.adapter.spec.ts; control/api/test/contract/neon.contract.spec.ts | pagination.cursor loop guard; 401 | https://console.neon.tech/api/v2/projects | GET /inventory | port | API/data | unit+contract |
-| neon | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| neon | postgres | inventory | live read | api/capabilities/database/neon.adapter.ts | pagination.cursor with limit=400 and a repeat guard; a missing token names the field; a Provider error surfaces status and message. Inventory: Project list. | https://console.neon.tech/api/v2/projects | GET /inventory | port | API/data | api/capabilities/database/neon.adapter.spec.ts<br>api-test/contract/neon.contract.spec.ts |
+| neon | postgres | connect | config-only | api/capabilities/database/neon.adapter.ts | pagination.cursor with limit=400 and a repeat guard; a missing token names the field; a Provider error surfaces status and message. | https://console.neon.tech/api/v2/projects | GET /providers | port | API/data | api/capabilities/database/neon.adapter.spec.ts<br>api-test/contract/neon.contract.spec.ts |
+| neon | postgres | query | config-only | api/capabilities/database/neon.adapter.ts | pagination.cursor with limit=400 and a repeat guard; a missing token names the field; a Provider error surfaces status and message. | https://console.neon.tech/api/v2/projects | GET /providers | port | API/data | api/capabilities/database/neon.adapter.spec.ts<br>api-test/contract/neon.contract.spec.ts |
+| neon | postgres | execute | config-only | api/capabilities/database/neon.adapter.ts | pagination.cursor with limit=400 and a repeat guard; a missing token names the field; a Provider error surfaces status and message. | https://console.neon.tech/api/v2/projects | GET /providers | port | API/data | api/capabilities/database/neon.adapter.spec.ts<br>api-test/contract/neon.contract.spec.ts |
 
 ### supabase
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 3 services. Baseline rows: 13.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| supabase | postgres | inventory: supabase-project | live read | control/api/src/capabilities/database/supabase.adapter.ts / control/api/src/capabilities/database/supabase.adapter.spec.ts; control/api/test/contract/supabase.contract.spec.ts | Configured project not visible is a 403; 401 | https://api.supabase.com/v1/projects | GET /inventory | port | API/data | unit+contract |
-| supabase | storage | inventory: storage-bucket | live read | control/api/src/capabilities/storage/supabase-buckets.adapter.ts / control/api/src/capabilities/storage/supabase-buckets.adapter.spec.ts; control/api/test/contract/supabase.contract.spec.ts | 401; Provider error keeps its status | https://api.supabase.com/v1/projects/{ref}/storage/buckets | GET /inventory | port | API/data | unit+contract |
-| supabase | storage | provision: storage-bucket (create, destroy) | provision | control/api/src/capabilities/storage/supabase-buckets.adapter.ts / - | Bucket name and project ref validated; service key required; 404 tolerated on destroy | https://{ref}.supabase.co/storage/v1/bucket | POST /provision | port | API/data | none |
-| supabase | edge-functions | inventory: edge-function | live read | control/api/src/capabilities/compute/supabase-edge-functions.adapter.ts / control/api/src/capabilities/compute/supabase-edge-functions.adapter.spec.ts; control/api/test/contract/supabase.contract.spec.ts | 401; Provider error keeps its status | https://api.supabase.com/v1/projects/{ref}/functions | GET /inventory | port | API/data | unit+contract |
-| supabase | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| supabase | postgres | inventory | live read | api/capabilities/database/supabase.adapter.ts | A missing token names the field; a Provider error surfaces status and message. Inventory: Project list. | https://api.supabase.com/v1/projects | GET /inventory | port | API/data | api/capabilities/database/supabase.adapter.spec.ts<br>api-test/contract/supabase.contract.spec.ts |
+| supabase | postgres | connect | config-only | api/capabilities/database/supabase.adapter.ts | A missing token names the field; a Provider error surfaces status and message. | https://api.supabase.com/v1/projects | GET /providers | port | API/data | api/capabilities/database/supabase.adapter.spec.ts<br>api-test/contract/supabase.contract.spec.ts |
+| supabase | postgres | query | config-only | api/capabilities/database/supabase.adapter.ts | A missing token names the field; a Provider error surfaces status and message. | https://api.supabase.com/v1/projects | GET /providers | port | API/data | api/capabilities/database/supabase.adapter.spec.ts<br>api-test/contract/supabase.contract.spec.ts |
+| supabase | postgres | execute | config-only | api/capabilities/database/supabase.adapter.ts | A missing token names the field; a Provider error surfaces status and message. | https://api.supabase.com/v1/projects | GET /providers | port | API/data | api/capabilities/database/supabase.adapter.spec.ts<br>api-test/contract/supabase.contract.spec.ts |
+| supabase | storage | inventory | live read | api/capabilities/storage/supabase-buckets.adapter.ts | The storage service key is optional; a project-scoped surface 401s on a bad token; provisionConfigured is false when credentials are missing. Inventory: Storage bucket list. | https://api.supabase.com/v1; data plane https://{projectRef}.supabase.co/storage/v1/bucket | GET /inventory | port | API/data | api/capabilities/storage/supabase-buckets.adapter.spec.ts<br>api-test/contract/supabase.contract.spec.ts |
+| supabase | storage | read-object | config-only | api/capabilities/storage/supabase-buckets.adapter.ts | The storage service key is optional; a project-scoped surface 401s on a bad token; provisionConfigured is false when credentials are missing. | https://api.supabase.com/v1; data plane https://{projectRef}.supabase.co/storage/v1/bucket | GET /providers | port | API/data | api/capabilities/storage/supabase-buckets.adapter.spec.ts<br>api-test/contract/supabase.contract.spec.ts |
+| supabase | storage | write-object | config-only | api/capabilities/storage/supabase-buckets.adapter.ts | The storage service key is optional; a project-scoped surface 401s on a bad token; provisionConfigured is false when credentials are missing. | https://api.supabase.com/v1; data plane https://{projectRef}.supabase.co/storage/v1/bucket | GET /providers | port | API/data | api/capabilities/storage/supabase-buckets.adapter.spec.ts<br>api-test/contract/supabase.contract.spec.ts |
+| supabase | storage | delete-object | config-only | api/capabilities/storage/supabase-buckets.adapter.ts | The storage service key is optional; a project-scoped surface 401s on a bad token; provisionConfigured is false when credentials are missing. | https://api.supabase.com/v1; data plane https://{projectRef}.supabase.co/storage/v1/bucket | GET /providers | port | API/data | api/capabilities/storage/supabase-buckets.adapter.spec.ts<br>api-test/contract/supabase.contract.spec.ts |
+| supabase | storage | verify-bucket (existing-bucket) | config-only | api/capabilities/storage/supabase-buckets.adapter.ts | The storage service key is optional; a project-scoped surface 401s on a bad token; provisionConfigured is false when credentials are missing. No baseline handler for this path step. | https://api.supabase.com/v1; data plane https://{projectRef}.supabase.co/storage/v1/bucket | GET /providers | port | API/data | api/capabilities/storage/supabase-buckets.adapter.spec.ts<br>api-test/contract/supabase.contract.spec.ts |
+| supabase | storage | issue-key (existing-bucket) | config-only | api/capabilities/storage/supabase-buckets.adapter.ts | The storage service key is optional; a project-scoped surface 401s on a bad token; provisionConfigured is false when credentials are missing. No baseline handler for this path step. | https://api.supabase.com/v1; data plane https://{projectRef}.supabase.co/storage/v1/bucket | GET /providers | port | API/data | api/capabilities/storage/supabase-buckets.adapter.spec.ts<br>api-test/contract/supabase.contract.spec.ts |
+| supabase | storage | provision-bucket-and-key (new-bucket) | provision | api/capabilities/storage/supabase-buckets.adapter.ts | The storage service key is optional; a project-scoped surface 401s on a bad token; provisionConfigured is false when credentials are missing. Resource provision exists; the key half has no baseline handler. | https://api.supabase.com/v1; data plane https://{projectRef}.supabase.co/storage/v1/bucket | POST /provision | port | API/data | api/capabilities/storage/supabase-buckets.adapter.spec.ts<br>api-test/contract/supabase.contract.spec.ts |
+| supabase | edge-functions | inventory | live read | api/capabilities/compute/supabase-edge-functions.adapter.ts | A missing token names the field; a Provider error surfaces status and message. Inventory: Edge function list. | https://api.supabase.com/v1/projects/{ref}/functions | GET /inventory | port | API/data | api/capabilities/compute/supabase-edge-functions.adapter.spec.ts<br>api-test/contract/supabase.contract.spec.ts |
+| supabase | edge-functions | invoke-function | config-only | api/capabilities/compute/supabase-edge-functions.adapter.ts | A missing token names the field; a Provider error surfaces status and message. | https://api.supabase.com/v1/projects/{ref}/functions | GET /providers | port | API/data | api/capabilities/compute/supabase-edge-functions.adapter.spec.ts<br>api-test/contract/supabase.contract.spec.ts |
 
 ### turso
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 1 services. Baseline rows: 3.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| turso | database | inventory: turso-database across organizations | live read | control/api/src/capabilities/database/turso.adapter.ts / control/api/src/capabilities/database/turso.adapter.spec.ts; control/api/test/contract/turso.contract.spec.ts | Forbidden usage makes headroom unknown; min across organizations; 401 | https://api.turso.tech/v1/organizations/{slug}/databases | GET /inventory | port | API/data | unit+contract |
-| turso | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| turso | database | inventory | live read | api/capabilities/database/turso.adapter.ts | A 403 on usage leaves headroom unknown; one unknown organization makes the whole headroom unknown. Inventory: Organization database list. | https://api.turso.tech/v1/organizations | GET /inventory | port | API/data | api/capabilities/database/turso.adapter.spec.ts<br>api-test/contract/turso.contract.spec.ts |
+| turso | database | query | config-only | api/capabilities/database/turso.adapter.ts | A 403 on usage leaves headroom unknown; one unknown organization makes the whole headroom unknown. | https://api.turso.tech/v1/organizations | GET /providers | port | API/data | api/capabilities/database/turso.adapter.spec.ts<br>api-test/contract/turso.contract.spec.ts |
+| turso | database | execute | config-only | api/capabilities/database/turso.adapter.ts | A 403 on usage leaves headroom unknown; one unknown organization makes the whole headroom unknown. | https://api.turso.tech/v1/organizations | GET /providers | port | API/data | api/capabilities/database/turso.adapter.spec.ts<br>api-test/contract/turso.contract.spec.ts |
 
 ### upstash
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 3 services. Baseline rows: 11.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| upstash | redis | inventory: redis-database | live read | control/api/src/capabilities/cache/upstash-redis.adapter.ts / control/api/src/capabilities/cache/upstash-redis.adapter.spec.ts; control/api/test/contract/upstash.contract.spec.ts | 401; Basic auth email:key | https://api.upstash.com/v2/redis/databases | GET /inventory | port | API/data | unit+contract |
-| upstash | redis | act: set-entry | write | control/api/src/capabilities/cache/upstash-redis.adapter.ts / control/api/test/contract/upstash.contract.spec.ts | Endpoint must be Upstash; key and value required | https://{db}.upstash.io/set/{key} | POST /act | port | API/data | contract |
-| upstash | redis | act: get-entry | live read | control/api/src/capabilities/cache/upstash-redis.adapter.ts / control/api/test/contract/upstash.contract.spec.ts | Endpoint must be Upstash; key required | https://{db}.upstash.io/get/{key} | POST /act | port | API/data | contract |
-| upstash | redis | act: delete-entry | write | control/api/src/capabilities/cache/upstash-redis.adapter.ts / control/api/test/contract/upstash.contract.spec.ts | Endpoint must be Upstash; key required | https://{db}.upstash.io/del/{key} | POST /act | port | API/data | contract |
-| upstash | redis | collector: bandwidth | collector | control/api/src/quotas/collectors/upstash.collector.ts / control/api/src/quotas/collectors/upstash.collector.spec.ts | Unreadable counter throws; paid-only account unverified; 10 GB per free database | https://api.upstash.com/v2/redis/stats/{id} | quota refresh | port | API/data | unit |
-| upstash | qstash | inventory: qstash-user | live read | control/api/src/capabilities/queue/upstash-qstash.adapter.ts / control/api/src/capabilities/queue/upstash-qstash.adapter.spec.ts; control/api/test/contract/upstash.contract.spec.ts | 401; the Developer API exposes users, not queues | https://api.upstash.com/v2/qstash/users | GET /inventory | port | API/data | unit+contract |
-| upstash | vector | inventory: upstash-vector-index | live read | control/api/src/capabilities/search/upstash-vector.adapter.ts / - | 401; no pagination | https://api.upstash.com/v2/vector/index | GET /inventory | port | API/data | none |
-| upstash | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| upstash | redis | inventory | live read | api/capabilities/cache/upstash-redis.adapter.ts<br>api/quotas/collectors/upstash.collector.ts | The management API uses Basic auth (email + API key); the Redis REST data plane uses Bearer; a non-Upstash host is refused before the token is sent; a 200 with an error field is an error. Inventory: Redis database list. Free Redis: 10 GB bandwidth per month per database. | https://api.upstash.com/v2; data plane https://{database}.upstash.io | GET /inventory | port | API/data | api/capabilities/cache/upstash-redis.adapter.spec.ts<br>api-test/contract/upstash.contract.spec.ts<br>api/quotas/collectors/upstash.collector.spec.ts |
+| upstash | redis | read-entry | live read | api/capabilities/cache/upstash-redis.adapter.ts<br>api/quotas/collectors/upstash.collector.ts | The management API uses Basic auth (email + API key); the Redis REST data plane uses Bearer; a non-Upstash host is refused before the token is sent; a 200 with an error field is an error. Free Redis: 10 GB bandwidth per month per database. | https://api.upstash.com/v2; data plane https://{database}.upstash.io | GET /inventory | port | API/data | api/capabilities/cache/upstash-redis.adapter.spec.ts<br>api-test/contract/upstash.contract.spec.ts<br>api/quotas/collectors/upstash.collector.spec.ts |
+| upstash | redis | write-entry | write | api/capabilities/cache/upstash-redis.adapter.ts<br>api/quotas/collectors/upstash.collector.ts | The management API uses Basic auth (email + API key); the Redis REST data plane uses Bearer; a non-Upstash host is refused before the token is sent; a 200 with an error field is an error. Free Redis: 10 GB bandwidth per month per database. | https://api.upstash.com/v2; data plane https://{database}.upstash.io | POST /act | port | API/data | api/capabilities/cache/upstash-redis.adapter.spec.ts<br>api-test/contract/upstash.contract.spec.ts<br>api/quotas/collectors/upstash.collector.spec.ts |
+| upstash | redis | delete-entry | write | api/capabilities/cache/upstash-redis.adapter.ts<br>api/quotas/collectors/upstash.collector.ts | The management API uses Basic auth (email + API key); the Redis REST data plane uses Bearer; a non-Upstash host is refused before the token is sent; a 200 with an error field is an error. Free Redis: 10 GB bandwidth per month per database. | https://api.upstash.com/v2; data plane https://{database}.upstash.io | POST /act | port | API/data | api/capabilities/cache/upstash-redis.adapter.spec.ts<br>api-test/contract/upstash.contract.spec.ts<br>api/quotas/collectors/upstash.collector.spec.ts |
+| upstash | redis | bandwidth (collector) | collector | api/quotas/collectors/upstash.collector.ts | The management API uses Basic auth (email + API key); the Redis REST data plane uses Bearer; a non-Upstash host is refused before the token is sent; a 200 with an error field is an error. Free Redis: 10 GB bandwidth per month per database. | https://api.upstash.com/v2; data plane https://{database}.upstash.io | GET /sample-quotas, GET /quotas | port | API/data | api/quotas/collectors/upstash.collector.spec.ts |
+| upstash | qstash | inventory | live read | api/capabilities/queue/upstash-qstash.adapter.ts | Basic auth from email and API key; a missing credential names the field. Inventory: QStash user list. | https://api.upstash.com/v2/qstash/users | GET /inventory | port | API/data | api/capabilities/queue/upstash-qstash.adapter.spec.ts<br>api-test/contract/upstash.contract.spec.ts |
+| upstash | qstash | publish-message | config-only | api/capabilities/queue/upstash-qstash.adapter.ts | Basic auth from email and API key; a missing credential names the field. | https://api.upstash.com/v2/qstash/users | GET /providers | port | API/data | api/capabilities/queue/upstash-qstash.adapter.spec.ts<br>api-test/contract/upstash.contract.spec.ts |
+| upstash | vector | inventory | live read | api/capabilities/search/upstash-vector.adapter.ts | Basic auth; one list page; no baseline query/upsert/delete handler. Inventory: Vector index list. | https://api.upstash.com/v2/vector/index | GET /inventory | port | API/data | api/providers/provider-registry.spec.ts |
+| upstash | vector | query-index | config-only | api/capabilities/search/upstash-vector.adapter.ts | Basic auth; one list page; no baseline query/upsert/delete handler. | https://api.upstash.com/v2/vector/index | GET /providers | port | API/data | api/providers/provider-registry.spec.ts |
+| upstash | vector | upsert-vector | config-only | api/capabilities/search/upstash-vector.adapter.ts | Basic auth; one list page; no baseline query/upsert/delete handler. | https://api.upstash.com/v2/vector/index | GET /providers | port | API/data | api/providers/provider-registry.spec.ts |
+| upstash | vector | delete-vector | config-only | api/capabilities/search/upstash-vector.adapter.ts | Basic auth; one list page; no baseline query/upsert/delete handler. | https://api.upstash.com/v2/vector/index | GET /providers | port | API/data | api/providers/provider-registry.spec.ts |
 
 ### resend
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 1 services. Baseline rows: 2.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| resend | email | act: send-email | write | control/api/src/notifications/resend.adapter.ts / control/api/src/notifications/resend.adapter.spec.ts; control/api/test/contract/resend.contract.spec.ts | 429 kept for quota; envelope fields required at send time; Provider message surfaced | https://api.resend.com/emails | POST /notify | port | API/data | unit+contract |
-| resend | email | inventory: resend-domain | live read | control/api/src/notifications/resend.adapter.ts / - | redirect refused; 401; timeout 8 s | https://api.resend.com/domains | GET /inventory | port | API/data | none |
-| resend | email | collector: email-daily + email-monthly | collector | control/api/src/quotas/collectors/resend.collector.ts / control/api/src/quotas/provider-allowances.spec.ts | Unverified limit or window returns undefined; daily 100, monthly 3000 | https://api.resend.com/usage | quota refresh | port | API/data | unit |
-| resend | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| resend | email | send-email (single-native, balanced-control) | write | api/notifications/resend.adapter.ts<br>api/quotas/collectors/resend.collector.ts | A disallowed recipient is a 403; a missing envelope names from and to; a 429 keeps its status for quota. Free plan: verified daily 100 and monthly 3,000 emails. | https://api.resend.com/emails; usage https://api.resend.com/usage | POST /notify | port | API/data | api/notifications/resend.adapter.spec.ts<br>api-test/contract/resend.contract.spec.ts<br>api/quotas/provider-allowances.spec.ts |
+| resend | email | usage (collector) | collector | api/quotas/collectors/resend.collector.ts | A disallowed recipient is a 403; a missing envelope names from and to; a 429 keeps its status for quota. Free plan: verified daily 100 and monthly 3,000 emails. | https://api.resend.com/emails; usage https://api.resend.com/usage | GET /sample-quotas, GET /quotas | port | API/data | api/quotas/provider-allowances.spec.ts |
 
 ### aws
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 6 services. Baseline rows: 15.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| aws | compute | inventory: ec2-instance, lambda-function | live read | control/api/src/capabilities/cloud-inventory/aws.adapter.ts / control/api/src/capabilities/cloud-inventory/cloud-inventory.spec.ts | Partial scope failures become warnings; all failed names 401/403; NextToken guard; SDK maxAttempts 2 | AWS Cloud Control ListResources in awsRegion | GET /inventory | port | API/data | unit |
-| aws | storage | inventory: s3-bucket, ebs-volume | live read | control/api/src/capabilities/cloud-inventory/aws.adapter.ts / control/api/src/capabilities/cloud-inventory/cloud-inventory.spec.ts | Same scope warnings and 401/403 hint | AWS Cloud Control ListResources in awsRegion | GET /inventory | port | API/data | unit |
-| aws | database | inventory: rds-instance, dynamodb-table | live read | control/api/src/capabilities/cloud-inventory/aws.adapter.ts / control/api/src/capabilities/cloud-inventory/cloud-inventory.spec.ts | Same scope warnings and 401/403 hint | AWS Cloud Control ListResources in awsRegion | GET /inventory | port | API/data | unit |
-| aws | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| aws | ec2 | inventory | live read | api/capabilities/cloud-inventory/aws.adapter.ts | NextToken pagination with a repeat guard; partial results keep successful types and warn; a 401/403 message when every type fails. Inventory: Cloud Control list (compute scope: EC2 instances, Lambda functions). | AWS Cloud Control API via @aws-sdk/client-cloudcontrol (SigV4, region from awsRegion) | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| aws | ec2 | read-instance | live read | api/capabilities/cloud-inventory/aws.adapter.ts | NextToken pagination with a repeat guard; partial results keep successful types and warn; a 401/403 message when every type fails. | AWS Cloud Control API via @aws-sdk/client-cloudcontrol (SigV4, region from awsRegion) | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| aws | lambda | invoke-function | config-only | api/capabilities/cloud-inventory/aws.adapter.ts | Inventory lists functions only; no baseline invoke handler. | AWS Cloud Control API via @aws-sdk/client-cloudcontrol | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| aws | s3 | inventory | live read | api/capabilities/cloud-inventory/aws.adapter.ts | Inventory lists buckets only; no baseline object read/write/delete handler. Inventory: Cloud Control list (storage scope: S3 buckets, EBS volumes). | AWS Cloud Control API via @aws-sdk/client-cloudcontrol | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| aws | s3 | read-object | config-only | api/capabilities/cloud-inventory/aws.adapter.ts | Inventory lists buckets only; no baseline object read/write/delete handler. | AWS Cloud Control API via @aws-sdk/client-cloudcontrol | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| aws | s3 | write-object | config-only | api/capabilities/cloud-inventory/aws.adapter.ts | Inventory lists buckets only; no baseline object read/write/delete handler. | AWS Cloud Control API via @aws-sdk/client-cloudcontrol | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| aws | s3 | delete-object | config-only | api/capabilities/cloud-inventory/aws.adapter.ts | Inventory lists buckets only; no baseline object read/write/delete handler. | AWS Cloud Control API via @aws-sdk/client-cloudcontrol | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| aws | ebs | read-volume | live read | api/capabilities/cloud-inventory/aws.adapter.ts | Inventory lists volumes only. | AWS Cloud Control API via @aws-sdk/client-cloudcontrol | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| aws | rds | inventory | live read | api/capabilities/cloud-inventory/aws.adapter.ts | Inventory lists DB instances only; no baseline connect/query/execute handler. Inventory: Cloud Control list (database scope: RDS instances, DynamoDB tables). | AWS Cloud Control API via @aws-sdk/client-cloudcontrol | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| aws | rds | connect | config-only | api/capabilities/cloud-inventory/aws.adapter.ts | Inventory lists DB instances only; no baseline connect/query/execute handler. | AWS Cloud Control API via @aws-sdk/client-cloudcontrol | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| aws | rds | query | config-only | api/capabilities/cloud-inventory/aws.adapter.ts | Inventory lists DB instances only; no baseline connect/query/execute handler. | AWS Cloud Control API via @aws-sdk/client-cloudcontrol | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| aws | rds | execute | config-only | api/capabilities/cloud-inventory/aws.adapter.ts | Inventory lists DB instances only; no baseline connect/query/execute handler. | AWS Cloud Control API via @aws-sdk/client-cloudcontrol | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| aws | dynamodb | read-item | config-only | api/capabilities/cloud-inventory/aws.adapter.ts | Inventory lists tables only; no baseline item handler. | AWS Cloud Control API via @aws-sdk/client-cloudcontrol | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| aws | dynamodb | write-item | config-only | api/capabilities/cloud-inventory/aws.adapter.ts | Inventory lists tables only; no baseline item handler. | AWS Cloud Control API via @aws-sdk/client-cloudcontrol | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| aws | dynamodb | delete-item | config-only | api/capabilities/cloud-inventory/aws.adapter.ts | Inventory lists tables only; no baseline item handler. | AWS Cloud Control API via @aws-sdk/client-cloudcontrol | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
 
 ### google-cloud
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 13 services. Baseline rows: 29.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| google-cloud | compute-engine | inventory: Instance, Service, Job, Function | live read | control/api/src/capabilities/cloud-inventory/google.adapter.ts / control/api/src/capabilities/cloud-inventory/cloud-inventory.spec.ts | Invalid service-account key or private key; 401/403; nextPageToken guard | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /inventory | port | API/data | unit |
-| google-cloud | cloud-storage | inventory: Bucket, Disk | live read | control/api/src/capabilities/cloud-inventory/google.adapter.ts / control/api/src/capabilities/cloud-inventory/cloud-inventory.spec.ts | Same token and pagination errors | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /inventory | port | API/data | unit |
-| google-cloud | cloud-sql | inventory: SQL Instance, Firestore Database, Spanner Instance | live read | control/api/src/capabilities/cloud-inventory/google.adapter.ts / control/api/src/capabilities/cloud-inventory/cloud-inventory.spec.ts | Same token and pagination errors | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /inventory | port | API/data | unit |
-| google-cloud | pubsub | inventory: Topic, Subscription, Cloud Tasks Queue | live read | control/api/src/capabilities/cloud-inventory/google.adapter.ts / control/api/src/capabilities/cloud-inventory/cloud-inventory.spec.ts | Same token and pagination errors | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /inventory | port | API/data | unit |
-| google-cloud | vertex-ai | inventory: Endpoint, Model, Index | live read | control/api/src/capabilities/cloud-inventory/google.adapter.ts / control/api/src/capabilities/cloud-inventory/cloud-inventory.spec.ts | Same token and pagination errors | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /inventory | port | API/data | unit |
-| google-cloud | cloud-monitoring | inventory: AlertPolicy, Dashboard, UptimeCheck, LogBucket | live read | control/api/src/capabilities/cloud-inventory/google.adapter.ts / control/api/src/capabilities/cloud-inventory/cloud-inventory.spec.ts | Same token and pagination errors; LogBucket serves catalog cloud-logging | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /inventory | port | API/data | unit |
-| google-cloud | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| google-cloud | compute-engine | inventory | live read | api/capabilities/cloud-inventory/google.adapter.ts | JWT-bearer service-account token; pageToken with a repeat guard; an invalid private key is named; only inventory fields are projected. Inventory: Cloud Asset Inventory (compute scope: Compute instances, Cloud Run services/jobs, Cloud Functions). | https://cloudasset.googleapis.com/v1/projects/{project}/assets; token https://oauth2.googleapis.com/token | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | compute-engine | read-instance | live read | api/capabilities/cloud-inventory/google.adapter.ts | JWT-bearer service-account token; pageToken with a repeat guard; an invalid private key is named; only inventory fields are projected. | https://cloudasset.googleapis.com/v1/projects/{project}/assets; token https://oauth2.googleapis.com/token | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-run | invoke-service | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists Run services and jobs only; no baseline invoke/run handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-run | run-job | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists Run services and jobs only; no baseline invoke/run handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-functions | invoke-function | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists functions only; no baseline invoke handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-storage | inventory | live read | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists buckets only; no baseline object read/write/delete handler. Inventory: Cloud Asset Inventory (storage scope: GCS buckets, persistent disks). | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-storage | read-object | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists buckets only; no baseline object read/write/delete handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-storage | write-object | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists buckets only; no baseline object read/write/delete handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-storage | delete-object | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists buckets only; no baseline object read/write/delete handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | persistent-disk | read-disk | live read | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists disks only. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-sql | inventory | live read | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists SQL instances only; no baseline connect/query/execute handler. Inventory: Cloud Asset Inventory (database scope: Cloud SQL, Firestore, Spanner). | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-sql | connect | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists SQL instances only; no baseline connect/query/execute handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-sql | query | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists SQL instances only; no baseline connect/query/execute handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-sql | execute | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists SQL instances only; no baseline connect/query/execute handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | firestore | read-document | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists databases only; no baseline document handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | firestore | write-document | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists databases only; no baseline document handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | firestore | delete-document | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists databases only; no baseline document handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | spanner | query | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists instances only; no baseline query/execute handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | spanner | execute | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists instances only; no baseline query/execute handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | pubsub | inventory | live read | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists topics and subscriptions only; no baseline publish/read handler. Inventory: Cloud Asset Inventory (queue scope: Pub/Sub topics/subscriptions, Cloud Tasks queues). | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | pubsub | publish-message | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists topics and subscriptions only; no baseline publish/read handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | pubsub | read-message | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists topics and subscriptions only; no baseline publish/read handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-tasks | enqueue-task | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists queues only; no baseline enqueue handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | vertex-ai | inventory | live read | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists endpoints and models only; no baseline inference handler. Inventory: Cloud Asset Inventory (ai scope: Vertex endpoints, models, indexes). | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | vertex-ai | infer | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists endpoints and models only; no baseline inference handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-monitoring | inventory | live read | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists alert policies, dashboards and uptime checks; metric reads are not implemented. Inventory: Cloud Asset Inventory (monitoring scope: alert policies, dashboards, uptime checks, log buckets). | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-monitoring | read-resource | live read | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists alert policies, dashboards and uptime checks; metric reads are not implemented. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-monitoring | read-metrics | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists alert policies, dashboards and uptime checks; metric reads are not implemented. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| google-cloud | cloud-logging | read-logs | config-only | api/capabilities/cloud-inventory/google.adapter.ts | Inventory lists log buckets only; no baseline log read handler. | https://cloudasset.googleapis.com/v1/projects/{project}/assets | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
 
 ### azure
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 6 services. Baseline rows: 10.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| azure | app-service | inventory: web sites, server farms, virtual machines, container apps | live read | control/api/src/capabilities/cloud-inventory/azure.adapter.ts / control/api/src/capabilities/cloud-inventory/cloud-inventory.spec.ts | AAD auth failure named; nextLink origin and path check; 401/403 | https://management.azure.com/subscriptions/{subscription}/resources | GET /inventory | port | API/data | unit |
-| azure | openai | inventory: cognitive services accounts, ML workspaces | live read | control/api/src/capabilities/cloud-inventory/azure.adapter.ts / control/api/src/capabilities/cloud-inventory/cloud-inventory.spec.ts | AAD auth failure named; nextLink origin and path check | https://management.azure.com/subscriptions/{subscription}/resources | GET /inventory | port | API/data | unit |
-| azure | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| azure | app-service | inventory | live read | api/capabilities/cloud-inventory/azure.adapter.ts | nextLink must stay on the subscription resource list; the OAuth error body never surfaces; service-principal token. Inventory: ARM resource list (compute scope: web apps, plans, VMs, container apps). | https://management.azure.com/subscriptions/{subscriptionId}/resources; token https://login.microsoftonline.com/{tenantId}/oauth2/token | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| azure | app-service | read-app | live read | api/capabilities/cloud-inventory/azure.adapter.ts | nextLink must stay on the subscription resource list; the OAuth error body never surfaces; service-principal token. | https://management.azure.com/subscriptions/{subscriptionId}/resources; token https://login.microsoftonline.com/{tenantId}/oauth2/token | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| azure | app-service | invoke-app | config-only | api/capabilities/cloud-inventory/azure.adapter.ts | nextLink must stay on the subscription resource list; the OAuth error body never surfaces; service-principal token. | https://management.azure.com/subscriptions/{subscriptionId}/resources; token https://login.microsoftonline.com/{tenantId}/oauth2/token | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| azure | functions | invoke-function | config-only | api/capabilities/cloud-inventory/azure.adapter.ts | Inventory lists function apps only; no baseline invoke handler. | https://management.azure.com/subscriptions/{subscriptionId}/resources | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| azure | virtual-machines | read-instance | live read | api/capabilities/cloud-inventory/azure.adapter.ts | Inventory lists virtual machines only. | https://management.azure.com/subscriptions/{subscriptionId}/resources | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| azure | container-apps | read-app | live read | api/capabilities/cloud-inventory/azure.adapter.ts | Inventory lists container apps only. | https://management.azure.com/subscriptions/{subscriptionId}/resources | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| azure | container-apps | invoke-app | config-only | api/capabilities/cloud-inventory/azure.adapter.ts | Inventory lists container apps only. | https://management.azure.com/subscriptions/{subscriptionId}/resources | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| azure | openai | infer | config-only | api/capabilities/cloud-inventory/azure.adapter.ts | Inventory lists cognitive accounts only; no baseline inference handler. | https://management.azure.com/subscriptions/{subscriptionId}/resources | GET /providers | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| azure | ai-services | inventory | live read | api/capabilities/cloud-inventory/azure.adapter.ts | Inventory lists cognitive accounts and ML workspaces. Inventory: ARM resource list (ai scope: cognitive accounts, ML workspaces). | https://management.azure.com/subscriptions/{subscriptionId}/resources | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
+| azure | ai-services | read-resource | live read | api/capabilities/cloud-inventory/azure.adapter.ts | Inventory lists cognitive accounts and ML workspaces. | https://management.azure.com/subscriptions/{subscriptionId}/resources | GET /inventory | port | API/data | api/capabilities/cloud-inventory/cloud-inventory.spec.ts |
 
 ### github
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 1 services. Baseline rows: 4.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| github | actions | inventory: github-workflow | live read | control/api/src/capabilities/compute/github-actions.adapter.ts / control/api/src/capabilities/compute/github-actions.adapter.spec.ts; control/api/test/contract/github.contract.spec.ts | Only admin repositories; 401; page and per_page pagination | https://api.github.com/user/repos then /repos/{owner}/{repo}/actions/workflows | GET /inventory | port | API/data | unit+contract |
-| github | actions | verify: access check (dedicated verifyAccess) | verify | control/api/src/capabilities/compute/github-actions.adapter.ts / control/api/test/routing.e2e-spec.ts | 401 surfaced; all 403/404 become one 403; no repository is an error | https://api.github.com/user/repos then workflows?per_page=1 | POST /credentials-check | port | API/data | e2e |
+| github | actions | inventory | live read | api/capabilities/compute/github-actions.adapter.ts | page/per_page=100 with total_count; an unknown token is a 401; only admin repositories are read; x-github-api-version is pinned. Inventory: Workflow list per admin repository. | https://api.github.com | GET /inventory | port | API/data | api/capabilities/compute/github-actions.adapter.spec.ts<br>api-test/contract/github.contract.spec.ts |
+| github | actions | read-run | config-only | api/capabilities/compute/github-actions.adapter.ts | page/per_page=100 with total_count; an unknown token is a 401; only admin repositories are read; x-github-api-version is pinned. | https://api.github.com | GET /providers | port | API/data | api/capabilities/compute/github-actions.adapter.spec.ts<br>api-test/contract/github.contract.spec.ts |
+| github | actions | dispatch-approved-workflow | config-only | api/capabilities/compute/github-actions.adapter.ts | page/per_page=100 with total_count; an unknown token is a 401; only admin repositories are read; x-github-api-version is pinned. | https://api.github.com | GET /providers | port | API/data | api/capabilities/compute/github-actions.adapter.spec.ts<br>api-test/contract/github.contract.spec.ts |
+| github | actions | verify-access | verify | api/capabilities/compute/github-actions.adapter.ts | page/per_page=100 with total_count; an unknown token is a 401; only admin repositories are read; x-github-api-version is pinned. | https://api.github.com | POST /credential-verifications | port | API/data | api/capabilities/compute/github-actions.adapter.spec.ts |
 
 ### grafana-cloud
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 1 services. Baseline rows: 4.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| grafana-cloud | stacks | inventory: grafana-stack | live read | control/api/src/capabilities/monitoring/grafana-cloud.adapter.ts / control/api/src/capabilities/monitoring/grafana-cloud.adapter.spec.ts; control/api/test/contract/grafana-cloud.contract.spec.ts | 401/403; no pageSize parameter (the endpoint answers 409); single page | https://grafana.com/api/orgs/{org}/instances | GET /inventory | port | API/data | unit+contract |
-| grafana-cloud | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| grafana-cloud | stacks | inventory | live read | api/capabilities/monitoring/grafana-cloud.adapter.ts | No pageSize parameter (the real endpoint answers 409); a wrong token is a 401; a token cannot read another organization. Inventory: Organization stack list. | https://grafana.com/api | GET /inventory | port | API/data | api/capabilities/monitoring/grafana-cloud.adapter.spec.ts<br>api-test/contract/grafana-cloud.contract.spec.ts |
+| grafana-cloud | stacks | read-metrics | config-only | api/capabilities/monitoring/grafana-cloud.adapter.ts | No pageSize parameter (the real endpoint answers 409); a wrong token is a 401; a token cannot read another organization. | https://grafana.com/api | GET /providers | port | API/data | api/capabilities/monitoring/grafana-cloud.adapter.spec.ts<br>api-test/contract/grafana-cloud.contract.spec.ts |
+| grafana-cloud | stacks | read-logs | config-only | api/capabilities/monitoring/grafana-cloud.adapter.ts | No pageSize parameter (the real endpoint answers 409); a wrong token is a 401; a token cannot read another organization. | https://grafana.com/api | GET /providers | port | API/data | api/capabilities/monitoring/grafana-cloud.adapter.spec.ts<br>api-test/contract/grafana-cloud.contract.spec.ts |
+| grafana-cloud | stacks | read-traces | config-only | api/capabilities/monitoring/grafana-cloud.adapter.ts | No pageSize parameter (the real endpoint answers 409); a wrong token is a 401; a token cannot read another organization. | https://grafana.com/api | GET /providers | port | API/data | api/capabilities/monitoring/grafana-cloud.adapter.spec.ts<br>api-test/contract/grafana-cloud.contract.spec.ts |
 
 ### mongodb-atlas
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 1 services. Baseline rows: 4.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| mongodb-atlas | database | inventory: atlas-cluster | live read | control/api/src/capabilities/database/mongodb-atlas.adapter.ts / control/api/src/capabilities/database/mongodb-atlas.adapter.spec.ts; control/api/test/contract/mongodb-atlas.contract.spec.ts | Digest challenge; pageNum loop guard; 401 | https://cloud.mongodb.com/api/atlas/v2/groups then /clusters | GET /inventory | port | API/data | unit+contract |
-| mongodb-atlas | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| mongodb-atlas | database | inventory | live read | api/capabilities/database/mongodb-atlas.adapter.ts<br>api/capabilities/database/digest.ts | Digest challenge answered; pageNum/itemsPerPage=500; each Account reads its own Credentials. Inventory: Cluster list per project. | https://cloud.mongodb.com/api/atlas/v2 | GET /inventory | port | API/data | api/capabilities/database/mongodb-atlas.adapter.spec.ts<br>api-test/contract/mongodb-atlas.contract.spec.ts |
+| mongodb-atlas | database | connect | config-only | api/capabilities/database/mongodb-atlas.adapter.ts<br>api/capabilities/database/digest.ts | Digest challenge answered; pageNum/itemsPerPage=500; each Account reads its own Credentials. | https://cloud.mongodb.com/api/atlas/v2 | GET /providers | port | API/data | api/capabilities/database/mongodb-atlas.adapter.spec.ts<br>api-test/contract/mongodb-atlas.contract.spec.ts |
+| mongodb-atlas | database | query | config-only | api/capabilities/database/mongodb-atlas.adapter.ts<br>api/capabilities/database/digest.ts | Digest challenge answered; pageNum/itemsPerPage=500; each Account reads its own Credentials. | https://cloud.mongodb.com/api/atlas/v2 | GET /providers | port | API/data | api/capabilities/database/mongodb-atlas.adapter.spec.ts<br>api-test/contract/mongodb-atlas.contract.spec.ts |
+| mongodb-atlas | database | execute | config-only | api/capabilities/database/mongodb-atlas.adapter.ts<br>api/capabilities/database/digest.ts | Digest challenge answered; pageNum/itemsPerPage=500; each Account reads its own Credentials. | https://cloud.mongodb.com/api/atlas/v2 | GET /providers | port | API/data | api/capabilities/database/mongodb-atlas.adapter.spec.ts<br>api-test/contract/mongodb-atlas.contract.spec.ts |
 
 ### sentry
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
+Target catalog: 1 services. Baseline rows: 4.
+
+| provider | service | operation | status | evidence path (code) | known errors | URL / entitlement | tested route | disposition | owner | test |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| sentry | projects | inventory: sentry-project | live read | control/api/src/capabilities/monitoring/sentry.adapter.ts / control/api/src/capabilities/monitoring/sentry.adapter.spec.ts; control/api/test/contract/sentry.contract.spec.ts | Link header loop guard; 401; per_page=100 | https://sentry.io/api/0/organizations/ then /{org}/projects/ | GET /inventory | port | API/data | unit+contract |
-| sentry | all remote services | verify: access check (inventory-based) | verify | control/api/src/credentials/credential-checks.ts / control/api/test/routing.e2e-spec.ts | 401/403 rejected; timeout unavailable; 60 s cooldown | POST /credentials-check | routing e2e | port | API/data | e2e |
+| sentry | projects | inventory | live read | api/capabilities/monitoring/sentry.adapter.ts | Link-header pagination with per_page=100; a wrong token is a 401. Inventory: Project list per organization. | https://sentry.io/api/0 | GET /inventory | port | API/data | api/capabilities/monitoring/sentry.adapter.spec.ts<br>api-test/contract/sentry.contract.spec.ts |
+| sentry | projects | read-issues | config-only | api/capabilities/monitoring/sentry.adapter.ts | Link-header pagination with per_page=100; a wrong token is a 401. | https://sentry.io/api/0 | GET /providers | port | API/data | api/capabilities/monitoring/sentry.adapter.spec.ts<br>api-test/contract/sentry.contract.spec.ts |
+| sentry | projects | read-events | config-only | api/capabilities/monitoring/sentry.adapter.ts | Link-header pagination with per_page=100; a wrong token is a 401. | https://sentry.io/api/0 | GET /providers | port | API/data | api/capabilities/monitoring/sentry.adapter.spec.ts<br>api-test/contract/sentry.contract.spec.ts |
+| sentry | projects | ingest-event | config-only | api/capabilities/monitoring/sentry.adapter.ts | Link-header pagination with per_page=100; a wrong token is a 401. | https://sentry.io/api/0 | GET /providers | port | API/data | api/capabilities/monitoring/sentry.adapter.spec.ts<br>api-test/contract/sentry.contract.spec.ts |
 
-### Cross-Provider grants (not counted in the 17-Provider totals)
+## Grants and Flow issuance
 
-| Provider | Service | Operation | Status | Evidence (code / test) | Known errors | URL / entitlement | Tested route | Disposition | Owner | Test |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| control | mcp.remote-oauth | grant: authorize | grant | control/api/src/mcp-access/mcp-access.controller.ts / control/api/test/flows.e2e-spec.ts; control/mcp/test/remote-oauth.test.ts | Bridge bearer required; revoked grant; service not in directory; full-accounts vs fixed accounts | POST /mcp-access/grants; remote MCP /mcp | POST /mcp-access/grants (flows e2e) | port | API/data | e2e |
-| control | mcp.remote-oauth | grant: invoke | grant | control/api/src/mcp-access/mcp-access.controller.ts / control/api/test/flows.e2e-spec.ts | Operation not allowed by access level; account not in grant; act permission map | POST /mcp-access/invoke | POST /mcp-access/invoke (flows e2e) | port | API/data | e2e |
-| control | mcp.remote-oauth | grant: revoke | grant | control/api/src/mcp-access/mcp-access.controller.ts / control/api/test/flows.e2e-spec.ts | 404 unknown authorization; key retirement reconciles retired MCP Flow | POST /mcp-access/authorizations/:id/revoke | flows e2e | port | API/data | e2e |
-| control | ai.inference | grant: issue AI inference key (disabled) | grant | control/api/src/flows/flow-policy.ts; control/docs/access-flows/catalog.yaml / control/api/test/flow-policy.e2e-spec.ts | Policy disabled until a scoped handler and account-scoped quota evidence exist | otherFlows.ai.inference | GET /flows/catalog (policy) | port | API/data | policy |
+Every row here is a grant or issuance surface that authorizes operations above. Status uses the same vocabulary as the matrix: grant when the baseline implements issuance, config-only when only policy and credentials exist. Policy state comes from policies.yaml.
 
-## Cross-cutting inventories
-
-### API cursors
-
-Every pagination mechanism the baseline follows, and its loop guard.
-
-| Provider / surface | Adapter | Cursor | Guard | Owner | Test |
-| --- | --- | --- | --- | --- | --- |
-| cloudflare | database/cloudflare-d1.adapter.ts | result_info page, per_page=100 | total_pages or short page | API/data | adapter spec |
-| cloudflare | cache/cloudflare-kv.adapter.ts | page | total_count | API/data | adapter spec |
-| cloudflare | queue/cloudflare-queues.adapter.ts | page | total_pages | API/data | adapter spec |
-| cloudflare | network/cloudflare-zones.adapter.ts | page, per_page=50 | total_pages or short page | API/data | adapter spec |
-| cloudflare | ai/cloudflare-workers-ai.adapter.ts | page, per_page=100 | total_pages or short page | API/data | adapter spec |
-| cloudflare | storage/cloudflare-r2.adapter.ts | result_info.cursor | repeated cursor | API/data | adapter spec |
-| cloudflare | credentials/cloudflare-connection.ts | page, per_page | total_count or total_pages | API/data | none (discovery) |
-| cloudflare | access-keys/r2-access.ts | tokens page, per_page=50 | total_pages or short page | API/data | r2-access.spec (partial) |
-| oracle-cloud | OCI list adapters (network, database, storage, compute, monitoring, costs) | opc-next-page header, echoed as page | repeated page token | API/data | adapter specs + contract |
-| vercel | compute/vercel-deployments.adapter.ts | pagination.next timestamp, sent as until | null next or repeated | API/data | adapter spec + contract |
-| neon | database/neon.adapter.ts | pagination.cursor query | repeated cursor | API/data | adapter spec + contract |
-| mongodb-atlas | database/mongodb-atlas.adapter.ts | pageNum and itemsPerPage=500 | totalCount or short page | API/data | contract |
-| sentry | monitoring/sentry.adapter.ts | Link rel=next header | no next or results=false | API/data | contract |
-| aws | cloud-inventory/aws.adapter.ts | SDK NextToken | repeated token | API/data | cloud-inventory spec |
-| google-cloud | cloud-inventory/google.adapter.ts | nextPageToken | repeated token | API/data | cloud-inventory spec |
-| azure | cloud-inventory/azure.adapter.ts | nextLink | visited URL set and origin/path check | API/data | cloud-inventory spec |
-| github | compute/github-actions.adapter.ts | page and per_page=100 | short page, total_count | API/data | adapter spec + contract |
-| turso | database/turso.adapter.ts | none (one request per organization) | n/a | API/data | contract |
-| supabase, upstash, firecrawl, context7, resend, grafana-cloud | their adapters | none (single-answer endpoints) | n/a | API/data | contract |
-| control API | routing decision log | GET /decisions/page before=<id> | limit 1-500 | API/data | router spec |
-| control API | control records | after=<key> key cursor | listAll loops by last key | API/data | flows e2e |
-
-### Redirects
-
-Every production fetch that sets redirect: 'error', so a Provider redirect can never be followed to another host with Credentials attached.
-
-| Path | Requests | Why | Owner |
-| --- | --- | --- | --- |
-| control/api/src/hosted-state.ts | Control state Worker calls | State RPC must not be redirected. | API/data |
-| control/api/src/credentials/cloudflare-connection.ts | Cloudflare discovery calls | Credentials attached. | API/data |
-| control/api/src/settings/oracle-cloud-discovery.ts | OCI discovery | Signed request. | API/data |
-| control/api/src/capabilities/cloud-inventory/google.adapter.ts | Token exchange, Asset Inventory | Service-account JWT and Bearer token. | API/data |
-| control/api/src/capabilities/cloud-inventory/azure.adapter.ts | AAD token, ARM resources | Client secret and Bearer token. | API/data |
-| control/api/src/capabilities/storage/cloudflare-r2.adapter.ts | R2 jurisdiction list | Cloudflare token. | API/data |
-| control/api/src/capabilities/storage/supabase-buckets.adapter.ts | Bucket provision | Service key. | API/data |
-| control/api/src/capabilities/ai/context7-ai.adapter.ts | Documentation search act | API key. | API/data |
-| control/api/src/notifications/resend.adapter.ts | Domain inventory | API key. | API/data |
-| control/api/src/quotas/collectors/provider-usage.ts | Collector usage calls | API key. | API/data |
-| control/api/src/quotas/drift-forum.ts | Discord forum post | n/a | API/data |
-| control/api/src/access-keys/r2-access.ts | Bucket lookup, permission groups, token create/list/roll/revoke, details sections | Cloudflare token and account token issuer. | API/data |
-| control/api/src/operations/operations.controller.ts | Proxy status probe | n/a | API/data |
-
-### Auth headers and Credential fields
-
-| Provider | Wire authentication | Credential fields | Owner |
-| --- | --- | --- | --- |
-| cloudflare | authorization: Bearer <API token> | cloudflareApiToken, cloudflareAccountId (optional cloudflareR2IssuerToken, cloudflareEmailEndpoint, cloudflareFrom, cloudflareTo) | API/data |
-| oracle-cloud | OCI HTTP Signature: authorization: Signature version="1", keyId="tenancy/user/fingerprint", algorithm="rsa-sha256", headers="...", signature plus host, date, x-content-sha256, content-type, content-length on writes | oracleOcid, oraclePrivateKey, oracleUserOcid, oracleFingerprint, oracleRegion, oracleCompartmentId, oracleOnsTopicId | API/data |
-| vercel | authorization: Bearer <token> | vercelToken | API/data |
-| firecrawl | authorization: Bearer <key> | firecrawlApiKey | API/data |
-| context7 | authorization: Bearer <key> | context7ApiKey | API/data |
-| neon | authorization: Bearer <key> | neonApiKey | API/data |
-| supabase | authorization: Bearer <access token>; Storage provision adds apikey and Bearer <service key> | supabaseAccessToken, supabaseProjectRef, supabaseStorageServiceKey | API/data |
-| turso | authorization: Bearer <platform token> | tursoApiToken | API/data |
-| upstash | Developer API: Basic email:api key; Redis REST: Bearer <REST token> | upstashEmail, upstashApiKey | API/data |
-| resend | authorization: Bearer <key> | resendApiKey, resendFrom, resendTo, resendSubject | API/data |
-| aws | AWS SigV4 through the SDK (Authorization: AWS4-HMAC-SHA256 ...) | awsAccessKeyId, awsSecretAccessKey, awsRegion, awsSessionToken | API/data |
-| google-cloud | authorization: Bearer <OAuth token> from a signed service-account JWT assertion | googleCloudProjectId, googleCloudServiceAccountKey | API/data |
-| azure | authorization: Bearer <AAD token> from client credentials | azureTenantId, azureClientId, azureClientSecret, azureSubscriptionId | API/data |
-| github | authorization: Bearer <token>, accept: application/vnd.github+json, x-github-api-version: 2026-03-10 | githubToken | API/data |
-| grafana-cloud | authorization: Bearer <Cloud Access Policy token> | grafanaCloudApiToken, grafanaCloudStackId (organization slug) | API/data |
-| mongodb-atlas | HTTP Digest (public key username, private key password) | mongodbAtlasPublicKey, mongodbAtlasPrivateKey | API/data |
-| sentry | authorization: Bearer <auth token> | sentryAuthToken | API/data |
-| control API | authorization: Bearer <CONTROL_MCP_BRIDGE_TOKEN> for MCP bridge; Bearer <CRON_SECRET> for sample routes; gateway bearer cg_... for issued keys | n/a | API/data |
-
-### Default accounts
-
-- Every Provider has the implicit Account `default` (DEFAULT_ACCOUNT in control/api/src/credentials/credentials.ts). It is first in every account list and cannot be deleted (hosted-state.ts rejects deleting it). Owner: API/data.
-- The default Account is the only one that reads environment variables named after a Credential field (CLOUDFLARE_API_TOKEN for cloudflareApiToken), and the only one that reads legacy file shapes (Capability keys directly under a Provider, or Provider-wide fields). Owner: API/data.
-- Named Accounts carry stable identities: hosted rows have an immutable storage ID, and a label rename keeps Credentials and quota counters (accountIdentity in credential-store.ts and hosted-state.ts). Owner: API/data.
-- ACCOUNT_CREDENTIAL_SCOPE (`__shared`) stores Account-wide defaults, used by OCI for oracleCompartmentId and signing-key overrides. Owner: API/data.
-- Account-bound Credential bundles (accountCredentialFields in stored-adapters.provider.ts) are reused across services of the same Account: oracle-cloud, vercel, firecrawl, supabase, upstash, aws, google-cloud and azure. Owner: API/data.
-- Cloudflare is special: a token can see several upstream Accounts, so Control maps upstream Account IDs to local Account labels (cloudflare-connection.ts) and shares the token across them. Owner: API/data.
-- Supabase's supabaseProjectRef is a service target inside one Account, not an Account of its own. Owner: API/data.
-
-### Proxy topology
-
-| Hop | Address | Owner / notes |
-| --- | --- | --- |
-| MySQL client (tailnet) | xiro-a1:3307 | control/proxy TCP relay (Bun), systemd control-proxy.service |
-| Proxy metrics | xiro-a1:127.0.0.1:3308 /proxy/status | PROXY_METRICS_PORT, optional PROXY_STATUS_TOKEN |
-| Tunnel | control-proxy.resonance.io.vn | cloudflared on xiro-a1, token required |
-| Control API | GET /proxy/status | control/api/src/proxy/proxy.controller.ts reads PROXY_STATUS_URL (default http://127.0.0.1:3308/proxy/status) and re-exposes it |
-| Dashboard | Settings and Overview proxy card | Reads the API, never the proxy directly |
-| Upstream | MySQL HeatWave Free 10.0.1.135:3306 | Private VCN 10.0.0.0/16 |
-| Admin | ssh ubuntu@xiro-a1 | Tailscale SSH only, no public ports |
-
-The relay is a separate process because serverless platforms cannot hold a long-lived TCP listener: it runs on a VM (xiroserver today, Oracle A1 later) and never on Vercel. It forwards bytes untouched, so it never sees MySQL Credentials. Evidence: control/proxy/README.md, control/proxy/src/{proxy,status,metrics,config}.ts, control/proxy/test/{proxy.test.ts,mysql.integration.test.ts}, control/api/src/proxy/*, control/docs/architecture.md.
-
-### Cron and schedule
-
-| Scheduler | Entry | Schedule | Action | Auth | Owner | Evidence |
+| Grant | Scope | Status | Evidence (code) | Test | Disposition | Owner |
 | --- | --- | --- | --- | --- | --- | --- |
-| Vercel cron | /api/sample-quotas | 0 0 * * * (daily 00:00 UTC) | Quota capture and retired-key reconcile | Bearer CRON_SECRET | Platform | control/deploy/vercel.json; operations.controller.ts |
-| Vercel cron | /api/sample-credentials | 0 20 * * * (daily 20:00 UTC) | Daily Provider access checks | Bearer CRON_SECRET | Platform | control/deploy/vercel.json; operations.controller.ts |
-| API process (not hosted) | QuotaSampler | every 600000 ms (10 min) | Quota observations, key retirement reconcile | in-process | API/data | control/api/src/operations/quota-sampler.ts |
-| API process (not hosted) | QuotaSampler | daily at 20:00 UTC | CredentialChecks.daily | in-process | API/data | quota-sampler.ts; credential-checks.ts |
-| GitHub Actions | control-quota-review.yml | 20 2 * * 1 (weekly Monday 02:20 UTC) | Review Control quota sources | repository workflow | Platform | .github/workflows/control-quota-review.yml |
+| R2 native key | cloudflare.r2.single-native (enabled; new-bucket disabled) | grant | api/access-keys/r2-access.ts; api/access-keys/key-issuance-scope.ts | api/access-keys/r2-access.spec.ts; api-test/flows.e2e-spec.ts | replace | API/data |
+| Gateway search key | firecrawl.search.balanced-control (enabled) | grant | api/access-keys/key-issuance-scope.ts; api/access-keys/access-keys.controller.ts | api-test/flows.e2e-spec.ts; api-test/flow-policy.e2e-spec.ts | port | API/data |
+| Gateway documentation key | context7.documentation.balanced-control (enabled) | grant | api/access-keys/key-issuance-scope.ts; api/access-keys/access-keys.controller.ts | api-test/flows.e2e-spec.ts; api-test/flow-policy.e2e-spec.ts | port | API/data |
+| Balanced email key | resend.email.balanced-control (disabled) | config-only | policy/catalog.yaml; api/flows/flow-policy.ts | api-test/flow-policy.e2e-spec.ts | port | API/data |
+| MCP remote OAuth grant | mcp.remote-oauth (enabled) | grant | mcp/remote/worker.ts; api/mcp-access/mcp-access.controller.ts; api/mcp-access/mcp-policy.ts | mcp-test/remote-oauth.test.ts; api-test/flow-policy.e2e-spec.ts | port | API/data |
+| AI inference key | ai.inference (disabled) | config-only | policy/catalog.yaml; api/flows/flow-policy.ts | api-test/flow-policy.e2e-spec.ts | port | API/data |
+| Access-key lifecycle | issue, rotate, revoke for every stored key | grant | api/access-keys/key-lifecycle.ts; api/access-keys/access-key-store.ts | api-test/flows.e2e-spec.ts | port | API/data |
 
-The Vercel deployment config is retired in the manifest (control/deploy/vercel.json, retire, Platform): Ostia must move both crons to its own scheduler in Wave 2 or 6. The proxy has no cron; systemd restarts it (Restart=always).
+MCP act permission map (api/mcp-access/mcp-policy.ts): firecrawl:search read; context7:ai read; cloudflare:ai write; cloudflare:notifications write; oracle-cloud:notifications write; resend:notifications write; cloudflare:cache write (get read, put write, delete delete); upstash:cache get read, set write, delete delete. Any other provider/capability has no MCP act permission.
+
+## API cursors
+
+Pagination actually implemented at the baseline. Every cursor loop has a repeat guard or a total-based stop; the guard matters because a Provider that repeats a cursor would otherwise loop forever.
+
+| Provider | Adapter | Cursor | Stop condition | Owner |
+| --- | --- | --- | --- | --- |
+| cloudflare | api/capabilities/storage/cloudflare-r2.adapter.ts | result_info.cursor | No cursor returned | API/data |
+| cloudflare | api/capabilities/database/cloudflare-d1.adapter.ts; api/capabilities/cache/cloudflare-kv.adapter.ts; api/capabilities/queue/cloudflare-queues.adapter.ts; api/capabilities/network/cloudflare-zones.adapter.ts; api/capabilities/ai/cloudflare-workers-ai.adapter.ts | page + per_page | total_count / total_pages reached or a short page | API/data |
+| oracle-cloud | every OCI adapter (network, database, storage, compute, monitoring) | opc-next-page response header, sent back as page | Header absent | API/data |
+| oracle-cloud | api/capabilities/storage/oracle-cloud-buckets.adapter.ts | page + limit (1000 for buckets, 100 for volumes) | Header absent | API/data |
+| vercel | api/capabilities/compute/vercel-deployments.adapter.ts | until (limit=100) | Last page or an already-seen cursor | API/data |
+| neon | api/capabilities/database/neon.adapter.ts | pagination.cursor (limit=400) | No cursor or a repeated cursor | API/data |
+| mongodb-atlas | api/capabilities/database/mongodb-atlas.adapter.ts | pageNum + itemsPerPage=500 | Short page | API/data |
+| sentry | api/capabilities/monitoring/sentry.adapter.ts | Link rel=next (per_page=100) | No next link | API/data |
+| github | api/capabilities/compute/github-actions.adapter.ts | page + per_page=100 | total_count reached or a short page | API/data |
+| aws | api/capabilities/cloud-inventory/aws.adapter.ts | NextToken | No token or a repeated token | API/data |
+| google-cloud | api/capabilities/cloud-inventory/google.adapter.ts | pageToken (pageSize=500) | No token or a repeated token | API/data |
+| azure | api/capabilities/cloud-inventory/azure.adapter.ts | nextLink | No link, a visited URL, or an off-origin/off-path link (error) | API/data |
+| firecrawl, context7, supabase, turso, upstash, resend, grafana-cloud | their adapters | none | One request per resource | API/data |
+
+Not a cursor but the same class of risk: the Cloudflare Zone list unions partially scoped answers and keeps the highest-ranked duplicate, and the Azure continuation is rejected unless it stays on the subscription resource list at management.azure.com.
+
+## Redirects and rewrites
+
+| Surface | Behaviour | Evidence | Owner |
+| --- | --- | --- | --- |
+| Every outbound Provider call | redirect: error - a Provider redirect is refused, never followed (SSRF policy). Applies to every direct fetch call: cloudflare R2/KV/zones, OCI, vercel, firecrawl, context7, neon, supabase, turso, upstash, resend, google-cloud, azure, github, grafana-cloud, mongodb-atlas, sentry, hosted state, R2 access and settings. AWS goes through the SDK HTTP client, and the proxy relay forwards bytes without following anything. | api/capabilities/http.ts; api/credentials/cloudflare-connection.ts; api/access-keys/r2-access.ts; api/hosted-state.ts | API/data |
+| MCP OAuth callback | redirect_uri is PUBLIC_URL + /callback, used for both the Cloudflare Access authorization request and the token exchange. | mcp/remote/access-identity.ts | API/data |
+| MCP authorize | 302 to Cloudflare Access sign-in; after consent a 302 back to the client redirectTo, with an error redirect when authorization fails. | mcp/remote/worker.ts | API/data |
+| Dashboard legacy routes | /providers, /services, /connections/providers/detail, /api-keys and /flows forward their query to the new Connections or Access Keys pages; /quotas and /analytics forward under Analytics. | ui/features/connections/legacy-redirect.tsx; ui/features/access-keys/legacy-redirect.tsx; ui/features/analytics/redirects.tsx | Frontend |
+| Vercel deployment rewrite | /api/:path* is rewritten to /api/control?__control_route=:path (not a redirect); /api responses are private, no-store. | deploy/vercel.json | Platform |
+
+## Auth headers and credential fields
+
+Fields come from api/credentials/stored-adapters.provider.ts; the scheme comes from each adapter.
+
+| Provider | Credential fields | Scheme sent upstream | Owner |
+| --- | --- | --- | --- |
+| cloudflare | cloudflareApiToken; cloudflareAccountId (network: account optional; storage/notifications: optional extras) | Authorization: Bearer <token> (Cloudflare API) | API/data |
+| oracle-cloud | oracleOcid, oracleUserOcid, oracleFingerprint, oraclePrivateKey, oracleRegion; optional oracleCompartmentId; notifications adds oracleOnsTopicId; storage adds vault fields | OCI HTTP Signature (keyId tenancy/user/fingerprint, signed headers) | API/data |
+| vercel | vercelToken | Authorization: Bearer <token> | API/data |
+| firecrawl | firecrawlApiKey | Authorization: Bearer <key> | API/data |
+| context7 | context7ApiKey | Authorization: Bearer <key> | API/data |
+| neon | neonApiKey | Authorization: Bearer <key> | API/data |
+| supabase | supabaseAccessToken, supabaseProjectRef; optional supabaseStorageServiceKey | Authorization: Bearer <access token>; storage data plane uses the service key when set | API/data |
+| turso | tursoApiToken | Authorization: Bearer <token> | API/data |
+| upstash | upstashEmail, upstashApiKey | Management API: Basic <base64(email:api key)>; Redis REST data plane: Bearer <api key> | API/data |
+| resend | resendApiKey; optional resendFrom, resendTo, resendSubject | Authorization: Bearer <key> | API/data |
+| aws | awsAccessKeyId, awsSecretAccessKey, awsRegion; optional awsSessionToken | AWS SigV4 (SDK) | API/data |
+| google-cloud | googleCloudProjectId, googleCloudServiceAccountKey | OAuth2 Bearer from a signed JWT-bearer grant | API/data |
+| azure | azureTenantId, azureClientId, azureClientSecret, azureSubscriptionId | OAuth2 Bearer from the tenant client-credentials token | API/data |
+| github | githubToken | Authorization: Bearer <token>; accept: application/vnd.github+json; x-github-api-version pinned | API/data |
+| grafana-cloud | grafanaCloudApiToken, grafanaCloudStackId | Authorization: Bearer <token> | API/data |
+| mongodb-atlas | mongodbAtlasPublicKey, mongodbAtlasPrivateKey | HTTP Digest (challenge answered) | API/data |
+| sentry | sentryAuthToken | Authorization: Bearer <token> | API/data |
+| MCP remote | OAuth grant (control:mcp scope) from Cloudflare Access identity | Authorization: Bearer <MCP OAuth token>; identity via Cloudflare Access | API/data |
+| Hosted state | state secret | Authorization: Bearer <secret> | API/data |
+| Proxy status | PROXY_STATUS_TOKEN (optional) | x-proxy-status-token header or token query parameter | Platform |
+
+Environment variables can supply any field (CONTROL_CREDENTIALS_FILE resolves a file first; the environment variable named after the field is the fallback, e.g. CLOUDFLARE_API_TOKEN, NEON_API_KEY). The environment fallback applies only to the default account.
+
+## Default accounts
+
+- Every Provider has one implicit account named default (DEFAULT_ACCOUNT in api/credentials/credentials.ts). Named accounts are extra credential sets stored under the same Provider; default is always listed first.
+- The Credentials file holds per-Provider, per-account fields; CONTROL_CREDENTIALS_FILE selects it, otherwise the data directory or the system location is used. The environment fallback applies only to the default account.
+- accountCredentialFields groups the fields that form one reusable identity and scope per account: oracle-cloud (tenancy, user, fingerprint, key, region), vercel (token), firecrawl (key), supabase (access token, project ref), upstash (email, key), aws (access key, secret, region, session token), google-cloud (project, service-account key), azure (tenant, client, secret, subscription).
+- The MCP account input and every HTTP account parameter are optional; omitting them means the default account. Account names are at most 64 characters and may not be __meta or __proto__.
+- Wave 7 maps the legacy default account into the new Workspace; ambiguous legacy scopes go to the review queue. No account is renamed at this baseline.
+- Owner: API/data.
+
+## Proxy topology
+
+| Component | Value | Evidence | Owner |
+| --- | --- | --- | --- |
+| Client entry | TCP relay on PROXY_PORT 3307 (PROXY_HOST 127.0.0.1 by default) | proxy/config.ts | Platform |
+| Upstream | MYSQL_TARGET 127.0.0.1:3306 (host:port; a bare host keeps 3306) | proxy/config.ts | Platform |
+| Status endpoint | HTTP JSON on PROXY_METRICS_PORT 3308, PROXY_METRICS_HOST 127.0.0.1; PROXY_STATUS_TOKEN optional (query token or x-proxy-status-token) | proxy/status.ts; proxy/metrics.ts | Platform |
+| Control API view | GET /proxy/status reads PROXY_STATUS_URL (default http://127.0.0.1:3308/proxy/status) and re-exposes it | api/proxy/proxy-status.ts; api/proxy/proxy.controller.ts | API/data |
+| Dashboard | MySQL proxy card renders the API status | ui/features/proxy/proxy-status-card.tsx | Frontend |
+| Deployment | Separate long-lived VM process (xiroserver today, Oracle A1 later), systemd control-proxy.service; never on Vercel | proxy/README.md; deploy/vercel.json | Platform |
+| Security | The relay forwards bytes untouched and handles no credentials; bind loopback or reach it over SSH/Tailscale | proxy/README.md; proxy/proxy.ts | Platform |
+| Tests | Unit tests plus a Docker MySQL integration test (skipped without Docker) | proxy-test/proxy.test.ts; proxy-test/mysql.integration.test.ts | Platform |
+
+## Cron and schedule
+
+| Job | Schedule | Entry point | Guard | Owner |
+| --- | --- | --- | --- | --- |
+| Hosted quota sample | 0 0 * * * (daily) | deploy/vercel.json -> /api/sample-quotas -> api/operations/operations.controller.ts | CRON_SECRET bearer | Platform (deploy), API/data (job) |
+| Hosted credential check | 0 20 * * * (daily) | deploy/vercel.json -> /api/sample-credentials -> api/operations/operations.controller.ts | CRON_SECRET bearer | Platform (deploy), API/data (job) |
+| Local quota sampler | every 10 minutes (SAMPLE_INTERVAL_MS = 600000) plus a daily 20:00 UTC access check | api/operations/quota-sampler.ts (setInterval/setTimeout, unref) | None; runs only when not hosted | API/data |
+| Collector refresh | On demand from the sampler or the quotas endpoint | api/quotas/collectors/collector-registry.ts | Provider-specific allowance verification | API/data |
+
+Exactly one scheduler writes in production. Wave 9 keeps the new scheduler unowned until cutover, then hands ownership over and confirms a single writer.
 
 ## Review queue
 
-Rows with no test evidence. Every other row has a disposition, owner and test.
+105 matrix rows need a decision before they can leave the queue. Grouped by reason:
 
-| # | Row | Missing | Reason | Resolve in |
-| --- | --- | --- | --- | --- |
-| 1 | cloudflare vectorize inventory | test | No adapter spec; search/index.spec only checks factory registration. | Wave 3 (Cloudflare) |
-| 2 | upstash vector inventory | test | No adapter spec; search/index.spec only checks factory registration. | Wave 4 (Upstash) |
-| 3 | oracle-cloud object-storage provision | test | Spec covers inventory and signing, not bucket create/destroy. | Wave 4 (OCI) |
-| 4 | supabase storage-bucket provision | test | Spec covers provisionConfigured, not create/destroy. | Wave 5 (Supabase) |
-| 5 | resend email domain inventory | test | Adapter spec covers send only; contract covers send only. | Wave 4 (Resend) |
+| Reason | Rows | Count | Needed decision |
+| --- | --- | --- | --- |
+| Provision half is implemented; the key-issuance half has no baseline handler. | cloudflare/r2/provision-bucket-and-key<br>cloudflare/d1/provision-database-and-key<br>cloudflare/workers-kv/provision-namespace-and-key<br>cloudflare/queues/provision-queue-and-key<br>oracle-cloud/nosql/provision-table-and-key<br>oracle-cloud/object-storage/provision-bucket-and-key<br>supabase/storage/provision-bucket-and-key | 7 | Implement key issuance for the path or keep it disabled in policy. |
+| No baseline handler at c73fb631; the target catalog lists this operation but no adapter, act or provision code serves it. | cloudflare/d1/query<br>cloudflare/d1/execute<br>cloudflare/d1/verify-database<br>cloudflare/d1/issue-key<br>cloudflare/workers-kv/verify-namespace<br>cloudflare/workers-kv/issue-key<br>cloudflare/queues/publish-message<br>cloudflare/queues/verify-queue<br>cloudflare/queues/issue-key<br>cloudflare/workers/invoke-worker<br>cloudflare/dns-cdn/change-dns-record<br>cloudflare/workers-logs/read-worker-logs<br>... | 98 | Implement in the owning Wave, or retire the catalog entry. |
 
-Partial coverage, not missing a test but weaker than it looks: R2 token issue/rotate/revoke/details are exercised with an overridden R2Access in flows e2e and only expiry/recovery in r2-access.spec; AWS, Google Cloud and Azure have unit coverage but no contract test; the Cloudflare contract covers only D1; the GitHub contract proves repository scoping but the emulator cannot seed workflows.
+### Provision half is implemented; the key-issuance half has no baseline handler.
 
-## Totals
+- cloudflare/r2: provision-bucket-and-key (new-bucket)
+- cloudflare/d1: provision-database-and-key (new-database)
+- cloudflare/workers-kv: provision-namespace-and-key (new-namespace)
+- cloudflare/queues: provision-queue-and-key (new-queue)
+- oracle-cloud/nosql: provision-table-and-key (new-table)
+- oracle-cloud/object-storage: provision-bucket-and-key (new-bucket)
+- supabase/storage: provision-bucket-and-key (new-bucket)
 
-- Rows: 96 (92 Provider rows across 17 Providers, 4 cross-Provider grants).
-- By status: config-only 5, live read 45, verify 17, write 8, provision 7, grant 10, collector 4.
-- By disposition: port 88, replace 8. The 49 archive and 5 retire paths of the Wave 0.1 manifest are QA evidence and deployment config, not Provider operations, so they do not appear as matrix rows.
-- Review queue: 5 rows without a test.
-- Providers covered: 17 of 17; every Provider has at least one inventory row and one verify row.
+### No baseline handler at c73fb631; the target catalog lists this operation but no adapter, act or provision code serves it.
+
+- cloudflare/d1: query, execute, verify-database (existing-database), issue-key (existing-database)
+- cloudflare/workers-kv: verify-namespace (existing-namespace), issue-key (existing-namespace)
+- cloudflare/queues: publish-message, verify-queue (existing-queue), issue-key (existing-queue)
+- cloudflare/workers: invoke-worker
+- cloudflare/dns-cdn: change-dns-record
+- cloudflare/workers-logs: read-worker-logs
+- cloudflare/vectorize: query-index, upsert-vector, delete-vector
+- oracle-cloud/autonomous-database: connect, query, execute
+- oracle-cloud/mysql: connect, query, execute
+- oracle-cloud/nosql: read-row, write-row, delete-row, verify-table (existing-table), issue-key (existing-table)
+- oracle-cloud/object-storage: read-object, write-object, delete-object, verify-bucket (existing-bucket), issue-key (existing-bucket)
+- vercel/deployments: trigger-approved-deployment
+- vercel/notifications: read-notification-configuration
+- vercel/observability: read-observations
+- firecrawl/agent: extract-web-data
+- neon/postgres: connect, query, execute
+- supabase/postgres: connect, query, execute
+- supabase/storage: read-object, write-object, delete-object, verify-bucket (existing-bucket), issue-key (existing-bucket)
+- supabase/edge-functions: invoke-function
+- turso/database: query, execute
+- upstash/qstash: publish-message
+- upstash/vector: query-index, upsert-vector, delete-vector
+- aws/lambda: invoke-function
+- aws/s3: read-object, write-object, delete-object
+- aws/rds: connect, query, execute
+- aws/dynamodb: read-item, write-item, delete-item
+- google-cloud/cloud-run: invoke-service, run-job
+- google-cloud/cloud-functions: invoke-function
+- google-cloud/cloud-storage: read-object, write-object, delete-object
+- google-cloud/cloud-sql: connect, query, execute
+- google-cloud/firestore: read-document, write-document, delete-document
+- google-cloud/spanner: query, execute
+- google-cloud/pubsub: publish-message, read-message
+- google-cloud/cloud-tasks: enqueue-task
+- google-cloud/vertex-ai: infer
+- google-cloud/cloud-monitoring: read-metrics
+- google-cloud/cloud-logging: read-logs
+- azure/app-service: invoke-app
+- azure/functions: invoke-function
+- azure/container-apps: invoke-app
+- azure/openai: infer
+- github/actions: read-run, dispatch-approved-workflow
+- grafana-cloud/stacks: read-metrics, read-logs, read-traces
+- mongodb-atlas/database: connect, query, execute
+- sentry/projects: read-issues, read-events, ingest-event
+
+Rows without a queue reason all have a disposition, an owner and a test.
 
 ## Open questions
 
-1. Verify is counted once per Provider (all remote services) because CredentialChecks loops the registered adapters; should the target matrix keep a per-service verify row instead?
-2. Only r2, search, documentation and MCP have grant handlers today. Which Wave owns the remaining catalog Flows (query/execute, object read/write, queue publish, inference)?
-3. Workers AI free allowance (Neurons) has no public usage endpoint, so ai.inference and Cloudflare AI quota admission have no measurable source yet.
-4. Turso's organization database list is read as one page; does the Platform API paginate it?
-5. Resend balanced-control stays disabled until independent quota pools and equivalent sender grants are verified; is one Resend account enough for the first release?
-6. CONTROL_CLOUDFLARE_ONLY_QA hides every Flow except R2 in local QA; does Ostia keep that mode?
-7. The Vercel crons retire with the deployment; which Ostia scheduler takes over sample-quotas and sample-credentials?
-8. OCI root-compartment semantics differ per service (ADR 0018); should the matrix split tenancy-root from child-compartment scopes?
-9. Sentry region hosts (us.sentry.io, de.sentry.io) are not modelled; is the default sentry.io host acceptable for beta?
-10. grafanaCloudStackId stores an organization slug, not a stack ID; rename the field during the port?
+- Which target-only operations belong to Wave 3 (Cloudflare), Wave 4 (OCI, Upstash, Firecrawl, Context7, Resend) or Wave 5 (the other 11 Providers)? This matrix records them all as one queue; the wave split is not decided here.
+- Vercel notifications and observability have no baseline adapter. Implement them, or retire those catalog services?
+- Grafana Cloud, Sentry and MongoDB Atlas read operations beyond inventory are target-only. Are they in beta scope?
+- The balanced Resend and AI inference Flows stay disabled until independent verified quota pools and a scoped inference handler exist (ADR 0016). Who owns enabling them?
+- The proxy runs on a VM with MySQL reachable over a private network or tunnel. Which host and network path does Ostia own at cutover (Platform)?
+- Eight drift paths from Wave 0.1 are Oracle Cloud surfaces; their target placement is still open.
+- Default-account migration for legacy keys depends on Wave 7 mapping. Which legacy scopes are ambiguous enough to need a human decision?
+- CONTROL_CLOUDFLARE_ONLY_QA narrows QA to Cloudflare. Does the Ostia test environment keep that switch?
 
 ## Reproduce
 
-```sh
-# Confirm the Hub checkout is at the baseline SHA
-git -C /home/xiro/workspace/hub rev-parse HEAD
+Baseline SHA:
 
-# Target catalog and policy
-sed -n '1,260p' /home/xiro/workspace/hub/control/docs/access-flows/catalog.yaml
-cat /home/xiro/workspace/hub/control/docs/access-flows/policies.yaml
+    git -C /home/xiro/workspace/hub rev-parse HEAD
 
-# Provider registry and adapter registrations
-sed -n '1,160p' /home/xiro/workspace/hub/control/api/src/providers/provider-catalog.ts
-grep -n 'ADAPTERS\|new .*Inventory' /home/xiro/workspace/hub/control/api/src/providers/capability-adapters.provider.ts
+Manifest paths (expect 659):
 
-# Credential fields per Provider and Capability
-sed -n '1,260p' /home/xiro/workspace/hub/control/api/src/credentials/stored-adapters.provider.ts
+    sed -n "/## Manifest/,$p" docs/migration/wave0/01-baseline-manifest.md | grep -c -e "^| control/"
 
-# The contract suites this matrix cites
-ls /home/xiro/workspace/hub/control/api/test/contract
-```
+Target catalog services (expect 63):
+
+    grep -c "capability:" /home/xiro/workspace/hub/control/docs/access-flows/catalog.yaml
+
+Provider count (expect 17):
+
+    grep -c -e "name: ." /home/xiro/workspace/hub/control/api/src/providers/provider-catalog.ts
