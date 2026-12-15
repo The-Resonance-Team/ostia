@@ -33,7 +33,7 @@ Five artifacts support the ticket:
 
 | Directory | Files | Shape | Source at baseline |
 | --- | --- | --- | --- |
-| `hosted-d1/` | 2 | Final D1 schema (13 tables and their indexes) and one synthetic row set per table | `control/state/migrations/0001..0007` |
+| `hosted-d1/` | 2 | Final D1 schema (14 tables and their indexes, re-applied cleanly from the fixture) and one synthetic row set per table | `control/state/migrations/0001..0007` |
 | `credentials/` | 4 | Current and legacy local Credentials files, the AES-256-GCM envelope, and the hosted `{ accounts, fields }` snapshot | `control/api/src/credentials/{credential-store,secret-document}.ts`, `hosted-state.ts` |
 | `provider-responses/` | 10 | Cloudflare D1/R2/KV, Firecrawl credit and search, Context7 teamspaces and usage, Upstash Redis, Supabase projects, OCI Object Storage | `control/api/test/support/fakes/*.ts` and the matching adapters |
 | `mcp/` | 3 | MCP authorization record, consent request, gateway and native R2 access-key records | `@hub/control-contracts`, `mcp-access.controller.ts`, `access-key-store.ts`, `mcp/src/remote/consent.ts` |
@@ -205,15 +205,15 @@ Normal-mode YAML and runtime agree for all 66 Flows. The only runtime divergence
 
 | # | Topic | Owner | Reason |
 | --- | --- | --- | --- |
-| A1 | Where the access-Flow policy runtime lives in Ostia (`config/access-flows/` versus a package). | API/data + maintainer | The map lists this as not yet specified. The runtime reads 4 policy files at boot and both schemas validate them. |
-| A2 | Flow lifecycle: keep `enabled/disabled/retired` with path-level activation, and keep or drop the QA-only narrowing. | API/data | 66 Flows resolve from 6 explicit entries; the QA override changes 3 enabled Flows; retirement has no data yet. |
-| A3 | Fixture redaction rules and a secret-scan gate in CI. | QA + API/data | 20 fixtures include credential, grant and Provider shapes. No scanner is installed here, so the rule set is local and must be owned. |
+| A1 | Where the access-Flow policy runtime lives in Ostia (a package under `apps/api` versus shared code). | API/data + maintainer | The map lists this as not yet specified, but the plan already places the YAML and both schemas at `config/access-flows/`; only the runtime code location is open. It reads 4 policy files at boot and both schemas validate them. |
+| A2 | Flow lifecycle: keep or drop the QA-only narrowing. | API/data | The plan already migrates `enabled/disabled/retired` with path-level activation and requires policy schema/version/coverage checks in CI (Wave 6.3); only the QA narrowing is undecided. 66 Flows resolve from 6 explicit entries, the QA override changes 3 enabled Flows, and retirement has no data yet. |
+| A3 | Fixture redaction rules for the migration fixtures. | QA + API/data | The plan already puts a secret scan in `security.yml` and the pre-commit hook; the rule set itself is local (no scanner is installed here) and must be owned. 20 fixtures include credential, grant and Provider shapes. |
 | A4 | MCP grant and consent ownership, including the bridge token and `mcp-authorizations` records. | Platform + API/data | The map lists MCP remote OAuth and TCP proxy ownership as open. Grants live in `control_records` and are revoked through `key-retirements`. |
 | A5 | Ostia repository license, NOTICE aggregation and the third-party notice pipeline. | Product | Hub is MIT, but Ostia has no LICENSE or NOTICE; 10 direct dependencies are Apache-2.0 and need notice aggregation. |
-| A6 | Correct dashboard-template attribution (`control/ui/LICENSE` says thesvg.org, the README says satnaing/shadcn-admin). | Frontend | The current license file names the wrong holder even though both are MIT. |
+| A6 | Map each UI asset to its notice: `control/ui/LICENSE` is the shadcn-admin template notice (Sat Naing), while `providers/LICENSE.txt` is thesvg's mark license with CC BY 4.0 and site-license exceptions. | Frontend | Two MIT notices with different holders cover different assets, and nothing records which asset falls under which (G1, G3). |
 | A7 | Provider-mark and trademark policy for the UI. | Product + Frontend | 17 Provider SVGs are MIT/CC BY 4.0 icons but remain trademarks of their owners. |
 | A8 | Credential encryption: keep the scrypt/AES-256-GCM envelope and the hosted-state AAD scheme, or move to KMS in the target. | API/data + Platform | Two encryption paths exist today; the target plan proposes managed KMS. The fixtures capture both formats. |
-| A9 | Hosted D1 to PostgreSQL import mapping and ordering. | API/data | 13 tables in the D1 fixture must land in the Wave 7 target database with tenant keys. |
+| A9 | Hosted D1 to PostgreSQL import mapping and ordering. | API/data | 14 tables in the D1 fixture must land in the Wave 7 target database with tenant keys. |
 | A10 | Fixture payload format for Provider responses (raw body versus a wrapped `{ request, response }` record). | QA | The 10 Provider fixtures are raw bodies; OCI pagination lives in a header, so a wrapper may be needed for contract tests. |
 
 ## 4. License inventory
@@ -223,7 +223,7 @@ The full table and gap list are in [NOTICE-inventory.md](./NOTICE-inventory.md).
 - 93 direct dependency entries across 5 Control workspaces: 88 resolved with a license, 5 unresolved in this checkout.
 - Resolved licenses: MIT 75, Apache-2.0 10, ISC 2, MIT OR Apache-2.0 1.
 - Assets: dashboard template (MIT, Sat Naing), Provider marks (MIT/CC BY 4.0, thesvg), fonts Inter and Manrope (OFL-1.1), icon sets (MIT/ISC), and Clerk brand logos (trademark, no license recorded).
-- Gaps: G0 no Ostia LICENSE/NOTICE; G1 wrong UI LICENSE attribution; G2 no OFL text; G3 Provider marks are trademarks; G4 Clerk logos; G5 no aggregated Apache-2.0 NOTICE; G6 transitive dependencies; G7 five unresolved licenses; G8 unrecorded favicon/avatar provenance.
+- Gaps: G0 no Ostia LICENSE/NOTICE; G1 Provider-mark license exceptions not vendored or mapped; G2 no OFL text; G3 Provider marks are trademarks; G4 Clerk logos; G5 no aggregated Apache-2.0 NOTICE; G6 transitive dependencies; G7 five unresolved licenses; G8 unrecorded favicon/avatar provenance.
 - Cross-check with Wave 0.3's 42 external items: 32 stay in Hub, 7 are Hub-owned source, 3 are upstream pins consumed in place; none adds a new third-party work to the Ostia tree.
 
 ## 5. Open questions
@@ -231,9 +231,9 @@ The full table and gap list are in [NOTICE-inventory.md](./NOTICE-inventory.md).
 - Does Ostia keep the `CONTROL_CLOUDFLARE_ONLY_QA` narrowing, or replace it with per-Provider test configuration?
 - Will any Flow be retired at the Wave 9 cutover? `retired` is empty at baseline, so the revocation path is only test-covered.
 - Which Flow IDs does the first release keep enabled? The YAML enables 4 of 66 at revision 2.
-- Where do the policy YAML and schemas live in the target repo (A1)?
+- Where does the policy runtime code live, given that the plan fixes the YAML and schemas at `config/access-flows/` (A1)?
 - Is the hosted D1 state migrated table by table, or exported as documents into `control_records` first (A9)?
-- Which license does Ostia use, and which template attribution is correct (A5, A6)?
+- Which license does Ostia use, and how should the two UI notices (template MIT and Provider-mark exceptions) be recorded (A5, A6)?
 - Can Provider marks ship as-is, and is Clerk still the identity provider (A7, G4)?
 
 ## References

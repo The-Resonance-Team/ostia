@@ -57,7 +57,6 @@ function installed(name) {
 }
 
 function wanted(spec) {
-  if (spec === 'catalog:') return null;
   const resolved = spec.startsWith('catalog:') ? catalog[spec.slice('catalog:'.length)] : spec;
   if (!resolved || resolved.startsWith('workspace:') || resolved.startsWith('file:')) return null;
   const match = /(\d+)\.(\d+)\.(\d+)/u.exec(resolved);
@@ -108,7 +107,7 @@ rows.sort((a, b) => a.workspace.localeCompare(b.workspace) || a.name.localeCompa
 const assets = [
   { item: 'Hub root LICENSE', path: 'LICENSE', license: 'MIT', holder: 'The Resonance Team', note: 'Repository license for Hub; Ostia declares its own.' },
   { item: 'Dashboard template', path: 'control/README.md (UI notes)', license: 'MIT', holder: 'Sat Naing (satnaing/shadcn-admin)', note: 'Template origin stated in the README.' },
-  { item: 'UI LICENSE file', path: 'control/ui/LICENSE', license: 'MIT', holder: 'thesvg.org (file text)', note: 'Copyright line does not match the template origin; see gap G1.' },
+  { item: 'UI LICENSE file', path: 'control/ui/LICENSE', license: 'MIT', holder: 'Sat Naing', note: 'Matches the dashboard-template origin; the Provider marks have a separate LICENSE.txt. See gap G1.' },
   { item: 'Provider marks license', path: 'control/ui/public/images/providers/LICENSE.txt', license: 'MIT (CC BY 4.0 for thesvg UI icons)', holder: 'thesvg.org', note: 'Brand marks remain trademarks of each Provider.' },
   { item: 'Provider marks sources', path: 'control/ui/public/images/providers/SOURCES.md', license: 'MIT / CC BY 4.0', holder: 'thesvg.org', note: 'Pinned at thesvg revision 51565f7a05e6cd7f53af6a75781110b4a3848ab5.' },
   { item: 'Fonts', path: 'control/ui/src/app/layout.tsx', license: 'OFL-1.1', holder: 'Inter and Manrope authors', note: 'Loaded through next/font/google; the OFL texts are not vendored. See gap G2.' },

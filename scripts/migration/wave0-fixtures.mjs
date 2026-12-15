@@ -57,6 +57,7 @@ const hostedRows = {
   quota_counts: [
     { provider: 'cloudflare', account_id: '00000000-0000-4000-8000-00000000000a', capability: 'notifications', window_start: 1765843200, used: 12 },
   ],
+  quota_window: [{ id: 1, started_at: 1765843200 }],
   exhausted_quotas: [
     { provider: 'resend', account_id: 'default', capability: 'notifications', until: 1765929600 },
   ],
@@ -110,8 +111,10 @@ function hostedD1() {
         .run(...names.map((name) => row[name]));
     }
   }
+  // Tables must be created before their indexes, so order by that dependency
+  // rather than by object type. The schema is re-applied below to prove it.
   const objects = database
-    .query("SELECT type, name, sql FROM sqlite_master WHERE type IN ('table','index') AND name NOT LIKE 'sqlite_%' ORDER BY type, name")
+    .query("SELECT type, name, sql FROM sqlite_master WHERE type IN ('table','index') AND name NOT LIKE 'sqlite_%' ORDER BY type = 'index', name")
     .all();
   const schema = [
     '-- Redacted Wave 0.4 fixture: hosted Control D1 schema.',
@@ -121,6 +124,20 @@ function hostedD1() {
     ...objects.map((object) => object.sql + ';'),
     '',
   ].join('\n');
+  const replay = new Database(':memory:');
+  try {
+    replay.exec(schema);
+  } catch (error) {
+    fail('schema.sql does not re-apply to an empty database: ' + error.message);
+  }
+  const replayed = replay
+    .query("SELECT type, name FROM sqlite_master WHERE type IN ('table','index') AND name NOT LIKE 'sqlite_%' ORDER BY type, name")
+    .all();
+  replay.close();
+  const expected = objects
+    .map(({ type, name }) => ({ type, name }))
+    .sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+  if (JSON.stringify(replayed) !== JSON.stringify(expected)) fail('schema.sql does not re-apply to an empty database');
   const tables = {};
   for (const { name } of objects.filter((object) => object.type === 'table')) {
     const columns = database.query('PRAGMA table_info(' + name + ')').all().map((column) => column.name);

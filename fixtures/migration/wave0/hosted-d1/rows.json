@@ -245,7 +245,12 @@
         "id",
         "started_at"
       ],
-      "rows": []
+      "rows": [
+        {
+          "id": 1,
+          "started_at": 1765843200
+        }
+      ]
     },
     "routing_decisions": {
       "columns": [

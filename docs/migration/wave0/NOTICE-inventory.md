@@ -17,6 +17,7 @@ Third-party and first-party notice inventory for the Control extraction. It cove
 - The direct dependencies of the five Control workspace packages (`control/api`, `control/ui`, `control/mcp`, `control/proxy`, `packages/control-contracts`) are resolved in the Hub Bun install and read from each package's own `package.json` license field. A package that is not installed is reported as unresolved, never guessed.
 - Assets are read from the Hub tree: the repository license, the dashboard template origin, the provider-mark license and sources, the fonts loaded by `next/font/google`, and the icon packages.
 - Transitive dependencies are not enumerated one by one. Wave 1 must generate a complete third-party notice from Ostia's own lockfile before release.
+- Versions are the copies installed in the Hub Bun store. Where `bun.lock` pins a newer patch than the stale install (today only `wrangler`: installed 4.173.0, lock 4.173.1), the license is unchanged and Wave 1 regenerates the inventory from Ostia's own lockfile.
 - Wave 0.3's 42 external items are cross-checked by kind so nothing outside `control/` silently carries a notice obligation.
 
 ## 1. Repository and product licenses
@@ -25,7 +26,7 @@ Third-party and first-party notice inventory for the Control extraction. It cove
 | --- | --- | --- | --- | --- |
 | Hub repository | `LICENSE` | MIT | The Resonance Team | Keep the notice for every ported file. |
 | Ostia repository | - | not declared | - | Gap G0: declare a license and NOTICE in Wave 1. |
-| Control UI | `control/ui/LICENSE` | MIT | thesvg.org (file text) | Gap G1: attribution disagrees with the template origin. |
+| Control UI | `control/ui/LICENSE` | MIT | Sat Naing (2024) | Matches the template origin; keep the notice with the ported UI. |
 
 Hub is MIT (Copyright 2026 The Resonance Team). MIT permits reuse provided the copyright and permission notice travels with the copied code. Ostia is a new product, so it declares its own license, while ported Hub code keeps the Hub notice.
 
@@ -34,7 +35,7 @@ Hub is MIT (Copyright 2026 The Resonance Team). MIT permits reuse provided the c
 | Item | Path | License | Holder | Note |
 | --- | --- | --- | --- | --- |
 | Dashboard template | `control/README.md` (UI notes) | MIT | Sat Naing (`satnaing/shadcn-admin`) | The README states the dashboard started from this template and was ported to the Next.js App Router. |
-| UI LICENSE file | `control/ui/LICENSE` | MIT | thesvg.org | Same MIT terms, wrong copyright holder for the template. See G1. |
+| UI LICENSE file | `control/ui/LICENSE` | MIT | Sat Naing | The shadcn-admin template notice; separate from the Provider-mark LICENSE.txt. See G1. |
 | Provider marks | `control/ui/public/images/providers/*.svg` | MIT, CC BY 4.0 for thesvg UI icons | thesvg.org | Each mark is also a trademark of its Provider. See G3. |
 | Provider mark sources | `control/ui/public/images/providers/SOURCES.md` | MIT / CC BY 4.0 | thesvg.org | Pinned at thesvg revision `51565f7a05e6cd7f53af6a75781110b4a3848ab5`. |
 | Fonts | `control/ui/src/app/layout.tsx` | OFL-1.1 | Inter and Manrope authors | Loaded through `next/font/google`; the license text is not vendored. See G2. |
@@ -161,7 +162,7 @@ Wave 0.3 classifies 42 tracked items outside `control/`: 32 Hub infrastructure i
 | ID | Gap | Owner | Action |
 | --- | --- | --- | --- |
 | G0 | Ostia has no LICENSE or NOTICE yet. | Product | Declare the Ostia license and add NOTICE before the first code PR. |
-| G1 | `control/ui/LICENSE` names thesvg.org, while the README names `satnaing/shadcn-admin` (Sat Naing). | Frontend | Correct the template attribution when porting. |
+| G1 | The Provider-mark `LICENSE.txt` adds CC BY 4.0 and thesvg site-license exceptions whose texts are not vendored, and nothing maps each UI asset to the notice that covers it. | Frontend | Vendor the referenced exception texts or replace the marks with neutral labels, and record the asset-to-notice mapping. |
 | G2 | Inter and Manrope are OFL-1.1 but no OFL text is vendored. | Frontend | Bundle the OFL notice with the self-hosted font files. |
 | G3 | Provider marks are licensed icons but also trademarks. | Product | Add a trademark note and keep `SOURCES.md` provenance. |
 | G4 | Clerk brand logos have no recorded license. | Frontend | Confirm permitted use or replace them. |
@@ -173,6 +174,6 @@ Wave 0.3 classifies 42 tracked items outside `control/`: 32 Hub infrastructure i
 ## Open questions
 
 - Which license will Ostia use? Hub is MIT; the map does not decide this.
-- Is `satnaing/shadcn-admin` still the correct template attribution for the current UI tree, or was more copied from elsewhere? G1 needs the real answer.
-- Can the Provider marks be redistributed in the product UI under trademark fair use, or must they be replaced with neutral labels?
+- Is `satnaing/shadcn-admin` still the correct template attribution for the current UI tree, or was more copied from elsewhere? The UI LICENSE matches Sat Naing today, so this is about completeness.
+- Can the Provider marks be redistributed in the product UI under trademark fair use, and which thesvg exception covers the SVGs (G1)? Or must they be replaced with neutral labels?
 - Is Clerk still the identity provider after Wave 1's OIDC spike? If not, the Clerk logos can be dropped.

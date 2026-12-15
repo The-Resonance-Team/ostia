@@ -2,9 +2,6 @@
 -- Source: xirothedev/hub@c73fb6313f0037290c0f4356d7d383545aa036d6 control/state/migrations/*.sql (7 migrations).
 -- Redaction: schema only; no data. Rows live in rows.json with synthetic values.
 
-CREATE INDEX health_observations_component ON health_observations (component, id);
-CREATE INDEX routing_decisions_request ON routing_decisions (request_id, id);
-CREATE INDEX routing_decisions_time ON routing_decisions (created_at);
 CREATE TABLE access_keys (
   id TEXT PRIMARY KEY,
   digest TEXT UNIQUE,
@@ -87,3 +84,6 @@ CREATE TABLE "routing_state" (
   pin TEXT,
   rotation INTEGER NOT NULL DEFAULT 0
 );
+CREATE INDEX health_observations_component ON health_observations (component, id);
+CREATE INDEX routing_decisions_request ON routing_decisions (request_id, id);
+CREATE INDEX routing_decisions_time ON routing_decisions (created_at);
