@@ -1,0 +1,13 @@
+# Gitleaks configuration: the default rules apply everywhere.
+#
+# The only allowlisted path holds deliberately fake Atlas credentials in a
+# contract test; no real secret ever lives in this repository.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake Atlas credentials in the adapter contract test"
+paths = [
+  '''apps/api/src/capabilities/database/mongodb-atlas\.adapter\.spec\.ts$''',
+]

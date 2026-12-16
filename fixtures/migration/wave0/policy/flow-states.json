@@ -479,12 +479,7 @@
           }
         }
       },
-      "matrixServices": [
-        "live read",
-        "verify",
-        "grant",
-        "provision"
-      ]
+      "matrixServices": ["live read", "verify", "grant", "provision"]
     },
     {
       "id": "cloudflare.vectorize.single-control",
@@ -634,10 +629,7 @@
         "reason": "Only the Cloudflare R2 Flow is available during local QA.",
         "paths": {}
       },
-      "matrixServices": [
-        "live read",
-        "collector"
-      ]
+      "matrixServices": ["live read", "collector"]
     },
     {
       "id": "firecrawl.agent.single-control",
@@ -681,10 +673,7 @@
         "reason": "Only the Cloudflare R2 Flow is available during local QA.",
         "paths": {}
       },
-      "matrixServices": [
-        "live read",
-        "collector"
-      ]
+      "matrixServices": ["live read", "collector"]
     },
     {
       "id": "github.actions.single-control",
@@ -1336,10 +1325,7 @@
         "reason": "Requires verified independent quota pools and equivalent sender grants.",
         "paths": {}
       },
-      "matrixServices": [
-        "write",
-        "collector"
-      ]
+      "matrixServices": ["write", "collector"]
     },
     {
       "id": "resend.email.single-native",

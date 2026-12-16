@@ -4,14 +4,14 @@ Fresh clone outside the Hub checkout, inside this worktree's ignored
 `.scratch/` directory. The clone contains only committed files: no Hub
 checkout, no shared `node_modules`, no generated artifacts.
 
-| Field | Value |
-| --- | --- |
-| Date | 2026-12-16 |
-| Clone source | this branch (local clone of the worktree) |
-| Directory | `.scratch/fresh-clone` (gitignored) |
-| Bun | 1.4.5 |
-| Node | 26.14.0 |
-| Hub checkout in path | none |
+| Field                | Value                                     |
+| -------------------- | ----------------------------------------- |
+| Date                 | 2026-12-16                                |
+| Clone source         | this branch (local clone of the worktree) |
+| Directory            | `.scratch/fresh-clone` (gitignored)       |
+| Bun                  | 1.4.5                                     |
+| Node                 | 26.14.0                                   |
+| Hub checkout in path | none                                      |
 
 ## Commands and results
 
@@ -30,13 +30,13 @@ postinstall; the API does not use SWC in this wave (`tsc --noEmit` only).
 
 ## Test totals
 
-| Workspace | Tests | Files |
-| --- | --- | --- |
-| `@ostia/api` | 31 | 5 |
-| `@ostia/web` | 34 | 4 |
-| `@ostia/proxy` | 14 | 1 |
-| `@ostia/mcp` | 1 | 1 |
-| **Total** | **80** | **11** |
+| Workspace      | Tests  | Files  |
+| -------------- | ------ | ------ |
+| `@ostia/api`   | 31     | 5      |
+| `@ostia/web`   | 34     | 4      |
+| `@ostia/proxy` | 14     | 1      |
+| `@ostia/mcp`   | 1      | 1      |
+| **Total**      | **80** | **11** |
 
 ## What each task proves
 

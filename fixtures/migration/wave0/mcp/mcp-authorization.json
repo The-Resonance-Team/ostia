@@ -15,9 +15,7 @@
       "provider": "context7",
       "capability": "ai",
       "fullAccounts": false,
-      "accountIds": [
-        "00000000-0000-4000-8000-00000000000c"
-      ]
+      "accountIds": ["00000000-0000-4000-8000-00000000000c"]
     }
   ],
   "createdAt": "2026-12-16T00:00:00.000Z",

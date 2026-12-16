@@ -37,9 +37,13 @@ function dispositions() {
 }
 
 function apiFiles() {
-  return execFileSync('find', ['apps/api/src', 'apps/api/test', '-name', '*.ts', '-o', '-name', '*.tsx'], {
-    encoding: 'utf8',
-  })
+  return execFileSync(
+    'find',
+    ['apps/api/src', 'apps/api/test', '-name', '*.ts', '-o', '-name', '*.tsx'],
+    {
+      encoding: 'utf8',
+    },
+  )
     .trim()
     .split('\n')
     .filter(Boolean)
@@ -64,14 +68,17 @@ function resolve(from, spec) {
     if (existsSync(base + ext)) return { kind: 'file', path: base + ext };
   }
   for (const ext of ['.ts', '.tsx', '.json', '.yaml']) {
-    if (existsSync(join(base, 'index' + ext))) return { kind: 'file', path: join(base, 'index' + ext) };
+    if (existsSync(join(base, 'index' + ext)))
+      return { kind: 'file', path: join(base, 'index' + ext) };
   }
   return { kind: 'missing', path: base };
 }
 
 function includeList() {
   const jsonc = readFileSync(TSCONFIG, 'utf8').replace(/^\s*\/\/.*$/gmu, '');
-  return JSON.parse(jsonc).include.map((path) => API_ROOT + path).sort();
+  return JSON.parse(jsonc)
+    .include.map((path) => API_ROOT + path)
+    .sort();
 }
 
 const rows = dispositions();
@@ -94,8 +101,12 @@ for (const file of files) {
     const disposition = rows.get(hubPath + '.ts') ?? rows.get(hubPath + '/index.ts');
     if (disposition !== 'replace') {
       problems.push(
-        file + ' imports ' + spec + ' which resolves to no file and has no replace disposition (' +
-          (disposition ?? 'not in the manifest') + ')',
+        file +
+          ' imports ' +
+          spec +
+          ' which resolves to no file and has no replace disposition (' +
+          (disposition ?? 'not in the manifest') +
+          ')',
       );
     } else {
       blocked.add(file);
@@ -118,15 +129,25 @@ while (changed) {
 
 const unblocked = files.filter((file) => !blocked.has(file)).sort();
 const scope = includeList();
-for (const file of unblocked) if (!scope.includes(file)) problems.push('file is checkable but not in tsconfig include: ' + file);
+for (const file of unblocked)
+  if (!scope.includes(file))
+    problems.push('file is checkable but not in tsconfig include: ' + file);
 for (const file of scope) {
-  if (!fileSet.has(file)) problems.push('tsconfig include names a file that does not exist: ' + file);
+  if (!fileSet.has(file))
+    problems.push('tsconfig include names a file that does not exist: ' + file);
   else if (blocked.has(file)) problems.push('tsconfig include names a blocked file: ' + file);
 }
 
 console.log(
-  'API scope: ' + scope.length + ' of ' + files.length + ' files checked; ' +
-    blocked.size + ' blocked by replace-owned modules; ' + unblocked.length + ' checkable.',
+  'API scope: ' +
+    scope.length +
+    ' of ' +
+    files.length +
+    ' files checked; ' +
+    blocked.size +
+    ' blocked by replace-owned modules; ' +
+    unblocked.length +
+    ' checkable.',
 );
 if (problems.length) {
   console.error(problems.length + ' API scope problem(s):');

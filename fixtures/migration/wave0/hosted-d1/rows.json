@@ -8,14 +8,7 @@
   },
   "tables": {
     "access_keys": {
-      "columns": [
-        "id",
-        "digest",
-        "record",
-        "created_at",
-        "expires_at",
-        "revoked_at"
-      ],
+      "columns": ["id", "digest", "record", "created_at", "expires_at", "revoked_at"],
       "rows": [
         {
           "id": "fixture-key-id",
@@ -36,13 +29,7 @@
       ]
     },
     "collector_runs": {
-      "columns": [
-        "id",
-        "last_attempt_at",
-        "last_success_at",
-        "last_error_at",
-        "last_error"
-      ],
+      "columns": ["id", "last_attempt_at", "last_success_at", "last_error_at", "last_error"],
       "rows": [
         {
           "id": 1,
@@ -76,13 +63,7 @@
       ]
     },
     "control_records": {
-      "columns": [
-        "collection",
-        "key",
-        "version",
-        "value",
-        "changed_at"
-      ],
+      "columns": ["collection", "key", "version", "value", "changed_at"],
       "rows": [
         {
           "collection": "key-retirements",
@@ -101,13 +82,7 @@
       ]
     },
     "credentials": {
-      "columns": [
-        "provider",
-        "account_id",
-        "capability",
-        "field",
-        "ciphertext"
-      ],
+      "columns": ["provider", "account_id", "capability", "field", "ciphertext"],
       "rows": [
         {
           "provider": "cloudflare",
@@ -126,12 +101,7 @@
       ]
     },
     "exhausted_quotas": {
-      "columns": [
-        "provider",
-        "account_id",
-        "capability",
-        "until"
-      ],
+      "columns": ["provider", "account_id", "capability", "until"],
       "rows": [
         {
           "provider": "resend",
@@ -142,13 +112,7 @@
       ]
     },
     "health_observations": {
-      "columns": [
-        "id",
-        "component",
-        "status",
-        "summary",
-        "checked_at"
-      ],
+      "columns": ["id", "component", "status", "summary", "checked_at"],
       "rows": [
         {
           "id": 1,
@@ -160,13 +124,7 @@
       ]
     },
     "provider_accounts": {
-      "columns": [
-        "provider",
-        "id",
-        "label",
-        "note",
-        "email"
-      ],
+      "columns": ["provider", "id", "label", "note", "email"],
       "rows": [
         {
           "provider": "cloudflare",
@@ -185,13 +143,7 @@
       ]
     },
     "quota_counts": {
-      "columns": [
-        "provider",
-        "account_id",
-        "capability",
-        "window_start",
-        "used"
-      ],
+      "columns": ["provider", "account_id", "capability", "window_start", "used"],
       "rows": [
         {
           "provider": "cloudflare",
@@ -203,10 +155,7 @@
       ]
     },
     "quota_limit_baseline": {
-      "columns": [
-        "subject",
-        "quota_limit"
-      ],
+      "columns": ["subject", "quota_limit"],
       "rows": [
         {
           "subject": "cloudflare:notifications:default",
@@ -241,10 +190,7 @@
       ]
     },
     "quota_window": {
-      "columns": [
-        "id",
-        "started_at"
-      ],
+      "columns": ["id", "started_at"],
       "rows": [
         {
           "id": 1,
@@ -299,11 +245,7 @@
       ]
     },
     "routing_state": {
-      "columns": [
-        "id",
-        "pin",
-        "rotation"
-      ],
+      "columns": ["id", "pin", "rotation"],
       "rows": [
         {
           "id": 1,

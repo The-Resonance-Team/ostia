@@ -1,0 +1,52 @@
+name: release
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    name: candidate
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      # TODO(Wave 8): publish immutable image digests or deployment IDs, an
+      # SBOM, provenance, schema versions, contract checksum and policy
+      # revision, then smoke the candidate in staging.
+      - name: Write the release manifest
+        run: |
+          mkdir -p .scratch/release
+          {
+            echo '{'
+            echo "  \"sha\": \"$(git rev-parse HEAD)\","
+            echo "  \"bun\": \"$(bun --version)\","
+            echo "  \"lockfile\": \"$(sha256sum bun.lock | cut -d' ' -f1)\","
+            echo '  "policyRevision": "unversioned"'
+            echo '}'
+          } > .scratch/release/manifest.json
+          cat .scratch/release/manifest.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-candidate-${{ github.run_id }}
+          path: .scratch/release
+          retention-days: 14

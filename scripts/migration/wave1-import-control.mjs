@@ -60,15 +60,17 @@ const RENAMES = [
 // reintroduce what the redaction removes. `xiro` is the public maintainer
 // handle; a host name built on it is a Hub machine name.
 const REDACTIONS = [
-  [/\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})(?:\/\d{1,2})?\b/gu, '<private-address>', 'private address'],
+  [
+    /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})(?:\/\d{1,2})?\b/gu,
+    '<private-address>',
+    'private address',
+  ],
   [/\bxiro(?!thedev)[a-z0-9-]*\b/gu, 'hub-host', 'hub hostname'],
   [/\b[a-z0-9-]+\.resonance\.io\.vn\b/gu, '<domain>', 'deployment domain'],
 ];
 
 // Upstream notices are kept together instead of looking like app licenses.
-const SPECIAL_DESTINATIONS = new Map([
-  ['control/ui/LICENSE', 'docs/legal/shadcn-admin-LICENSE'],
-]);
+const SPECIAL_DESTINATIONS = new Map([['control/ui/LICENSE', 'docs/legal/shadcn-admin-LICENSE']]);
 
 function destination(sourcePath) {
   if (SPECIAL_DESTINATIONS.has(sourcePath)) return SPECIAL_DESTINATIONS.get(sourcePath);
@@ -96,13 +98,23 @@ function manifestRows() {
     const cells = line.split('|').map((cell) => cell.trim());
     // Drift rows have three columns (path | direction | explanation).
     if (cells.length < 8 || !DISPOSITIONS.has(cells[6])) continue;
-    rows.push({ path: cells[1], kind: cells[2], entry: cells[3], dependency: cells[4], consumer: cells[5], disposition: cells[6], owner: cells[7] });
+    rows.push({
+      path: cells[1],
+      kind: cells[2],
+      entry: cells[3],
+      dependency: cells[4],
+      consumer: cells[5],
+      disposition: cells[6],
+      owner: cells[7],
+    });
   }
   return rows;
 }
 
 function hubFile(path) {
-  return execFileSync('git', ['-C', HUB_DIR, 'show', BASELINE_SHA + ':' + path], { maxBuffer: 64 * 1024 * 1024 });
+  return execFileSync('git', ['-C', HUB_DIR, 'show', BASELINE_SHA + ':' + path], {
+    maxBuffer: 64 * 1024 * 1024,
+  });
 }
 
 function transform(sourcePath, kind, contents) {
@@ -122,7 +134,11 @@ function transform(sourcePath, kind, contents) {
   return { contents: Buffer.from(text, 'utf8'), applied };
 }
 
-const mode = process.argv.includes('--check') ? 'check' : process.argv.includes('--write') ? 'write' : null;
+const mode = process.argv.includes('--check')
+  ? 'check'
+  : process.argv.includes('--write')
+    ? 'write'
+    : null;
 if (!mode) {
   console.error('Usage: wave1-import-control.mjs --write | --check');
   process.exit(2);
@@ -137,7 +153,11 @@ const missing = [];
 for (const row of rows) {
   const dest = row.disposition === 'port' ? destination(row.path) : '';
   if (row.disposition !== 'port') {
-    lines.push([row.path, row.kind, row.owner, row.disposition, '', 'not moved: ' + row.disposition, ''].map((v) => '"' + v + '"').join(','));
+    lines.push(
+      [row.path, row.kind, row.owner, row.disposition, '', 'not moved: ' + row.disposition, '']
+        .map((v) => '"' + v + '"')
+        .join(','),
+    );
     continue;
   }
   const { contents, applied } = transform(row.path, row.kind, hubFile(row.path));
@@ -149,7 +169,11 @@ for (const row of rows) {
   }
   if (applied.length) adapted += 1;
   moved += 1;
-  lines.push([row.path, row.kind, row.owner, row.disposition, dest, 'moved', applied.join('; ')].map((v) => '"' + v + '"').join(','));
+  lines.push(
+    [row.path, row.kind, row.owner, row.disposition, dest, 'moved', applied.join('; ')]
+      .map((v) => '"' + v + '"')
+      .join(','),
+  );
 }
 
 if (mode === 'write') {

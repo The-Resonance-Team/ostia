@@ -21,20 +21,51 @@ const PLAN_BASELINE = join(HERE, 'wave0-plan-baseline.txt');
 
 const DISPOSITIONS = new Set(['port', 'replace', 'retire', 'archive']);
 const OWNERS = new Set(['API/data', 'Frontend', 'Platform', 'Docs', 'QA', 'Product']);
-const KINDS = new Set(['code', 'fixture', 'policy-runtime', 'docs', 'qa', 'license', 'generated', 'config', 'asset']);
-const ENTRIES = new Set(['-', 'http', 'function', 'worker', 'cli', 'route', 'module', 'barrel', 'script']);
+const KINDS = new Set([
+  'code',
+  'fixture',
+  'policy-runtime',
+  'docs',
+  'qa',
+  'license',
+  'generated',
+  'config',
+  'asset',
+]);
+const ENTRIES = new Set([
+  '-',
+  'http',
+  'function',
+  'worker',
+  'cli',
+  'route',
+  'module',
+  'barrel',
+  'script',
+]);
 
 const args = new Set(process.argv.slice(2));
 
 function usage() {
-  console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 8).join('\n').replaceAll('// ', '').replaceAll('//', ''));
+  console.log(
+    readFileSync(fileURLToPath(import.meta.url), 'utf8')
+      .split('\n')
+      .slice(1, 8)
+      .join('\n')
+      .replaceAll('// ', '')
+      .replaceAll('//', ''),
+  );
 }
 
 function pinnedPaths() {
   try {
-    const out = execFileSync('git', ['-C', HUB_DIR, 'ls-tree', '-r', '--name-only', PINNED_SHA, 'control/'], {
-      encoding: 'utf8',
-    });
+    const out = execFileSync(
+      'git',
+      ['-C', HUB_DIR, 'ls-tree', '-r', '--name-only', PINNED_SHA, 'control/'],
+      {
+        encoding: 'utf8',
+      },
+    );
     return out.trim().split('\n').filter(Boolean).sort();
   } catch {
     console.error('Cannot read ' + PINNED_SHA + ' from the Hub checkout at ' + HUB_DIR + '.');
@@ -90,7 +121,16 @@ function compareCounts(label, expected, documented, errors) {
   }
   const doc = new Map(documented);
   for (const [key, value] of expected) {
-    if (doc.get(key) !== value) errors.push(label + ' count for ' + key + ': documented ' + (doc.get(key) ?? 'missing') + ', counted ' + value);
+    if (doc.get(key) !== value)
+      errors.push(
+        label +
+          ' count for ' +
+          key +
+          ': documented ' +
+          (doc.get(key) ?? 'missing') +
+          ', counted ' +
+          value,
+      );
   }
   for (const key of doc.keys()) {
     if (!expected.has(key)) errors.push(label + ' count table lists unknown entry: ' + key);
@@ -106,14 +146,18 @@ function check() {
   const lines = readFileSync(MANIFEST, 'utf8').split('\n');
   for (const [index, line] of lines.entries()) {
     if (!line.startsWith('| control/')) continue;
-    const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+    const cells = line
+      .split('|')
+      .slice(1, -1)
+      .map((c) => c.trim());
     if (cells.length !== 7) continue;
     rows.push({ line: index + 1, cells });
   }
   for (const { line, cells } of rows) {
     const path = cells[0].replaceAll('`', '');
     const [kind, entry, ws, consumer, disp, owner] = cells.slice(1);
-    if (seen.has(path)) errors.push('duplicate path: ' + path + ' (lines ' + seen.get(path) + ' and ' + line + ')');
+    if (seen.has(path))
+      errors.push('duplicate path: ' + path + ' (lines ' + seen.get(path) + ' and ' + line + ')');
     seen.set(path, line);
     if (!pinnedSet.has(path)) errors.push('unknown path: ' + path);
     if (!KINDS.has(kind)) errors.push('bad kind at line ' + line + ': ' + kind);
@@ -141,14 +185,20 @@ function check() {
       continue;
     }
     if (!section || !line.startsWith('| control/')) continue;
-    const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+    const cells = line
+      .split('|')
+      .slice(1, -1)
+      .map((c) => c.trim());
     if (cells.length !== 7) continue;
     section.rows++;
     const area = section.name.split(' · ')[0];
     areas.set(area, (areas.get(area) ?? 0) + 1);
   }
   for (const s of sections) {
-    if (s.declared !== s.rows) errors.push('section ' + s.name + ': declares ' + s.declared + ' paths, has ' + s.rows + ' rows');
+    if (s.declared !== s.rows)
+      errors.push(
+        'section ' + s.name + ': declares ' + s.declared + ' paths, has ' + s.rows + ' rows',
+      );
   }
   compareCounts('area', areas, docTable(lines, '### By area'), errors);
 
@@ -158,44 +208,73 @@ function check() {
     return line ? line.split('|')[2].trim() : null;
   };
   const recordedSha = field('Baseline SHA');
-  if (recordedSha !== PINNED_SHA) errors.push('Baseline SHA is ' + (recordedSha ?? 'missing') + ', expected ' + PINNED_SHA);
+  if (recordedSha !== PINNED_SHA)
+    errors.push('Baseline SHA is ' + (recordedSha ?? 'missing') + ', expected ' + PINNED_SHA);
   const rawPaths = field('Manifest paths');
   const recordedPaths = rawPaths === null ? null : Number(rawPaths);
-  if (recordedPaths !== pinned.length) errors.push('Manifest paths is ' + (recordedPaths ?? 'missing') + ', expected ' + pinned.length);
+  if (recordedPaths !== pinned.length)
+    errors.push(
+      'Manifest paths is ' + (recordedPaths ?? 'missing') + ', expected ' + pinned.length,
+    );
   const plan = planPaths();
   const planSet = new Set(plan);
   const added = pinned.filter((p) => !planSet.has(p));
   const removed = plan.filter((p) => !pinnedSet.has(p));
   const driftRef = field('Drift reference');
   const driftRefCount = driftRef === null ? null : driftRef.match(/^(\d+) paths/);
-  if (!driftRefCount || Number(driftRefCount[1]) !== plan.length) errors.push('Drift reference does not record ' + plan.length + ' plan paths');
+  if (!driftRefCount || Number(driftRefCount[1]) !== plan.length)
+    errors.push('Drift reference does not record ' + plan.length + ' plan paths');
   const driftResult = field('Drift result');
   const expectedResult = added.length + ' added, ' + removed.length + ' removed';
-  if (driftResult !== expectedResult) errors.push('Drift result is ' + (driftResult ?? 'missing') + ', expected ' + expectedResult);
+  if (driftResult !== expectedResult)
+    errors.push('Drift result is ' + (driftResult ?? 'missing') + ', expected ' + expectedResult);
   const driftRows = [];
   for (const line of lines) {
     if (!line.startsWith('| control/')) continue;
-    const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+    const cells = line
+      .split('|')
+      .slice(1, -1)
+      .map((c) => c.trim());
     if (cells.length === 3) driftRows.push({ path: cells[0], direction: cells[1] });
   }
   for (const p of added) {
-    if (!driftRows.some((r) => r.path === p && r.direction === 'added')) errors.push('drift table missing added path: ' + p);
+    if (!driftRows.some((r) => r.path === p && r.direction === 'added'))
+      errors.push('drift table missing added path: ' + p);
   }
   for (const p of removed) {
-    if (!driftRows.some((r) => r.path === p && r.direction === 'removed')) errors.push('drift table missing removed path: ' + p);
+    if (!driftRows.some((r) => r.path === p && r.direction === 'removed'))
+      errors.push('drift table missing removed path: ' + p);
   }
   for (const r of driftRows) {
-    if (!added.includes(r.path) && !removed.includes(r.path)) errors.push('drift table lists unknown path: ' + r.path);
+    if (!added.includes(r.path) && !removed.includes(r.path))
+      errors.push('drift table lists unknown path: ' + r.path);
   }
 
-  console.log('manifest rows: ' + rows.length + ', unique paths: ' + seen.size + ', pinned paths: ' + pinned.length);
-  console.log('drift: ' + added.length + ' added, ' + removed.length + ' removed against ' + plan.length + ' plan paths');
+  console.log(
+    'manifest rows: ' +
+      rows.length +
+      ', unique paths: ' +
+      seen.size +
+      ', pinned paths: ' +
+      pinned.length,
+  );
+  console.log(
+    'drift: ' +
+      added.length +
+      ' added, ' +
+      removed.length +
+      ' removed against ' +
+      plan.length +
+      ' plan paths',
+  );
   if (errors.length) {
     for (const e of errors) console.error('FAIL ' + e);
     console.error(errors.length + ' error(s)');
     return 1;
   }
-  console.log('OK: every pinned path appears exactly once with a valid kind, entry point, workspace dependency, consumer, disposition and owner; count tables, section headers and drift match.');
+  console.log(
+    'OK: every pinned path appears exactly once with a valid kind, entry point, workspace dependency, consumer, disposition and owner; count tables, section headers and drift match.',
+  );
   return 0;
 }
 

@@ -26,10 +26,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "strictPropertyInitialization": false,
-    "types": [
-      "bun",
-      "node"
-    ]
+    "types": ["bun", "node"]
   },
   "include": [
     "src/access-keys/search-results.ts",

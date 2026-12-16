@@ -8,7 +8,7 @@ this file wins for new work.
 
 - **Workspace** - the unit that owns connections, grants, quotas and operational
   history. A **Personal Workspace** has one owner during the free beta.
-  *Avoid* "Provider account" when you mean Workspace.
+  _Avoid_ "Provider account" when you mean Workspace.
 - **Provider** - a platform that offers one or more **Services**.
 - **Capability** - a classification group for Services by purpose (for
   example database, compute, monitoring).

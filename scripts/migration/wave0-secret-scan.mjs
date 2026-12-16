@@ -15,7 +15,7 @@
  *   bun scripts/migration/wave0-secret-scan.mjs --json
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/u, '');
@@ -36,7 +36,10 @@ const patterns = [
   { id: 'jwt', rule: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/gu },
   { id: 'cloudflare-token', rule: /\b[A-Za-z0-9_-]{40}\b/gu },
   { id: 'bearer-token', rule: /Bearer\s+[A-Za-z0-9._-]{16,}/gu },
-  { id: 'secret-assignment', rule: /\b[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|API_KEY|PRIVATE_KEY)[A-Z0-9_]*\s*[=:]\s*['"]?[A-Za-z0-9+/_-]{16,}/gu },
+  {
+    id: 'secret-assignment',
+    rule: /\b[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|API_KEY|PRIVATE_KEY)[A-Z0-9_]*\s*[=:]\s*['"]?[A-Za-z0-9+/_-]{16,}/gu,
+  },
 ];
 
 const allowMarker = /fixture|example|placeholder|not-a-real|not_a_real|redacted|\$\{|<[^>]+>/iu;
@@ -98,14 +101,17 @@ for (const path of files) {
       continue;
     }
     const { decodeSecretDocument } = await import(modulePath);
-    const plaintext = JSON.parse(readFileSync(join(fixtureRoot, 'credentials/credentials.plaintext.json'), 'utf8'));
+    const plaintext = JSON.parse(
+      readFileSync(join(fixtureRoot, 'credentials/credentials.plaintext.json'), 'utf8'),
+    );
     const decoded = decodeSecretDocument(text, fixtureMasterKey);
     envelope = {
       path,
       verified: JSON.stringify(decoded) === JSON.stringify(plaintext),
       reason: 'decrypts with the documented fixture key to credentials.plaintext.json',
     };
-    if (!envelope.verified) findings.push({ path, rule: 'unverified-envelope', value: 'ciphertext' });
+    if (!envelope.verified)
+      findings.push({ path, rule: 'unverified-envelope', value: 'ciphertext' });
     continue;
   }
   findings.push(...scanText(path, text));
@@ -126,8 +132,16 @@ if (args.has('--json')) {
   // text result, so a byte count would change the moment it is pasted in.
   console.log('Secret scan: ' + files.length + ' files');
   console.log('Rules: ' + summary.rules.join(', '));
-  console.log('Encrypted Credentials envelope: ' + (envelope ? (envelope.verified ? 'verified synthetic (' + envelope.reason + ')' : 'NOT verified') : 'not found'));
+  console.log(
+    'Encrypted Credentials envelope: ' +
+      (envelope
+        ? envelope.verified
+          ? 'verified synthetic (' + envelope.reason + ')'
+          : 'NOT verified'
+        : 'not found'),
+  );
   console.log('Findings: ' + findings.length);
-  for (const finding of findings) console.log('  ' + finding.path + ' ' + finding.rule + ' ' + finding.value);
+  for (const finding of findings)
+    console.log('  ' + finding.path + ' ' + finding.rule + ' ' + finding.value);
 }
 if (findings.length) process.exit(1);

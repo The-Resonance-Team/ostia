@@ -1,17 +1,9 @@
 {
   "extends": "@ostia/tsconfig/node.json",
   "compilerOptions": {
-    "lib": [
-      "ES2023"
-    ],
-    "types": [
-      "bun",
-      "node"
-    ],
+    "lib": ["ES2023"],
+    "types": ["bun", "node"],
     "noEmit": true
   },
-  "include": [
-    "src/**/*",
-    "test/**/*"
-  ]
+  "include": ["src/**/*", "test/**/*"]
 }
