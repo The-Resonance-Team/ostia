@@ -31,9 +31,10 @@ function portedFiles() {
   const rows = readFileSync('docs/migration/wave1/provenance.csv', 'utf8').split('\n').slice(1);
   const paths = new Set();
   for (const row of rows) {
-    const cells = row.split(',');
-    if (cells[5]?.trim() !== 'moved') continue;
-    const destination = cells[4]?.replaceAll('"', '');
+    // Every cell is quoted in provenance.csv, so normalize before comparing.
+    const cells = row.split(',').map((cell) => cell.trim().replaceAll('"', ''));
+    if (cells[5] !== 'moved') continue;
+    const destination = cells[4];
     if (destination) paths.add(destination);
   }
   return paths;

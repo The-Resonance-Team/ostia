@@ -13,20 +13,20 @@ following waves. Do not deploy this tree yet.
 
 ## Layout
 
-| Path | Purpose |
-| --- | --- |
-| `apps/api` | NestJS API: Provider modules, shared seams, platform adapters |
-| `apps/web` | Next.js console |
-| `apps/mcp` | MCP server: stdio distribution and remote OAuth ingress |
-| `apps/worker` | Background collection, reconciliation and cleanup jobs |
-| `apps/proxy` | TCP proxy process and its status endpoint |
-| `packages/contracts` | Shared wire contracts |
-| `packages/tsconfig` | Shared TypeScript bases |
-| `config/access-flows` | Flow catalog, policy YAML and their schemas |
-| `db` | Migrations and import tooling (Wave 7) |
-| `infra` | Hosting, network and deployment configuration |
-| `scripts` | Migration and tooling scripts |
-| `docs` | Architecture, migration records, upstream notices |
+| Path                  | Purpose                                                       |
+| --------------------- | ------------------------------------------------------------- |
+| `apps/api`            | NestJS API: Provider modules, shared seams, platform adapters |
+| `apps/web`            | Next.js console                                               |
+| `apps/mcp`            | MCP server: stdio distribution and remote OAuth ingress       |
+| `apps/worker`         | Background collection, reconciliation and cleanup jobs        |
+| `apps/proxy`          | TCP proxy process and its status endpoint                     |
+| `packages/contracts`  | Shared wire contracts                                         |
+| `packages/tsconfig`   | Shared TypeScript bases                                       |
+| `config/access-flows` | Flow catalog, policy YAML and their schemas                   |
+| `db`                  | Migrations and import tooling (Wave 7)                        |
+| `infra`               | Hosting, network and deployment configuration                 |
+| `scripts`             | Migration and tooling scripts                                 |
+| `docs`                | Architecture, migration records, upstream notices             |
 
 ## Getting started
 
@@ -43,13 +43,13 @@ workspace manifests and resolved from the single `bun.lock`.
 
 Useful scripts:
 
-| Command | What it does |
-| --- | --- |
-| `bun run build` | Build every workspace |
-| `bun run check` | Lint and typecheck every workspace |
-| `bun run test` | Run the workspace tests that are wired |
+| Command                      | What it does                                 |
+| ---------------------------- | -------------------------------------------- |
+| `bun run build`              | Build every workspace                        |
+| `bun run check`              | Lint and typecheck every workspace           |
+| `bun run test`               | Run the workspace tests that are wired       |
 | `bun run check:access-flows` | Validate the Flow catalog against its schema |
-| `bun run format` | Format with `bun fmt` |
+| `bun run format`             | Format with `bun fmt`                        |
 
 ## Migration
 

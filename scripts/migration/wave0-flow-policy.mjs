@@ -44,7 +44,8 @@ function readArray(source, name) {
 }
 
 for (const path of [catalogPath, policyPath, contractsPath, registryPath]) {
-  if (!existsSync(path)) fail('Missing ' + path + '. Set HUB_DIR to a Hub checkout at ' + baselineSha + '.');
+  if (!existsSync(path))
+    fail('Missing ' + path + '. Set HUB_DIR to a Hub checkout at ' + baselineSha + '.');
 }
 
 const catalog = Bun.YAML.parse(readFileSync(catalogPath, 'utf8'));
@@ -58,7 +59,10 @@ const registeredProviders = [...registry.matchAll(/name: '([^']+)'/gu)].map((ent
 /** FlowPolicy.effectiveState: the local QA override narrows everything but R2. */
 function effectiveState(id, state, qa) {
   if (qa && id !== 'cloudflare.r2.single-native' && state.status === 'enabled') {
-    return { status: 'disabled', reason: 'Only the Cloudflare R2 Flow is available during local QA.' };
+    return {
+      status: 'disabled',
+      reason: 'Only the Cloudflare R2 Flow is available during local QA.',
+    };
   }
   return { status: state.status, ...(state.reason === undefined ? {} : { reason: state.reason }) };
 }
@@ -105,7 +109,8 @@ function runtimeStates(qa) {
 
 function yamlState(id) {
   const explicit = policies.flows[id];
-  if (explicit) return { source: 'explicit', status: explicit.status, reason: explicit.reason ?? null };
+  if (explicit)
+    return { source: 'explicit', status: explicit.status, reason: explicit.reason ?? null };
   return { source: 'default', status: policies.defaults.status, reason: policies.defaults.reason };
 }
 
@@ -114,7 +119,8 @@ const qa = runtimeStates(true);
 const ids = [];
 for (const [provider, services] of Object.entries(catalog.providers)) {
   for (const [service, definition] of Object.entries(services)) {
-    for (const profile of Object.keys(definition.flows)) ids.push(provider + '.' + service + '.' + profile);
+    for (const profile of Object.keys(definition.flows))
+      ids.push(provider + '.' + service + '.' + profile);
   }
 }
 for (const id of Object.keys(catalog.otherFlows)) ids.push(id);
@@ -172,8 +178,11 @@ for (const id of Object.keys(policies.flows)) {
 for (const id of retiredIds) {
   if (byId.has(id)) mismatches.push({ kind: 'retired-in-catalog', flow: id });
 }
-const fallback = flows.filter((flow) => flow.runtime.reason === 'This Flow is no longer available.');
-if (fallback.length) mismatches.push({ kind: 'runtime-fallback', flows: fallback.map((flow) => flow.id) });
+const fallback = flows.filter(
+  (flow) => flow.runtime.reason === 'This Flow is no longer available.',
+);
+if (fallback.length)
+  mismatches.push({ kind: 'runtime-fallback', flows: fallback.map((flow) => flow.id) });
 if (registeredProviders.length !== providerNames.length) {
   mismatches.push({
     kind: 'registry-provider-count',
@@ -209,9 +218,9 @@ let matrixRows = [];
 if (existsSync(matrixPath)) {
   const lines = readFileSync(matrixPath, 'utf8').trim().split(/\r?\n/u);
   const header = csvCells(lines[0]);
-  matrixRows = lines.slice(1).map((line) =>
-    Object.fromEntries(header.map((name, index) => [name, csvCells(line)[index]])),
-  );
+  matrixRows = lines
+    .slice(1)
+    .map((line) => Object.fromEntries(header.map((name, index) => [name, csvCells(line)[index]])));
 }
 const explicit = flows.filter((flow) => flow.yaml.source === 'explicit');
 for (const flow of explicit) {
@@ -282,9 +291,19 @@ if (args.has('--check')) {
       .map(([path, state]) => path + '=' + state.status)
       .join(' ');
     console.log(
-      '| ' + flow.id + ' | ' + flow.yaml.source + ':' + flow.yaml.status + ' | ' +
-        flow.runtime.status + ' | ' + (paths || '-') + ' | ' +
-        (flow.matrixServices.length ? flow.matrixServices.join(', ') : '-') + ' |',
+      '| ' +
+        flow.id +
+        ' | ' +
+        flow.yaml.source +
+        ':' +
+        flow.yaml.status +
+        ' | ' +
+        flow.runtime.status +
+        ' | ' +
+        (paths || '-') +
+        ' | ' +
+        (flow.matrixServices.length ? flow.matrixServices.join(', ') : '-') +
+        ' |',
     );
   }
   console.log(JSON.stringify(counts));
