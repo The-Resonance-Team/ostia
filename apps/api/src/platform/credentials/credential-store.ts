@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { redactAuditMetadata } from '../audit/redact';
 import type { Queryable, SqlDatabase } from '../database';
 import type { AuditActor } from '../identity/principal';
 import { open, seal, type CredentialContext, type Envelope } from './envelope';
 import type { Keyring } from './keyring';
+
+// The audit boundary lives in the audit module; kept exported here for the
+// Credential store's existing callers.
+export { redactAuditMetadata };
 
 /** One Credential field, addressed the same way the Control snapshot addresses it. */
 export type CredentialAddress = {
@@ -70,44 +75,6 @@ type CredentialRow = {
 
 const NAME_LIMIT = 128;
 
-/** Audit keys that could carry secret material; they are replaced, never stored. */
-const SECRET_METADATA_KEY =
-  /value|secret|token|password|credential|ciphertext|wrapped|nonce|auth.?tag/iu;
-const MAX_METADATA_STRING = 200;
-
-/**
- * The audit boundary: a metadata field whose name looks secret is replaced
- * and long strings are truncated, so a caller cannot accidentally persist a
- * Credential value in the audit trail.
- *
- * Objects and arrays are walked too: a value nested under a harmless key is
- * still redacted by its own key, and a structure deeper than the limit is
- * dropped rather than passed through unread.
- */
-export function redactAuditMetadata(metadata: Record<string, unknown>): Record<string, unknown> {
-  return redactRecord(metadata, 0);
-}
-
-const MAX_METADATA_DEPTH = 8;
-
-function redactRecord(metadata: Record<string, unknown>, depth: number): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(metadata).map(([key, value]) => {
-      if (SECRET_METADATA_KEY.test(key)) return [key, '[REDACTED]'];
-      return [key, redactValue(value, depth)];
-    }),
-  );
-}
-
-function redactValue(value: unknown, depth: number): unknown {
-  if (depth >= MAX_METADATA_DEPTH) return '[TRUNCATED]';
-  if (typeof value === 'string') {
-    return value.length > MAX_METADATA_STRING ? value.slice(0, MAX_METADATA_STRING) + '...' : value;
-  }
-  if (value === null || typeof value !== 'object') return value;
-  if (Array.isArray(value)) return value.map((entry) => redactValue(entry, depth + 1));
-  return redactRecord(value as Record<string, unknown>, depth + 1);
-}
 const FIELD_LIMIT = 256;
 const VALUE_LIMIT_BYTES = 16_384;
 
@@ -480,7 +447,7 @@ export class CredentialStore {
         actor.id,
         action,
         `${address.provider}/${address.account}/${address.capability}/${address.field}`,
-        JSON.stringify(redactAuditMetadata(metadata)),
+        redactAuditMetadata(metadata),
       ],
     );
   }
