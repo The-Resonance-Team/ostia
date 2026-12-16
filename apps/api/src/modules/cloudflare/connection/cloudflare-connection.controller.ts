@@ -18,11 +18,6 @@ import type {
   CloudflareConnectionReport,
   CloudflarePrimaryRequest,
 } from '@ostia/contracts';
-import { DEFAULT_ACCOUNT } from '../../../credentials/credentials';
-import {
-  CredentialStore,
-  type CredentialAddress,
-} from '../../../platform/credentials/credential-store';
 import { OperatorGuard, TenantGuard } from '../../../platform/identity/guards';
 import { auditActor } from '../../../platform/identity/principal';
 import {
@@ -32,20 +27,9 @@ import {
 import { isRecord } from '../../../record';
 import { cloudflareAccountIdPattern } from './account';
 import { CloudflareConnectionService } from './connection-service';
+import { CloudflareConnectionStore } from './connection-store';
 import { CloudflareConnectionError } from './errors';
 import { CloudflareApiError } from './http';
-import {
-  EMPTY_CLOUDFLARE_CONNECTION,
-  cloudflareConnectionField,
-  parseCloudflareConnection,
-  serializeCloudflareConnection,
-  type CloudflareStoredConnection,
-} from './token';
-
-const PROVIDER = 'cloudflare';
-const CAPABILITY = 'storage';
-const ACCOUNT = DEFAULT_ACCOUNT;
-const TOKEN_FIELD = 'cloudflareApiToken';
 
 /**
  * `/settings/cloudflare-connection`: the Cloudflare token connection for the
@@ -60,7 +44,7 @@ const TOKEN_FIELD = 'cloudflareApiToken';
 export class CloudflareConnectionController {
   constructor(
     private readonly connection: CloudflareConnectionService,
-    private readonly credentials: CredentialStore,
+    private readonly store: CloudflareConnectionStore,
     private readonly context: RequestContext,
   ) {}
 
@@ -90,7 +74,11 @@ export class CloudflareConnectionController {
     try {
       const saved = request.importSavedToken ? await this.savedTokens(stored) : [];
       const result = await this.connection.connect(stored, request, saved);
-      await this.write(result.connection);
+      await this.store.write(
+        this.tenant().workspace.id,
+        result.connection,
+        auditActor(this.operator()),
+      );
       return result.status;
     } catch (error) {
       throw connectionError(error);
@@ -115,64 +103,23 @@ export class CloudflareConnectionController {
         request.tokenId,
         request.accountId.toLowerCase(),
       );
-      await this.write(result.connection);
+      await this.store.write(
+        this.tenant().workspace.id,
+        result.connection,
+        auditActor(this.operator()),
+      );
       return result.status;
     } catch (error) {
       throw connectionError(error);
     }
   }
 
-  private address(): CredentialAddress {
-    return {
-      workspaceId: this.tenant().workspace.id,
-      provider: PROVIDER,
-      account: ACCOUNT,
-      capability: CAPABILITY,
-      field: cloudflareConnectionField,
-    };
+  private read() {
+    return this.store.read(this.tenant().workspace.id, auditActor(this.operator()));
   }
 
-  private async read(): Promise<CloudflareStoredConnection> {
-    try {
-      const value = await this.credentials.read(this.address(), auditActor(this.operator()));
-      return value === undefined ? EMPTY_CLOUDFLARE_CONNECTION : parseCloudflareConnection(value);
-    } catch (error) {
-      if (error instanceof Error && /Invalid shared Cloudflare connection/u.test(error.message))
-        throw new BadRequestException(error.message);
-      throw error;
-    }
-  }
-
-  private async write(connection: CloudflareStoredConnection): Promise<void> {
-    await this.credentials.put(
-      this.address(),
-      serializeCloudflareConnection(connection),
-      auditActor(this.operator()),
-    );
-  }
-
-  /** Stored token fields that are not part of the shared connection yet. */
-  private async savedTokens(connection: CloudflareStoredConnection): Promise<string[]> {
-    const known = new Set(connection.tokens.map(({ token }) => token));
-    const workspaceId = this.tenant().workspace.id;
-    const actor = auditActor(this.operator());
-    const rows = await this.credentials.list(workspaceId);
-    const values: string[] = [];
-    for (const row of rows) {
-      if (row.provider !== PROVIDER || row.field !== TOKEN_FIELD) continue;
-      const value = await this.credentials.read(
-        {
-          workspaceId,
-          provider: row.provider,
-          account: row.account,
-          capability: row.capability,
-          field: row.field,
-        },
-        actor,
-      );
-      if (value !== undefined && value !== '' && !known.has(value)) values.push(value);
-    }
-    return [...new Set(values)];
+  private savedTokens(stored: Awaited<ReturnType<CloudflareConnectionStore['read']>>) {
+    return this.store.savedTokens(this.tenant().workspace.id, auditActor(this.operator()), stored);
   }
 
   private tenant(): Extract<RequestContextValue, { kind: 'tenant' }> {

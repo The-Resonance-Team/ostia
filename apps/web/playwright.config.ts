@@ -34,6 +34,7 @@ export default defineConfig({
     'smoke.spec.ts',
     'shell.spec.ts',
     'cloudflare-connection.spec.ts',
+    'cloudflare-products.spec.ts',
     ...(DATABASE_URL ? ['auth-hosts.spec.ts'] : []),
   ],
   timeout: 60_000,

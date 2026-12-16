@@ -17,6 +17,7 @@ import {
 } from '@/features/connections/model';
 import { CloudflareAccounts } from './accounts-tab';
 import { CloudflareApiTokens } from './api-tokens-tab';
+import { CloudflareProductsWorkspace } from './products-workspace';
 import { CloudflareServices } from './services-tab';
 
 type WorkspaceData = {
@@ -25,12 +26,12 @@ type WorkspaceData = {
   directory: ConnectionDirectory;
 };
 
-type CloudflareTab = 'accounts' | 'tokens' | 'services';
+type CloudflareTab = 'accounts' | 'tokens' | 'services' | 'products';
 
 /**
  * The Cloudflare workspace: Accounts, API tokens and Services in the
- * Cloudflare sense. The tabs are URL-addressable so a Playwright spec (and an
- * operator) can open one directly.
+ * Cloudflare sense, plus the Cloudflare products inventory. The tabs are
+ * URL-addressable so a Playwright spec (and an operator) can open one directly.
  */
 export function CloudflareWorkspace({ initialTab = 'accounts' }: { initialTab?: CloudflareTab }) {
   const router = useRouter();
@@ -74,6 +75,7 @@ export function CloudflareWorkspace({ initialTab = 'accounts' }: { initialTab?: 
                 <TabsTrigger value="accounts">Accounts</TabsTrigger>
                 <TabsTrigger value="tokens">API tokens</TabsTrigger>
                 <TabsTrigger value="services">Services</TabsTrigger>
+                <TabsTrigger value="products">Products</TabsTrigger>
               </TabsList>
             </div>
             <TabsContent value="accounts" className="mt-4">
@@ -97,6 +99,9 @@ export function CloudflareWorkspace({ initialTab = 'accounts' }: { initialTab?: 
                   router.push(credentialsScopeHref(connection))
                 }
               />
+            </TabsContent>
+            <TabsContent value="products" className="mt-4">
+              <CloudflareProductsWorkspace />
             </TabsContent>
           </Tabs>
         )}
