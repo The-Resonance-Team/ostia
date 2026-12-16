@@ -706,14 +706,12 @@ export class R2Access {
       rotateRequestedAt: undefined,
       pendingToken: undefined,
     });
+    if (!updated) throw new ConflictException('The grant changed while reconciling the rotation');
     await this.auditGrant(
       'r2.grant.rotation-reconciled',
       workspaceId,
-      {
-        kind: 'system',
-        id: 'r2-grant-rotation',
-      },
-      updated!,
+      { kind: 'system', id: 'r2-grant-rotation' },
+      updated,
       { recovered: recovered !== undefined },
     );
     return updated!;
