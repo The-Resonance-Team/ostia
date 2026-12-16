@@ -19,9 +19,20 @@ import { CloudflareProductDetails } from '../../src/modules/cloudflare/products/
 import { CloudflareProductsHttp } from '../../src/modules/cloudflare/products/product-http';
 import { CloudflareInventoryService } from '../../src/modules/cloudflare/products/product-inventory';
 import { R2Access } from '../../src/modules/cloudflare/products/r2-access';
-import { R2ProductCatalog, R2PathDisabledError } from '../../src/modules/cloudflare/products/r2-catalog';
-import type { R2KeyRecord, R2KeyRevocationPatch, R2KeyStore } from '../../src/modules/cloudflare/products/r2-key-store';
-import type { R2RunPatch, R2RunRecord, R2RunStore } from '../../src/modules/cloudflare/products/r2-run-store';
+import {
+  R2ProductCatalog,
+  R2PathDisabledError,
+} from '../../src/modules/cloudflare/products/r2-catalog';
+import type {
+  R2KeyRecord,
+  R2KeyRevocationPatch,
+  R2KeyStore,
+} from '../../src/modules/cloudflare/products/r2-key-store';
+import type {
+  R2RunPatch,
+  R2RunRecord,
+  R2RunStore,
+} from '../../src/modules/cloudflare/products/r2-run-store';
 import { R2BucketRuns } from '../../src/modules/cloudflare/products/r2-runs';
 
 const WORKSPACE = '11111111-1111-4111-8111-111111111111';
@@ -90,8 +101,14 @@ class MemoryRunStore implements R2RunStore {
   }
   async update(workspaceId: string, id: string, expectedVersion: number, patch: R2RunPatch) {
     const row = this.rows.get(id);
-    if (!row || row.workspaceId !== workspaceId || row.version !== expectedVersion) return undefined;
-    const next = { ...row, ...patch, version: row.version + 1, updatedAt: new Date().toISOString() };
+    if (!row || row.workspaceId !== workspaceId || row.version !== expectedVersion)
+      return undefined;
+    const next = {
+      ...row,
+      ...patch,
+      version: row.version + 1,
+      updatedAt: new Date().toISOString(),
+    };
     this.rows.set(id, next);
     return next;
   }
@@ -309,7 +326,9 @@ describe('R2 policy lookup and key lifecycle', () => {
     const { r2, keys, server } = start();
     const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
     expect(issued.credentials.type).toBe('r2');
-    expect(issued.credentials.endpoint).toBe('https://' + PRODUCTS_ACCOUNT + '.r2.cloudflarestorage.com');
+    expect(issued.credentials.endpoint).toBe(
+      'https://' + PRODUCTS_ACCOUNT + '.r2.cloudflarestorage.com',
+    );
     expect(issued.credentials.secretAccessKey).toMatch(/^[a-f0-9]{64}$/u);
     expect(issued.credentials.secretAccessKey).not.toContain('secret-of');
     expect(keys.rows).toHaveLength(1);
@@ -352,9 +371,9 @@ describe('R2 new-bucket Runs', () => {
     const { bucketRuns, catalog } = start();
     expect(catalog.paths()['new-bucket'].status).toBe('disabled');
     expect(catalog.paths()['new-bucket'].reason).toContain('measured R2 allowance');
-    await expect(
-      bucketRuns(catalog).start(WORKSPACE, ACTOR, runRequest()),
-    ).rejects.toBeInstanceOf(R2PathDisabledError);
+    await expect(bucketRuns(catalog).start(WORKSPACE, ACTOR, runRequest())).rejects.toBeInstanceOf(
+      R2PathDisabledError,
+    );
   });
 
   test('a token failure after the bucket is created compensates token and bucket', async () => {

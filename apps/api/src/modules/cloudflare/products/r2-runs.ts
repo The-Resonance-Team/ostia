@@ -158,7 +158,9 @@ export class R2BucketRuns {
       throw new ConflictException('This Run completed; there is nothing to reconcile');
     const access = await this.access.resolve(workspaceId, actor, record.account);
     if (access.accountId !== record.accountId)
-      throw new ConflictException('Reconnect the original Cloudflare account to reconcile this Run');
+      throw new ConflictException(
+        'Reconnect the original Cloudflare account to reconcile this Run',
+      );
     return publicRun(await this.compensate(access, record));
   }
 
@@ -268,10 +270,7 @@ export class R2BucketRuns {
     );
   }
 
-  private async bucketExists(
-    access: CloudflareAccountAccess,
-    run: R2RunRecord,
-  ): Promise<boolean> {
+  private async bucketExists(access: CloudflareAccountAccess, run: R2RunRecord): Promise<boolean> {
     try {
       await this.http.request(
         access,

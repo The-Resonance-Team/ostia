@@ -135,19 +135,13 @@ export class R2Access {
     return await this.issueFor(workspaceId, access, request);
   }
 
-  async revoke(
-    workspaceId: string,
-    actor: AuditActor,
-    keyId: string,
-  ): Promise<R2AccessKeySummary> {
+  async revoke(workspaceId: string, actor: AuditActor, keyId: string): Promise<R2AccessKeySummary> {
     const record = await this.keys.get(workspaceId, keyId);
     if (!record) throw new NotFoundException('Access key not found');
     if (record.revokedAt) return summary(record);
     const access = await this.access.resolve(workspaceId, actor, record.account);
     if (access.accountId !== record.accountId)
-      throw new BadRequestException(
-        'Reconnect the original Cloudflare account to revoke this key',
-      );
+      throw new BadRequestException('Reconnect the original Cloudflare account to revoke this key');
     const outcome = await this.deleteToken(access, record.accessKeyId);
     const updated = await this.keys.updateRevocation(workspaceId, keyId, {
       ...(outcome === 'confirmed' && { revokedAt: new Date().toISOString() }),
@@ -234,9 +228,7 @@ export class R2Access {
       throw new BadGatewayException(
         'Cloudflare could not read this bucket in the selected jurisdiction',
       );
-    const group = policy.permissionGroups.find(
-      (entry) => entry.permission === request.permission,
-    );
+    const group = policy.permissionGroups.find((entry) => entry.permission === request.permission);
     if (!group?.groupId)
       throw new BadGatewayException(
         'Cloudflare does not offer this R2 permission group for the account',
@@ -362,9 +354,7 @@ export class R2Access {
       const totalPages = answer.resultInfo?.total_pages;
       if (answer.result.length === 0 || (totalPages !== undefined && page >= totalPages)) break;
     }
-    return found.size === 1
-      ? { accountId: access.accountId, tokenId: [...found][0]! }
-      : undefined;
+    return found.size === 1 ? { accountId: access.accountId, tokenId: [...found][0]! } : undefined;
   }
 
   /** Deletes one token; a 404 is already-gone and counts as confirmed. */

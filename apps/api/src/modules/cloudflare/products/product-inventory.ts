@@ -45,7 +45,11 @@ type D1Database = {
   readonly file_size?: number;
 };
 
-type KvNamespace = { readonly id: string; readonly title: string; readonly supports_url_encoding?: boolean };
+type KvNamespace = {
+  readonly id: string;
+  readonly title: string;
+  readonly supports_url_encoding?: boolean;
+};
 
 type Queue = {
   readonly queue_id: string;
@@ -78,7 +82,11 @@ type VectorizeIndex = {
   readonly description?: string;
   readonly created_on?: string;
   readonly modified_on?: string;
-  readonly config?: { readonly dimensions?: number; readonly metric?: string; readonly preset?: string };
+  readonly config?: {
+    readonly dimensions?: number;
+    readonly metric?: string;
+    readonly preset?: string;
+  };
 };
 
 type Zone = {
@@ -130,12 +138,13 @@ export class CloudflareInventoryService {
   ): Promise<CloudflareInventoryResponse> {
     const access = await this.access.resolve(workspaceId, actor);
     const settled = await Promise.allSettled(
-      CLOUDFLARE_PRODUCT_DEFINITIONS.map(async ({ id }) => await this.pageFor(access, id, undefined, options)),
+      CLOUDFLARE_PRODUCT_DEFINITIONS.map(
+        async ({ id }) => await this.pageFor(access, id, undefined, options),
+      ),
     );
     const products: CloudflareProductInventory[] = settled.map((entry, index) => {
       const product = CLOUDFLARE_PRODUCT_DEFINITIONS[index]!.id;
-      if (entry.status === 'fulfilled')
-        return { product, state: 'ok', ...entry.value };
+      if (entry.status === 'fulfilled') return { product, state: 'ok', ...entry.value };
       return { product, state: 'failed', resources: [], error: errorMessage(entry.reason) };
     });
     return {
@@ -195,7 +204,8 @@ export class CloudflareInventoryService {
     jurisdiction: R2Jurisdiction,
   ): Promise<ProductPage> {
     const providerCursor = decodeProviderCursor(cursor);
-    const query = providerCursor === undefined ? '' : `?cursor=${encodeURIComponent(providerCursor)}`;
+    const query =
+      providerCursor === undefined ? '' : `?cursor=${encodeURIComponent(providerCursor)}`;
     const answer = await this.http.request<{ buckets?: readonly R2Bucket[] }>(
       access,
       `/accounts/${access.accountId}/r2/buckets${query}`,
@@ -227,7 +237,10 @@ export class CloudflareInventoryService {
   }
 
   /** D1 pages with `page`/`per_page` and stops on `total_pages`. */
-  private async d1(access: CloudflareAccountAccess, cursor: string | undefined): Promise<ProductPage> {
+  private async d1(
+    access: CloudflareAccountAccess,
+    cursor: string | undefined,
+  ): Promise<ProductPage> {
     const page = decodePageCursor(cursor);
     const answer = await this.http.request<readonly D1Database[]>(
       access,
@@ -261,7 +274,10 @@ export class CloudflareInventoryService {
   }
 
   /** KV pages with `page` and stops once `page * per_page` reaches `total_count`. */
-  private async kv(access: CloudflareAccountAccess, cursor: string | undefined): Promise<ProductPage> {
+  private async kv(
+    access: CloudflareAccountAccess,
+    cursor: string | undefined,
+  ): Promise<ProductPage> {
     const page = decodePageCursor(cursor);
     const answer = await this.http.request<readonly KvNamespace[]>(
       access,
@@ -420,7 +436,10 @@ export class CloudflareInventoryService {
   }
 
   /** Zones page with `page`/`per_page=50` and stop on `total_pages`. */
-  private async dns(access: CloudflareAccountAccess, cursor: string | undefined): Promise<ProductPage> {
+  private async dns(
+    access: CloudflareAccountAccess,
+    cursor: string | undefined,
+  ): Promise<ProductPage> {
     const page = decodePageCursor(cursor);
     const answer = await this.http.request<readonly Zone[]>(
       access,

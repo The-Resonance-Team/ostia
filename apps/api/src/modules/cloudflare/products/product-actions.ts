@@ -18,10 +18,7 @@ function inputOf(request: CloudflareActionRequest): Readonly<Record<string, unkn
   return request.input ?? {};
 }
 
-function requiredText(
-  input: Readonly<Record<string, unknown>>,
-  field: string,
-): string {
+function requiredText(input: Readonly<Record<string, unknown>>, field: string): string {
   const value = input[field];
   if (typeof value !== 'string' || value.trim() === '')
     throw new BadRequestException(`${field} is required`);

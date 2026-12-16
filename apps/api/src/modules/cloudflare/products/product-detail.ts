@@ -93,8 +93,14 @@ export class CloudflareProductDetails {
         const bucket = `${root}/r2/buckets/${segment(id)}`;
         return [
           { label: 'Bucket properties', read: read(bucket, 'R2 bucket properties', r2Init) },
-          { label: 'Custom domains', read: read(`${bucket}/domains/custom`, 'R2 custom domains', r2Init) },
-          { label: 'Managed public domain', read: read(`${bucket}/domains/managed`, 'R2 managed domain', r2Init) },
+          {
+            label: 'Custom domains',
+            read: read(`${bucket}/domains/custom`, 'R2 custom domains', r2Init),
+          },
+          {
+            label: 'Managed public domain',
+            read: read(`${bucket}/domains/managed`, 'R2 managed domain', r2Init),
+          },
           { label: 'CORS', read: read(`${bucket}/cors`, 'R2 CORS', r2Init) },
           { label: 'Lifecycle', read: read(`${bucket}/lifecycle`, 'R2 lifecycle', r2Init) },
           { label: 'Object locks', read: read(`${bucket}/lock`, 'R2 object locks', r2Init) },
@@ -106,31 +112,52 @@ export class CloudflareProductDetails {
         ];
       case 'kv':
         return [
-          { label: 'Namespace', read: read(`${root}/storage/kv/namespaces/${segment(id)}`, 'KV namespace') },
-          { label: 'Keys', read: read(`${root}/storage/kv/namespaces/${segment(id)}/keys?limit=20`, 'KV keys') },
+          {
+            label: 'Namespace',
+            read: read(`${root}/storage/kv/namespaces/${segment(id)}`, 'KV namespace'),
+          },
+          {
+            label: 'Keys',
+            read: read(`${root}/storage/kv/namespaces/${segment(id)}/keys?limit=20`, 'KV keys'),
+          },
         ];
       case 'queues':
         return [
           { label: 'Queue', read: read(`${root}/queues/${segment(id)}`, 'Queue') },
-          { label: 'Consumers', read: read(`${root}/queues/${segment(id)}/consumers`, 'Queue consumers') },
+          {
+            label: 'Consumers',
+            read: read(`${root}/queues/${segment(id)}/consumers`, 'Queue consumers'),
+          },
         ];
       case 'workers':
         return [
-          { label: 'Settings', read: read(`${root}/workers/scripts/${segment(id)}/settings`, 'Worker settings') },
+          {
+            label: 'Settings',
+            read: read(`${root}/workers/scripts/${segment(id)}/settings`, 'Worker settings'),
+          },
           { label: 'Subdomain', read: read(`${root}/workers/subdomain`, 'Worker subdomain') },
         ];
       case 'workers-ai':
         return [
-          { label: 'Model', read: read(`${root}/ai/models/search?search=${segment(id)}`, 'Workers AI model') },
+          {
+            label: 'Model',
+            read: read(`${root}/ai/models/search?search=${segment(id)}`, 'Workers AI model'),
+          },
         ];
       case 'vectorize':
         return [
-          { label: 'Index', read: read(`${root}/vectorize/v2/indexes/${segment(id)}`, 'Vectorize index') },
+          {
+            label: 'Index',
+            read: read(`${root}/vectorize/v2/indexes/${segment(id)}`, 'Vectorize index'),
+          },
         ];
       case 'dns':
         return [
           { label: 'Zone', read: read(`/zones/${segment(id)}`, 'Zone') },
-          { label: 'DNS records', read: read(`/zones/${segment(id)}/dns_records?per_page=100`, 'DNS records') },
+          {
+            label: 'DNS records',
+            read: read(`/zones/${segment(id)}/dns_records?per_page=100`, 'DNS records'),
+          },
         ];
     }
   }

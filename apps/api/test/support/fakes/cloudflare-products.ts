@@ -222,11 +222,9 @@ export function cloudflareProductsFixture(
         if (method === 'GET') {
           const start = Number(url.searchParams.get('cursor') ?? '0');
           const slice = state.buckets.slice(start, start + pageSize);
-          const next = start + pageSize < state.buckets.length ? String(start + pageSize) : undefined;
-          return ok(
-            { buckets: slice },
-            next === undefined ? { cursor: null } : { cursor: next },
-          );
+          const next =
+            start + pageSize < state.buckets.length ? String(start + pageSize) : undefined;
+          return ok({ buckets: slice }, next === undefined ? { cursor: null } : { cursor: next });
         }
         if (method === 'POST') {
           const body = (await request.json()) as { name?: string };
@@ -264,7 +262,11 @@ export function cloudflareProductsFixture(
       // Token permission groups and account tokens.
       if (path.match(/^\/accounts\/[^/]+\/tokens\/permission_groups$/u) && method === 'GET') {
         const name = url.searchParams.get('name') ?? '';
-        const id = name.includes('Read') ? READ_GROUP_ID : name.includes('Write') ? WRITE_GROUP_ID : undefined;
+        const id = name.includes('Read')
+          ? READ_GROUP_ID
+          : name.includes('Write')
+            ? WRITE_GROUP_ID
+            : undefined;
         return ok(id ? [{ id, name }] : []);
       }
       if (path.match(/^\/accounts\/[^/]+\/tokens$/u)) {
@@ -287,7 +289,9 @@ export function cloudflareProductsFixture(
         const id = tokenPath[1]!;
         const before = state.tokens.length;
         state.tokens = state.tokens.filter((entry) => entry.id !== id);
-        return state.tokens.length < before ? json({ success: true, result: null }) : error(404, 'token not found');
+        return state.tokens.length < before
+          ? json({ success: true, result: null })
+          : error(404, 'token not found');
       }
 
       // D1: page/total_pages.
@@ -345,7 +349,10 @@ export function cloudflareProductsFixture(
       // Queues: page/total_pages.
       if (path.match(/^\/accounts\/[^/]+\/queues$/u)) {
         if (method === 'GET')
-          return ok(page(state.queues, pageNumber, pageSize), info(state.queues, pageNumber, pageSize));
+          return ok(
+            page(state.queues, pageNumber, pageSize),
+            info(state.queues, pageNumber, pageSize),
+          );
         if (method === 'POST') {
           const body = (await request.json()) as { queue_name?: string };
           const queue = {
@@ -388,9 +395,7 @@ export function cloudflareProductsFixture(
       // Workers AI: page/total_pages, plus a run.
       if (path.match(/^\/accounts\/[^/]+\/ai\/models\/search$/u) && method === 'GET') {
         const search = url.searchParams.get('search');
-        const rows = search
-          ? state.models.filter((model) => model.id === search)
-          : state.models;
+        const rows = search ? state.models.filter((model) => model.id === search) : state.models;
         return ok(page(rows, pageNumber, pageSize), info(rows, pageNumber, pageSize));
       }
       const aiRun = path.match(/^\/accounts\/[^/]+\/ai\/run\/(.+)$/u);
@@ -402,7 +407,10 @@ export function cloudflareProductsFixture(
         if (method === 'GET') return ok(state.indexes);
         if (method === 'POST') {
           const body = (await request.json()) as { name?: string };
-          state.indexes.push({ name: body.name ?? 'new', config: { dimensions: 768, metric: 'cosine' } });
+          state.indexes.push({
+            name: body.name ?? 'new',
+            config: { dimensions: 768, metric: 'cosine' },
+          });
           return ok({ name: body.name });
         }
       }
@@ -420,7 +428,10 @@ export function cloudflareProductsFixture(
 
       // DNS: zones page/total_pages and records.
       if (path === '/zones' && method === 'GET')
-        return ok(page(state.zones, pageNumber, Math.min(pageSize, 50)), info(state.zones, pageNumber, Math.min(pageSize, 50)));
+        return ok(
+          page(state.zones, pageNumber, Math.min(pageSize, 50)),
+          info(state.zones, pageNumber, Math.min(pageSize, 50)),
+        );
       const zone = path.match(/^\/zones\/([^/]+)$/u);
       if (zone) {
         const found = state.zones.find((entry) => entry.id === zone[1]);
@@ -434,7 +445,12 @@ export function cloudflareProductsFixture(
         if (method === 'GET') return ok(rows);
         if (method === 'POST') {
           const body = (await request.json()) as { type?: string; name?: string; content?: string };
-          const record = { id: `record-${rows.length + 1}`, type: body.type ?? 'A', name: body.name ?? '', content: body.content ?? '' };
+          const record = {
+            id: `record-${rows.length + 1}`,
+            type: body.type ?? 'A',
+            name: body.name ?? '',
+            content: body.content ?? '',
+          };
           rows.push(record);
           return ok(record);
         }

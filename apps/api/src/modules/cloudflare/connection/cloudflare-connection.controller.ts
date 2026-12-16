@@ -74,7 +74,11 @@ export class CloudflareConnectionController {
     try {
       const saved = request.importSavedToken ? await this.savedTokens(stored) : [];
       const result = await this.connection.connect(stored, request, saved);
-      await this.store.write(this.tenant().workspace.id, result.connection, auditActor(this.operator()));
+      await this.store.write(
+        this.tenant().workspace.id,
+        result.connection,
+        auditActor(this.operator()),
+      );
       return result.status;
     } catch (error) {
       throw connectionError(error);
@@ -99,7 +103,11 @@ export class CloudflareConnectionController {
         request.tokenId,
         request.accountId.toLowerCase(),
       );
-      await this.store.write(this.tenant().workspace.id, result.connection, auditActor(this.operator()));
+      await this.store.write(
+        this.tenant().workspace.id,
+        result.connection,
+        auditActor(this.operator()),
+      );
       return result.status;
     } catch (error) {
       throw connectionError(error);

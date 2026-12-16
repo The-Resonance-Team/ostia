@@ -38,10 +38,7 @@ import {
 import { isRecord } from '../../../record';
 import { CloudflareConnectionStore } from '../connection/connection-store';
 import { CloudflareErrorFilter } from './cloudflare-error.filter';
-import {
-  isCloudflareProductId,
-  productSummaries,
-} from './product-catalog';
+import { isCloudflareProductId, productSummaries } from './product-catalog';
 import { CloudflareProductActions } from './product-actions';
 import { CloudflareProductDetails } from './product-detail';
 import { CloudflareInventoryService } from './product-inventory';
@@ -196,16 +193,10 @@ export class CloudflareProductsController {
     @Query('cursor') cursor: string | undefined,
   ): Promise<CloudflareProductInventory> {
     const jurisdictionValue = jurisdiction(selected);
-    return await this.inventory.one(
-      this.workspace(),
-      this.actor(),
-      this.product(product),
-      cursor,
-      {
-        ...(account !== undefined && account !== '' && { account }),
-        ...(jurisdictionValue !== undefined && { jurisdiction: jurisdictionValue }),
-      },
-    );
+    return await this.inventory.one(this.workspace(), this.actor(), this.product(product), cursor, {
+      ...(account !== undefined && account !== '' && { account }),
+      ...(jurisdictionValue !== undefined && { jurisdiction: jurisdictionValue }),
+    });
   }
 
   @Get(':product/resources/:id')

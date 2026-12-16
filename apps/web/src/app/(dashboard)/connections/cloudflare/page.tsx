@@ -7,6 +7,7 @@ export default async function CloudflarePage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { tab } = await searchParams;
-  const initialTab = tab === 'tokens' || tab === 'services' ? tab : 'accounts';
+  const initialTab =
+    tab === 'tokens' || tab === 'services' || tab === 'products' ? tab : 'accounts';
   return <CloudflareWorkspace initialTab={initialTab} />;
 }

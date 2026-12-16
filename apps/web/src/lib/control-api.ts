@@ -2,6 +2,15 @@ export const CONTROL_API_URL = process.env.NEXT_PUBLIC_CONTROL_API_URL ?? 'http:
 
 import type {
   AdapterSurface,
+  CloudflareActionRequest,
+  CloudflareActionResult,
+  CloudflareInventoryQuery,
+  CloudflareInventoryResponse,
+  CloudflareProductCatalog,
+  CloudflareProductId,
+  CloudflareProductInventory,
+  CloudflareProductPageQuery,
+  CloudflareResourceDetail,
   ControlChange,
   CredentialVerification,
   InventoryQuery,
@@ -18,6 +27,14 @@ import type {
   PinState,
   ProviderInventoryEntry as Provider,
   QuotaReport,
+  R2AccessKeyIssued,
+  R2AccessKeyRequest,
+  R2AccessKeySummary,
+  R2BucketPolicy,
+  R2BucketRun,
+  R2BucketRunLaunch,
+  R2BucketRunRequest,
+  R2Jurisdiction,
   RoutingDecision,
 } from '@ostia/contracts';
 export { CAPABILITIES } from '@ostia/contracts';
@@ -205,4 +222,117 @@ export function fetchRoutingReadiness(signal?: AbortSignal) {
 
 export function fetchChanges(signal?: AbortSignal) {
   return get<ControlChange[]>('/control-changes', {}, signal);
+}
+
+/** `GET /cloudflare/products`: the product catalog and R2 path states. */
+export function fetchCloudflareProducts(signal?: AbortSignal): Promise<CloudflareProductCatalog> {
+  return request<CloudflareProductCatalog>('/cloudflare/products', { signal });
+}
+
+/** `GET /cloudflare/products/inventory`: every product's first page. */
+export function fetchCloudflareInventory(
+  query: CloudflareInventoryQuery,
+  signal?: AbortSignal,
+): Promise<CloudflareInventoryResponse> {
+  return get<CloudflareInventoryResponse>('/cloudflare/products/inventory', query, signal);
+}
+
+/** `GET /cloudflare/products/inventory/{product}`: one product's page. */
+export function fetchCloudflareProductPage(
+  product: CloudflareProductId,
+  query: CloudflareProductPageQuery,
+  signal?: AbortSignal,
+): Promise<CloudflareProductInventory> {
+  return get<CloudflareProductInventory>(
+    `/cloudflare/products/inventory/${product}`,
+    query,
+    signal,
+  );
+}
+
+/** `GET /cloudflare/products/{product}/resources/{id}`: best-effort sections. */
+export function fetchCloudflareResourceDetail(
+  product: CloudflareProductId,
+  id: string,
+  query: CloudflareInventoryQuery,
+  signal?: AbortSignal,
+): Promise<CloudflareResourceDetail> {
+  return get<CloudflareResourceDetail>(
+    `/cloudflare/products/${product}/resources/${encodeURIComponent(id)}`,
+    query,
+    signal,
+  );
+}
+
+/** `POST /cloudflare/products/{product}/actions`: one product-owned action. */
+export function runCloudflareProductAction(
+  product: CloudflareProductId,
+  action: CloudflareActionRequest,
+  signal?: AbortSignal,
+): Promise<CloudflareActionResult> {
+  return request<CloudflareActionResult>(`/cloudflare/products/${product}/actions`, {
+    method: 'POST',
+    body: JSON.stringify(action),
+    signal,
+  });
+}
+
+/** `GET /cloudflare/products/r2/policy`: bucket lookup and permission groups. */
+export function fetchR2BucketPolicy(
+  query: { bucket: string; account?: string; jurisdiction?: R2Jurisdiction },
+  signal?: AbortSignal,
+): Promise<R2BucketPolicy> {
+  return get<R2BucketPolicy>('/cloudflare/products/r2/policy', query, signal);
+}
+
+/** `GET /cloudflare/products/r2/keys`: issued R2 keys, never their secrets. */
+export function fetchR2Keys(signal?: AbortSignal): Promise<R2AccessKeySummary[]> {
+  return request<R2AccessKeySummary[]>('/cloudflare/products/r2/keys', { signal });
+}
+
+/** `POST /cloudflare/products/r2/keys`: issue one key for an existing bucket. */
+export function issueR2Key(
+  input: R2AccessKeyRequest,
+  signal?: AbortSignal,
+): Promise<R2AccessKeyIssued> {
+  return request<R2AccessKeyIssued>('/cloudflare/products/r2/keys', {
+    method: 'POST',
+    body: JSON.stringify(input),
+    signal,
+  });
+}
+
+/** `DELETE /cloudflare/products/r2/keys/{id}`: revoke one provider token. */
+export function revokeR2Key(id: string, signal?: AbortSignal): Promise<R2AccessKeySummary> {
+  return request<R2AccessKeySummary>(`/cloudflare/products/r2/keys/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    signal,
+  });
+}
+
+/** `POST /cloudflare/products/r2/bucket-runs`: create a bucket and key. */
+export function startR2BucketRun(
+  input: R2BucketRunRequest,
+  signal?: AbortSignal,
+): Promise<R2BucketRunLaunch> {
+  return request<R2BucketRunLaunch>('/cloudflare/products/r2/bucket-runs', {
+    method: 'POST',
+    body: JSON.stringify(input),
+    signal,
+  });
+}
+
+/** `GET /cloudflare/products/r2/bucket-runs/{id}`: one Run's recorded state. */
+export function fetchR2BucketRun(id: string, signal?: AbortSignal): Promise<R2BucketRun> {
+  return request<R2BucketRun>(`/cloudflare/products/r2/bucket-runs/${encodeURIComponent(id)}`, {
+    signal,
+  });
+}
+
+/** `POST /cloudflare/products/r2/bucket-runs/{id}/reconcile`: retry compensation. */
+export function reconcileR2BucketRun(id: string, signal?: AbortSignal): Promise<R2BucketRun> {
+  return request<R2BucketRun>(
+    `/cloudflare/products/r2/bucket-runs/${encodeURIComponent(id)}/reconcile`,
+    { method: 'POST', signal },
+  );
 }
