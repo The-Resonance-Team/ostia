@@ -25,7 +25,11 @@ paths = [
 ]
 
 [[allowlists]]
-description = "R2 type names and fake fixture tokens in the Cloudflare products contract test (no real secret)"
+description = "The R2 type-name pair in the Cloudflare products contract test import reads as a generic API key (no real secret)"
+condition = "AND"
 paths = [
   '''apps/api/test/contract/cloudflare-products\.contract\.spec\.ts$''',
+]
+regexes = [
+  '''^R2BucketPolicy$''',
 ]
