@@ -156,6 +156,10 @@ const key = (revoked = false): R2AccessKeySummary => ({
   accessKeyId: '3'.repeat(32),
   endpoint: 'https://' + ACCOUNT + '.r2.cloudflarestorage.com',
   region: 'auto',
+  issuer: 'cloudflare',
+  scope: { accountId: ACCOUNT, bucket: 'reports', jurisdiction: 'default', permission: 'read' },
+  keyVersion: 1,
+  state: revoked ? 'revoked' : 'active',
 });
 
 const issued: R2AccessKeyIssued = {

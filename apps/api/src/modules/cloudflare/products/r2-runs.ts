@@ -11,7 +11,6 @@ import { CloudflareApiError } from '../connection/http';
 import { CloudflareProductAccess, type CloudflareAccountAccess } from './product-access';
 import { CloudflareProductsHttp } from './product-http';
 import { R2Access, assertR2Request } from './r2-access';
-import { R2_KEY_STORE, type R2KeyStore } from './r2-key-store';
 import { R2ProductCatalog, R2PathDisabledError } from './r2-catalog';
 import { R2_RUN_STORE, type R2RunRecord, type R2RunStore } from './r2-run-store';
 
@@ -66,7 +65,6 @@ export class R2BucketRuns {
     private readonly http: CloudflareProductsHttp,
     private readonly r2: R2Access,
     @Inject(R2_RUN_STORE) private readonly runs: R2RunStore,
-    @Inject(R2_KEY_STORE) private readonly keys: R2KeyStore,
     private readonly catalog: R2ProductCatalog,
   ) {}
 
@@ -146,10 +144,12 @@ export class R2BucketRuns {
 
       const issued = await this.r2.issueFor(
         workspaceId,
+        actor,
         access,
         { ...keyRequest, expiresAt },
         {
           keyId: randomUUID(),
+          onRecordFailure: 'leave',
           beforeCreate: async (intent) => {
             run = await this.advance(run, 'Access key', 'Creating', { pendingToken: intent });
           },
@@ -167,7 +167,7 @@ export class R2BucketRuns {
         status: 'compensating',
         error: message(error),
       });
-      return { run: publicRun(await this.compensate(access, run)) };
+      return { run: publicRun(await this.compensate(access, run, actor)) };
     }
   }
 
@@ -189,7 +189,7 @@ export class R2BucketRuns {
       throw new ConflictException(
         'Reconnect the original Cloudflare account to reconcile this Run',
       );
-    return publicRun(await this.compensate(access, record));
+    return publicRun(await this.compensate(access, record, actor));
   }
 
   private async advance(
@@ -210,6 +210,7 @@ export class R2BucketRuns {
   private async compensate(
     access: CloudflareAccountAccess,
     record: R2RunRecord,
+    actor: AuditActor,
   ): Promise<R2RunRecord> {
     let run = await this.advance(record, 'Compensation', 'Started', { status: 'compensating' });
     let clean = true;
@@ -232,12 +233,14 @@ export class R2BucketRuns {
       }
     }
     if (tokenId) {
-      const outcome = await this.r2.deleteToken(access, tokenId);
+      const outcome = await this.r2.revokeForCompensation(
+        run.workspaceId,
+        actor,
+        access,
+        tokenId,
+        'provision-compensation',
+      );
       if (outcome === 'confirmed') {
-        if (run.keyId)
-          await this.keys.updateRevocation(run.workspaceId, run.keyId, {
-            revokedAt: new Date().toISOString(),
-          });
         run = await this.advance(run, 'Access key', 'Revoked', {
           tokenId: undefined,
           pendingToken: undefined,

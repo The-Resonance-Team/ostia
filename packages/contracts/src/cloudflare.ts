@@ -279,7 +279,40 @@ export type R2AccessKeyRequest = {
 /** How a provider-side revoke ended; absent means revoked and confirmed. */
 export type R2AccessKeyRevocation = 'pending-provider' | 'failed-provider';
 
-/** One issued R2 key as the API records it; never the secret. */
+/**
+ * One R2 grant's lifecycle state, derived from its record.
+ *
+ * `active` is in force; `retiring` was rotated and is still valid until its
+ * revoke is confirmed; `revoke-pending` has an unconfirmed provider revoke to
+ * retry; `revoked` is gone upstream.
+ */
+export const R2_GRANT_STATES = ['active', 'retiring', 'revoke-pending', 'revoked'] as const;
+export type R2GrantState = (typeof R2_GRANT_STATES)[number];
+
+/** What one R2 grant authorizes: one account, bucket, jurisdiction and permission. */
+export type R2GrantScope = {
+  readonly accountId: string;
+  readonly bucket: string;
+  readonly jurisdiction: R2Jurisdiction;
+  readonly permission: R2KeyPermission;
+};
+
+/** R2 grants are native Cloudflare tokens, not Control-issued gateway keys. */
+export type R2GrantIssuer = 'cloudflare';
+
+/** The operator or process that issued a grant. */
+export type R2GrantIssuedBy = {
+  readonly kind: string;
+  readonly id: string;
+};
+
+/**
+ * One R2 grant as the API records it; never the secret.
+ *
+ * The record carries the grant's scope, issuer, key version and handoff time so
+ * an operator can audit it. `handoffAt` is the only trace of the one-time
+ * secret handoff: the secret itself is never stored or readable again.
+ */
 export type R2AccessKeySummary = {
   readonly id: string;
   readonly label: string;
@@ -294,7 +327,23 @@ export type R2AccessKeySummary = {
   readonly accessKeyId: string;
   readonly endpoint: string;
   readonly region: 'auto';
+  readonly issuer: R2GrantIssuer;
+  readonly scope: R2GrantScope;
+  readonly keyVersion: number;
+  readonly state: R2GrantState;
+  readonly issuedBy?: R2GrantIssuedBy;
+  readonly handoffAt?: string;
+  readonly rotatedFrom?: string;
+  readonly supersededBy?: string;
+  readonly revokeRequestedAt?: string;
+  readonly revokeConfirmedAt?: string;
   readonly revocation?: R2AccessKeyRevocation;
+};
+
+/** `POST /cloudflare/products/r2/keys/{id}/rotate`: a new key for the same scope. */
+export type R2KeyRotationRequest = {
+  /** The new expiry; the current one when omitted. Must be in the future. */
+  readonly expiresAt?: string;
 };
 
 /** The one-time answer of an issue: the summary plus the secret. */

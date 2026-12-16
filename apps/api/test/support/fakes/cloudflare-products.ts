@@ -77,6 +77,8 @@ export type CloudflareProductsState = {
   createTokenThenFail: boolean;
   /** When a bucket POST fails, still create the bucket first (an ambiguous upstream fault). */
   createBucketThenFail: boolean;
+  /** A token DELETE answers success but the token stays listed (unconfirmed revoke). */
+  keepTokenOnDelete: boolean;
   fail(prefix: string, times?: number): void;
   clearFaults(): void;
 };
@@ -163,6 +165,7 @@ export function cloudflareProductsFixture(
     faults: new Map(),
     createTokenThenFail: false,
     createBucketThenFail: false,
+    keepTokenOnDelete: false,
     fail(prefix: string, times = 1) {
       this.faults.set(prefix, times);
     },
@@ -297,13 +300,16 @@ export function cloudflareProductsFixture(
         }
       }
       const tokenPath = path.match(/^\/accounts\/[^/]+\/tokens\/([^/]+)$/u);
-      if (tokenPath && method === 'DELETE') {
+      if (tokenPath) {
         const id = tokenPath[1]!;
-        const before = state.tokens.length;
-        state.tokens = state.tokens.filter((entry) => entry.id !== id);
-        return state.tokens.length < before
-          ? json({ success: true, result: null })
-          : error(404, 'token not found');
+        const found = state.tokens.find((entry) => entry.id === id);
+        if (method === 'GET') return found ? ok(found) : error(404, 'token not found');
+        if (method === 'DELETE') {
+          if (!found) return error(404, 'token not found');
+          if (!state.keepTokenOnDelete)
+            state.tokens = state.tokens.filter((entry) => entry.id !== id);
+          return json({ success: true, result: null });
+        }
       }
 
       // D1: page/total_pages.
