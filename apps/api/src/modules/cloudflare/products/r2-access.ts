@@ -274,21 +274,28 @@ export class R2Access {
     }
     if (!/^[a-f0-9]{32}$/iu.test(result.id) || !result.value)
       throw new BadGatewayException('Cloudflare returned an invalid token');
-    const record = await this.keys.insert({
-      id: hooks.keyId ?? randomUUID(),
-      workspaceId,
-      account: access.account,
-      accountId: access.accountId,
-      bucket: request.bucket,
-      jurisdiction: request.jurisdiction,
-      permission: request.permission,
-      label: request.label,
-      expiresAt: new Date(request.expiresAt).toISOString(),
-      accessKeyId: result.id,
-      endpoint: r2Endpoint(access.accountId, request.jurisdiction),
-      createdAt: new Date().toISOString(),
-      revokedAt: null,
-    });
+    let record: R2KeyRecord;
+    try {
+      record = await this.keys.insert({
+        id: hooks.keyId ?? randomUUID(),
+        workspaceId,
+        account: access.account,
+        accountId: access.accountId,
+        bucket: request.bucket,
+        jurisdiction: request.jurisdiction,
+        permission: request.permission,
+        label: request.label,
+        expiresAt: new Date(request.expiresAt).toISOString(),
+        accessKeyId: result.id,
+        endpoint: r2Endpoint(access.accountId, request.jurisdiction),
+        createdAt: new Date().toISOString(),
+        revokedAt: null,
+      });
+    } catch (error) {
+      // The token exists before the record does: revoke it rather than leak it.
+      await this.deleteToken(access, result.id);
+      throw error;
+    }
     return {
       key: summary(record),
       credentials: {

@@ -57,7 +57,13 @@ afterEach(() => {
 
 class MemoryKeyStore implements R2KeyStore {
   rows: R2KeyRecord[] = [];
+  /** Makes the next insert fail, to prove a token is not leaked with no record. */
+  failInsert = false;
   async insert(record: R2KeyRecord) {
+    if (this.failInsert) {
+      this.failInsert = false;
+      throw new Error('key store unavailable');
+    }
     this.rows.push(record);
     return record;
   }
@@ -348,6 +354,14 @@ describe('R2 policy lookup and key lifecycle', () => {
           method === 'DELETE' && path.endsWith('/tokens/' + issued.key.accessKeyId),
       ),
     ).toBe(true);
+  });
+
+  test('a key record failure revokes the token it just created', async () => {
+    const { r2, keys, fixture } = start();
+    keys.failInsert = true;
+    await expect(r2.issue(WORKSPACE, ACTOR, keyRequest())).rejects.toThrow('key store unavailable');
+    expect(fixture.state.tokens).toHaveLength(0);
+    expect(keys.rows).toHaveLength(0);
   });
 
   test('a failed provider revoke stays on the key and a retry confirms it', async () => {
