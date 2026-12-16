@@ -1,0 +1,40 @@
+import { CLOUDFLARE_ONLY_QA } from '../config';
+import { defineProvider, type ProviderRegistration } from './provider-registration';
+import { PROVIDERS } from './provider-catalog';
+
+/**
+ * Every Provider this API registers, in directory order.
+ *
+ * This array is the composition root's input: adding a Provider means adding
+ * its registration (and, from Wave 3 on, its public module here), not editing
+ * the directory. `OSTIA_PROVIDERS` narrows the list for a QA deployment.
+ */
+export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS.map(({ name }) =>
+  defineProvider({ name }),
+);
+
+/**
+ * The registrations a deployment enables.
+ *
+ * With no selection every registration is enabled; `OSTIA_PROVIDERS` is a
+ * comma-separated allowlist, and the Cloudflare-only QA switch narrows it
+ * further. An unknown name is an error, not a silently empty directory.
+ */
+export function enabledProviderRegistrations(
+  env: Record<string, string | undefined> = process.env,
+  registrations: readonly ProviderRegistration[] = PROVIDER_REGISTRATIONS,
+): ProviderRegistration[] {
+  if (CLOUDFLARE_ONLY_QA) {
+    return registrations.filter(({ name }) => name === 'cloudflare');
+  }
+  const selected = (env.OSTIA_PROVIDERS ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter((name) => name !== '');
+  if (selected.length === 0) return [...registrations];
+  const known = new Set<string>(registrations.map(({ name }) => name));
+  for (const name of selected) {
+    if (!known.has(name)) throw new Error(`Unknown Provider "${name}" in OSTIA_PROVIDERS`);
+  }
+  return registrations.filter(({ name }) => selected.includes(name));
+}
