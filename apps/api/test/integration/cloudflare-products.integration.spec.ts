@@ -521,6 +521,27 @@ describe('R2 grant lifecycle', () => {
     expect(old.rotateRequestedAt).toBeUndefined();
   });
 
+  test('an unconfirmed rotation rollback is reconciled by the next rotation', async () => {
+    const { r2, keys, fixture } = start();
+    const first = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    keys.failInsert = true;
+    fixture.state.fail('DELETE /accounts/' + PRODUCTS_ACCOUNT + '/tokens/');
+    await expect(r2.rotate(WORKSPACE, ACTOR, first.key.id)).rejects.toThrow(
+      'key store unavailable',
+    );
+    const old = keys.rows.find(({ id }) => id === first.key.id)!;
+    expect(old.pendingToken).toBeDefined();
+    expect(fixture.state.tokens).toHaveLength(2);
+
+    const rotated = await r2.rotate(WORKSPACE, ACTOR, first.key.id);
+    expect(rotated.key.keyVersion).toBe(2);
+    expect(fixture.state.tokens.map(({ id }) => id)).toEqual([
+      first.key.accessKeyId,
+      rotated.key.accessKeyId,
+    ]);
+    expect(keys.rows.find(({ id }) => id === first.key.id)!.pendingToken).toBeUndefined();
+  });
+
   test('a key with an unconfirmed revoke cannot rotate', async () => {
     const { r2, fixture } = start();
     const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
