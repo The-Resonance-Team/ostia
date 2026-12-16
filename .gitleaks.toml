@@ -23,3 +23,9 @@ description = "Fake secret-shaped values in the audit redaction boundary spec"
 paths = [
   '''apps/api/src/platform/audit/redact\.spec\.ts$''',
 ]
+
+[[allowlists]]
+description = "R2 type names and fake fixture tokens in the Cloudflare products contract test (no real secret)"
+paths = [
+  '''apps/api/test/contract/cloudflare-products\.contract\.spec\.ts$''',
+]
