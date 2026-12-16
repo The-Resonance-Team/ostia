@@ -1,0 +1,10 @@
+{
+  "extends": "@ostia/tsconfig/base.json",
+  "compilerOptions": {
+    "types": [],
+    "noEmit": true
+  },
+  "include": [
+    "src/**/*.ts"
+  ]
+}

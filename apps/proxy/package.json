@@ -1,0 +1,25 @@
+{
+  "name": "@ostia/proxy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/main.ts",
+    "start": "bun src/main.ts",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --max-warnings=0",
+    "check": "bun run lint && bun run typecheck",
+    "test": "bun test test/proxy.test.ts"
+  },
+  "dependencies": {
+    "mysql2": "^3.26.6"
+  },
+  "devDependencies": {
+    "@ostia/tsconfig": "workspace:*",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  }
+}

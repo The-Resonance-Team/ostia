@@ -1,0 +1,408 @@
+# yaml-language-server: $schema=./catalog.schema.json
+# Target catalog for ../../api/src/providers/provider-catalog.ts. Adapter and issuer
+# capability must be verified before enabling a Flow. Lifecycle is in policies.yaml.
+schemaVersion: 1
+
+profiles:
+  single-native:
+    key: direct
+    mode: single-account
+    issuer: provider
+    input: [account, resourceIfRequired, permission, label, expiresAt]
+  single-control:
+    key: direct
+    mode: single-account
+    issuer: control
+    input: [account, resourceIfRequired, permission, label, expiresAt]
+  balanced-control:
+    key: direct
+    mode: balanced
+    issuer: control
+    input: [accountScope, resourceIfRequired, permission, label, expiresAt]
+
+# A Flow ID is <provider>.<service>.<profile>. Operations describe the proposed
+# finite grant; a provider key can only be issued if it can enforce that grant.
+# `capability` is the registry group. The service ID preserves product boundaries.
+providers:
+  cloudflare:
+    r2:
+      capability: storage
+      scope: [account, jurisdiction, bucket]
+      flows:
+        single-native:
+          label: Cloudflare R2 · Native
+          binding: r2
+          extraInput: [bucketMode, jurisdiction]
+          permissions: { read: [read-objects], read-write: [provider-object-read-write] }
+          paths:
+            existing-bucket: [verify-bucket, issue-key]
+            new-bucket: [provision-bucket-and-key]
+          output: [endpoint, bucket, region, accessKeyId, secretAccessKey]
+          rules: [r2-resource-scope, transactional-provisioning]
+    d1:
+      capability: database
+      scope: [account, database]
+      flows:
+        single-control:
+          operations: [query, execute]
+          paths:
+            {
+              existing-database: [verify-database, issue-key],
+              new-database: [provision-database-and-key],
+            }
+          rules: [transactional-provisioning]
+    workers-kv:
+      capability: cache
+      scope: [account, namespace]
+      flows:
+        single-control:
+          operations: [get-entry, put-entry, delete-entry]
+          paths:
+            {
+              existing-namespace: [verify-namespace, issue-key],
+              new-namespace: [provision-namespace-and-key],
+            }
+          rules: [transactional-provisioning]
+    queues:
+      capability: queue
+      scope: [account, queue]
+      flows:
+        single-control:
+          operations: [publish-message]
+          paths: { existing-queue: [verify-queue, issue-key], new-queue: [provision-queue-and-key] }
+          rules: [transactional-provisioning]
+    workers:
+      capability: compute
+      scope: [account, worker]
+      flows: { single-control: { operations: [read-worker, invoke-worker] } }
+    dns-cdn:
+      capability: network
+      scope: [account, zone]
+      flows: { single-native: { operations: [read-zone, change-dns-record] } }
+    email-routing:
+      capability: notifications
+      scope: [account, sender]
+      flows:
+        {
+          single-control:
+            { operations: [send-email], rules: [measured-quota, no-ambiguous-replay] },
+        }
+    workers-logs:
+      capability: monitoring
+      scope: [account, worker]
+      flows: { single-control: { operations: [read-worker-logs] } }
+    workers-ai:
+      capability: ai
+      scope: [account, model]
+      flows: { single-control: { operations: [infer], rules: [measured-quota] } }
+    vectorize:
+      capability: search
+      scope: [account, index]
+      flows: { single-control: { operations: [query-index, upsert-vector, delete-vector] } }
+
+  oracle-cloud:
+    notifications:
+      capability: notifications
+      scope: [account, region, compartment, topic]
+      flows:
+        {
+          single-control:
+            { operations: [publish-message], rules: [measured-quota, no-ambiguous-replay] },
+        }
+    network:
+      capability: network
+      scope: [account, region, compartment, resource]
+      targets: [vcn, load-balancer, network-load-balancer, bastion, ipsec-connection]
+      flows: { single-control: { operations: [read-resource] } }
+    autonomous-database:
+      capability: database
+      scope: [account, region, compartment, database, databaseRole]
+      flows: { single-native: { operations: [connect, query, execute] } }
+    mysql:
+      capability: database
+      scope: [account, region, compartment, database, databaseRole]
+      flows: { single-native: { operations: [connect, query, execute] } }
+    nosql:
+      capability: database
+      scope: [account, region, compartment, table]
+      flows:
+        single-control:
+          operations: [read-row, write-row, delete-row]
+          paths: { existing-table: [verify-table, issue-key], new-table: [provision-table-and-key] }
+          rules: [transactional-provisioning]
+    object-storage:
+      capability: storage
+      scope: [account, region, compartment, bucket]
+      flows:
+        single-control:
+          operations: [read-object, write-object, delete-object]
+          paths:
+            { existing-bucket: [verify-bucket, issue-key], new-bucket: [provision-bucket-and-key] }
+          rules: [transactional-provisioning]
+    block-storage:
+      capability: storage
+      scope: [account, region, compartment, resource]
+      targets: [volume, volume-backup]
+      flows: { single-control: { operations: [read-resource] } }
+    compute:
+      capability: compute
+      scope: [account, region, compartment, instance]
+      flows: { single-control: { operations: [read-instance] } }
+    monitoring:
+      capability: monitoring
+      scope: [account, region, compartment, resource]
+      targets: [alarm, log-group, apm-domain, dashboard-group, dashboard, cost-usage]
+      flows: { single-control: { operations: [read-resource] } }
+
+  vercel:
+    deployments:
+      capability: compute
+      scope: [account, project, environment]
+      flows: { single-control: { operations: [read-deployment, trigger-approved-deployment] } }
+    notifications:
+      capability: notifications
+      scope: [account, project, destination]
+      flows: { single-control: { operations: [read-notification-configuration] } }
+    observability:
+      capability: monitoring
+      scope: [account, project, environment]
+      flows: { single-control: { operations: [read-observations] } }
+
+  firecrawl:
+    search:
+      capability: search
+      scope: [provider, accountScope]
+      flows:
+        balanced-control:
+          label: Web Search · Balancer
+          binding: search
+          operations: [search-web]
+          request: [query, limit]
+          response: [requestId, results]
+          endpoint: POST /gateway/search
+          rules: [normalized-search, verified-entitlement]
+    agent:
+      capability: ai
+      scope: [account]
+      flows:
+        {
+          single-control:
+            { operations: [extract-web-data], rules: [measured-quota, no-ambiguous-replay] },
+        }
+
+  context7:
+    documentation:
+      capability: ai
+      scope: [provider, accountScope]
+      flows:
+        balanced-control:
+          label: Documentation Search · Balancer
+          binding: documentation
+          operations: [search-documentation]
+          request: [query, limit]
+          response: [requestId, results]
+          endpoint: POST /gateway/documentation
+          rules: [normalized-search, verified-entitlement]
+
+  neon:
+    postgres:
+      capability: database
+      scope: [account, project, branch, database, databaseRole]
+      flows: { single-native: { operations: [connect, query, execute] } }
+
+  supabase:
+    postgres:
+      capability: database
+      scope: [account, project, database, databaseRole]
+      flows: { single-native: { operations: [connect, query, execute] } }
+    storage:
+      capability: storage
+      scope: [account, project, bucket]
+      flows:
+        single-control:
+          operations: [read-object, write-object, delete-object]
+          paths:
+            { existing-bucket: [verify-bucket, issue-key], new-bucket: [provision-bucket-and-key] }
+          rules: [transactional-provisioning]
+    edge-functions:
+      capability: compute
+      scope: [account, project, function]
+      flows: { single-control: { operations: [invoke-function] } }
+
+  turso:
+    database:
+      capability: database
+      scope: [account, organization, database]
+      flows: { single-native: { operations: [query, execute] } }
+
+  upstash:
+    redis:
+      capability: cache
+      scope: [account, database]
+      flows: { single-native: { operations: [read-entry, write-entry, delete-entry] } }
+    qstash:
+      capability: queue
+      scope: [account, approvedDestination]
+      flows: { single-control: { operations: [publish-message], rules: [no-ambiguous-replay] } }
+    vector:
+      capability: search
+      scope: [account, index, namespace]
+      flows: { single-native: { operations: [query-index, upsert-vector, delete-vector] } }
+
+  resend:
+    email:
+      capability: notifications
+      scope: [accountOrApprovedAccounts, senderDomain]
+      flows:
+        single-native: { operations: [send-email] }
+        balanced-control:
+          {
+            operations: [send-email],
+            rules: [equivalent-sender, no-ambiguous-replay, verified-entitlement],
+          }
+
+  aws:
+    ec2:
+      capability: compute
+      scope: [account, region, instance]
+      flows: { single-control: { operations: [read-instance] } }
+    lambda:
+      capability: compute
+      scope: [account, region, function, qualifier]
+      flows: { single-native: { operations: [invoke-function] } }
+    s3:
+      capability: storage
+      scope: [account, region, bucket, objectPrefix]
+      flows: { single-native: { operations: [read-object, write-object, delete-object] } }
+    ebs:
+      capability: storage
+      scope: [account, region, volume]
+      flows: { single-control: { operations: [read-volume] } }
+    rds:
+      capability: database
+      scope: [account, region, instance, database, databaseRole]
+      flows: { single-native: { operations: [connect, query, execute] } }
+    dynamodb:
+      capability: database
+      scope: [account, region, table]
+      flows: { single-native: { operations: [read-item, write-item, delete-item] } }
+
+  google-cloud:
+    compute-engine:
+      capability: compute
+      scope: [account, project, zone, instance]
+      flows: { single-control: { operations: [read-instance] } }
+    cloud-run:
+      capability: compute
+      scope: [account, project, region, serviceOrJob]
+      flows: { single-native: { operations: [invoke-service, run-job] } }
+    cloud-functions:
+      capability: compute
+      scope: [account, project, region, function]
+      flows: { single-native: { operations: [invoke-function] } }
+    cloud-storage:
+      capability: storage
+      scope: [account, project, bucket, objectPrefix]
+      flows: { single-native: { operations: [read-object, write-object, delete-object] } }
+    persistent-disk:
+      capability: storage
+      scope: [account, project, zone, disk]
+      flows: { single-control: { operations: [read-disk] } }
+    cloud-sql:
+      capability: database
+      scope: [account, project, region, instance, database, databaseRole]
+      flows: { single-native: { operations: [connect, query, execute] } }
+    firestore:
+      capability: database
+      scope: [account, project, database, collection]
+      flows: { single-control: { operations: [read-document, write-document, delete-document] } }
+    spanner:
+      capability: database
+      scope: [account, project, instance, database, databaseRole]
+      flows: { single-native: { operations: [query, execute] } }
+    pubsub:
+      capability: queue
+      scope: [account, project, topicOrSubscription]
+      flows: { single-native: { operations: [publish-message, read-message] } }
+    cloud-tasks:
+      capability: queue
+      scope: [account, project, region, queue]
+      flows: { single-native: { operations: [enqueue-task] } }
+    vertex-ai:
+      capability: ai
+      scope: [account, project, location, endpointOrModel]
+      flows: { single-control: { operations: [infer], rules: [measured-quota] } }
+    cloud-monitoring:
+      capability: monitoring
+      scope: [account, project, resource]
+      targets: [alert-policy, dashboard, uptime-check]
+      flows: { single-control: { operations: [read-resource, read-metrics] } }
+    cloud-logging:
+      capability: monitoring
+      scope: [account, project, logBucket]
+      flows: { single-control: { operations: [read-logs] } }
+
+  azure:
+    app-service:
+      capability: compute
+      scope: [account, subscription, resourceGroup, app]
+      targets: [web-app, app-service-plan]
+      flows: { single-control: { operations: [read-app, invoke-app] } }
+    functions:
+      capability: compute
+      scope: [account, subscription, resourceGroup, function]
+      flows: { single-native: { operations: [invoke-function] } }
+    virtual-machines:
+      capability: compute
+      scope: [account, subscription, resourceGroup, instance]
+      flows: { single-control: { operations: [read-instance] } }
+    container-apps:
+      capability: compute
+      scope: [account, subscription, resourceGroup, app]
+      flows: { single-control: { operations: [read-app, invoke-app] } }
+    openai:
+      capability: ai
+      scope: [account, subscription, resourceGroup, deployment]
+      flows: { single-control: { operations: [infer], rules: [measured-quota] } }
+    ai-services:
+      capability: ai
+      scope: [account, subscription, resourceGroup, resource]
+      targets: [cognitive-services-account, machine-learning-workspace]
+      flows: { single-control: { operations: [read-resource] } }
+
+  github:
+    actions:
+      capability: compute
+      scope: [account, repository, workflow]
+      flows: { single-control: { operations: [read-run, dispatch-approved-workflow] } }
+
+  grafana-cloud:
+    stacks:
+      capability: monitoring
+      scope: [account, stack, dataSource]
+      flows: { single-native: { operations: [read-metrics, read-logs, read-traces] } }
+
+  mongodb-atlas:
+    database:
+      capability: database
+      scope: [account, project, cluster, database, databaseRole]
+      flows: { single-native: { operations: [connect, query, execute] } }
+
+  sentry:
+    projects:
+      capability: monitoring
+      scope: [account, organization, project]
+      flows: { single-control: { operations: [read-issues, read-events, ingest-event] } }
+
+otherFlows:
+  mcp.remote-oauth:
+    credential: oauth-grant
+    input: [accessLevel, services, providers, accountScopes, review]
+    accessLevels: { read: [read], write: [write], full: [read, write, delete] }
+  ai.inference:
+    credential: ai-inference-key
+    issuer: control
+    operation: infer
+    input: [providers, accountScopes, models, label, expiresAt]
+    # Workers AI has an Act adapter. Vertex AI and Azure OpenAI need inference handlers.
+    services: [cloudflare.workers-ai, google-cloud.vertex-ai, azure.openai]

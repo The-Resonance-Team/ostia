@@ -1,0 +1,22 @@
+{
+  "name": "@ostia/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --max-warnings=0",
+    "check": "bun run lint && bun run typecheck"
+  },
+  "dependencies": {
+    "@ostia/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@ostia/tsconfig": "workspace:*",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  }
+}
