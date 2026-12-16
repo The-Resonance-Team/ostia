@@ -7,9 +7,9 @@ Wave 2.1 foundation. The code lives in `apps/api/src/platform/`:
 - `credentials/` - envelope encryption, key versions and the Credential store.
 - `http/` - controllers, guards wiring and the platform error filter.
 
-The PostgreSQL schema is `db/migrations/0001_workspaces_identity.sql` and
-`0002_credential_store.sql`; the two-Workspace seed is
-`db/seeds/0001_two_workspaces.sql`.
+The PostgreSQL schema is `db/migrations/0001_workspaces_identity.sql`,
+`0002_credential_store.sql` and `0003_force_tenant_rls.sql`; the two-Workspace
+seed is `db/seeds/0001_two_workspaces.sql`.
 
 ## Request order: host, then Workspace, then principal
 
