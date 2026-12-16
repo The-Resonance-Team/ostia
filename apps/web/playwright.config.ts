@@ -4,7 +4,7 @@ const PORT = 3100;
 const BASE_URL = 'http://127.0.0.1:' + PORT;
 
 /**
- * Wave 1.2 runs the shell smoke spec only.
+ * Wave 2.2 runs the shell smoke and shell contract specs.
  *
  * The ported feature specs (overview, quotas, analytics, connections,
  * access-keys, oracle-cloud) stay in e2e/ but are parked: their screens are
@@ -12,7 +12,8 @@ const BASE_URL = 'http://127.0.0.1:' + PORT;
  */
 export default defineConfig({
   testDir: './e2e',
-  testMatch: ['smoke.spec.ts'],
+  testMatch: ['smoke.spec.ts', 'shell.spec.ts'],
+  timeout: 60_000,
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

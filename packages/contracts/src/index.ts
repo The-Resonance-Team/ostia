@@ -46,11 +46,34 @@ export const CAPABILITIES = [
 
 export type Capability = (typeof CAPABILITIES)[number];
 
+/**
+ * How one Provider appears in the directory right now.
+ *
+ * `configured` - every declared Capability is ready; `partial` - some are;
+ * `config-only` - configurable but no live adapter; `unauthorized` - the
+ * Provider rejected the stored Credentials; `unsupported` - this deployment
+ * does not serve it; `empty` - registered with nothing configured.
+ */
+export const PROVIDER_DIRECTORY_STATES = [
+  'configured',
+  'partial',
+  'config-only',
+  'unauthorized',
+  'unsupported',
+  'empty',
+] as const;
+
+export type ProviderDirectoryState = (typeof PROVIDER_DIRECTORY_STATES)[number];
+
 /** The wire shape of `GET /providers`: no secret material, ever. */
 export type ProviderInventoryEntry = {
   readonly name: ProviderName;
   readonly capabilities: readonly Capability[];
   readonly configured: boolean;
+  /** The directory state; omitted by clients that predate the Ostia composition root. */
+  readonly state?: ProviderDirectoryState;
+  /** One line explaining `state`; never secret material. */
+  readonly detail?: string;
 };
 
 /** A named credential set under one Provider (GLOSSARY: Account). */
