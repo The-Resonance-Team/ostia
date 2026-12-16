@@ -1,5 +1,6 @@
 import { CLOUDFLARE_ONLY_QA } from '../config';
 import { CloudflareConnectionModule } from '../modules/cloudflare/connection/cloudflare-connection.module';
+import { CloudflareProductsModule } from '../modules/cloudflare/products/cloudflare-products.module';
 import { defineProvider, type ProviderRegistration } from './provider-registration';
 import { PROVIDERS } from './provider-catalog';
 
@@ -13,7 +14,7 @@ import { PROVIDERS } from './provider-catalog';
 export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS.map(({ name }) =>
   defineProvider({
     name,
-    ...(name === 'cloudflare' && { modules: [CloudflareConnectionModule] }),
+    ...(name === 'cloudflare' && { modules: [CloudflareConnectionModule, CloudflareProductsModule] }),
   }),
 );
 
