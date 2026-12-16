@@ -30,7 +30,12 @@ const DATABASE_URL = process.env.DATABASE_URL;
  */
 export default defineConfig({
   testDir: './e2e',
-  testMatch: ['smoke.spec.ts', 'shell.spec.ts', ...(DATABASE_URL ? ['auth-hosts.spec.ts'] : [])],
+  testMatch: [
+    'smoke.spec.ts',
+    'shell.spec.ts',
+    'cloudflare-connection.spec.ts',
+    ...(DATABASE_URL ? ['auth-hosts.spec.ts'] : []),
+  ],
   timeout: 60_000,
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),

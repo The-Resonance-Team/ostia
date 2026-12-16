@@ -166,6 +166,8 @@ export class PlatformModule {
         FlowKeys,
         QuotaAdmission,
         JobQueue,
+        TenantGuard,
+        OperatorGuard,
       ],
     };
   }
