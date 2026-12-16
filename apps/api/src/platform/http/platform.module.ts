@@ -1,5 +1,11 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { AuditLog } from '../audit/audit-log';
+import { AuditOutbox } from '../audit/audit-outbox';
+import { FlowCatalog } from '../flows/flow-catalog';
+import { FlowKeys } from '../flows/flow-keys';
+import { JobQueue } from '../jobs/job-queue';
+import { QuotaAdmission } from '../quota/quota-admission';
 import { PlatformErrorFilter } from './platform-error.filter';
 import { CredentialStore } from '../credentials/credential-store';
 import { keyringFromEnvironment, type Keyring } from '../credentials/keyring';
@@ -77,6 +83,37 @@ export class PlatformModule {
           inject: [SqlDatabase, KEYRING],
         },
         {
+          provide: AuditLog,
+          useFactory: (db: SqlDatabase) => new AuditLog(db),
+          inject: [SqlDatabase],
+        },
+        {
+          provide: AuditOutbox,
+          useFactory: (db: SqlDatabase) => new AuditOutbox(db),
+          inject: [SqlDatabase],
+        },
+        {
+          provide: FlowCatalog,
+          useFactory: (db: SqlDatabase) => new FlowCatalog(db),
+          inject: [SqlDatabase],
+        },
+        {
+          provide: FlowKeys,
+          useFactory: (db: SqlDatabase, audit: AuditLog, catalog: FlowCatalog) =>
+            new FlowKeys(db, audit, catalog),
+          inject: [SqlDatabase, AuditLog, FlowCatalog],
+        },
+        {
+          provide: QuotaAdmission,
+          useFactory: (db: SqlDatabase, audit: AuditLog) => new QuotaAdmission(db, audit),
+          inject: [SqlDatabase, AuditLog],
+        },
+        {
+          provide: JobQueue,
+          useFactory: (db: SqlDatabase, audit: AuditLog) => new JobQueue(db, audit),
+          inject: [SqlDatabase, AuditLog],
+        },
+        {
           provide: AuthService,
           useFactory: (
             db: SqlDatabase,
@@ -123,6 +160,12 @@ export class PlatformModule {
         Ingress,
         RequestContext,
         PlatformIngressMiddleware,
+        AuditLog,
+        AuditOutbox,
+        FlowCatalog,
+        FlowKeys,
+        QuotaAdmission,
+        JobQueue,
       ],
     };
   }

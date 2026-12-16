@@ -119,7 +119,7 @@ export class WorkspaceStore {
       await db.query(
         `INSERT INTO audit_events (workspace_id, actor_kind, actor_id, action, subject, metadata)
          VALUES ($1, 'operator_user', $2, 'workspace.onboard', $3, $4::jsonb)`,
-        [workspaceId, userId, slug, JSON.stringify({ slug, host })],
+        [workspaceId, userId, slug, { slug, host }],
       );
       return { workspaceId, slug, name, host, userId, role: 'owner' as const, created: true };
     });

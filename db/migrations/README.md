@@ -11,6 +11,18 @@ The runner creates `schema_migrations` itself and serializes concurrent jobs
 with an advisory lock. One transaction wraps each migration, so a failure rolls
 back the whole file and stops the deploy.
 
-Wave 1.2 ships the runner and the deploy hook only. The PostgreSQL schema for
-the managed SaaS lands in Wave 2; the import from the hosted D1 snapshot lands in
-Wave 7 (see `db/README.md`).
+## Expand/contract
+
+Forward migrations in this directory are the **expand** step: additive,
+rollback-safe changes that the previous app version can still run against. The
+matching **contract** step lives in `contract/`, is not picked up by the
+migration job, and runs in a later release after the new app version is the
+only writer and the rollback window has closed. Contract SQL is allowed to
+break the old app shape.
+
+`0004_expand_wave2_invariants.sql` (Wave 2.3) expands the schema for quota
+admission and the ledger, Flow lifecycle, job leases and the audit pipeline,
+and `contract/0005_contract_audit_event_key.sql` is its contract step. The
+integration test `apps/api/test/integration/platform-migration.integration.spec.ts`
+replays the previous app version's SQL against the expanded schema and then
+proves the contract step closes it.

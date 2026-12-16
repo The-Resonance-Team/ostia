@@ -11,3 +11,15 @@ description = "Fake Atlas credentials in the adapter contract test"
 paths = [
   '''apps/api/src/capabilities/database/mongodb-atlas\.adapter\.spec\.ts$''',
 ]
+
+[[allowlists]]
+description = "Fake job idempotency key in the lease integration test (no real secret)"
+regexes = [
+  '''isolation-key-1''',
+]
+
+[[allowlists]]
+description = "Fake secret-shaped values in the audit redaction boundary spec"
+paths = [
+  '''apps/api/src/platform/audit/redact\.spec\.ts$''',
+]
