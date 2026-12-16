@@ -21,15 +21,17 @@ second lockfile or a per-app toolchain pin.
 
 ## Commands
 
-| Command                      | Purpose                                                                     |
-| ---------------------------- | --------------------------------------------------------------------------- |
-| `bun install`                | Install every workspace                                                     |
-| `bun run build`              | Build every workspace                                                       |
-| `bun run check`              | Lint and typecheck every workspace                                          |
-| `bun run test`               | Run wired tests                                                             |
-| `bun run check:access-flows` | Validate the Flow catalog                                                   |
-| `bun run check:api-scope`    | Verify the API typecheck scope against the replace-owned modules            |
-| `bun run format`             | Format Ostia-owned files; never run it over the ported snapshot (see below) |
+| Command                      | Purpose                                                          |
+| ---------------------------- | ---------------------------------------------------------------- |
+| `bun install`                | Install every workspace                                          |
+| `bun run build`              | Build every workspace                                            |
+| `bun run check`              | Lint and typecheck every workspace                               |
+| `bun run test`               | Run wired tests                                                  |
+| `bun run check:access-flows` | Validate the Flow catalog                                        |
+| `bun run check:api-scope`    | Verify the API typecheck scope against the replace-owned modules |
+| `bun run typecheck`          | Typecheck every workspace and the API scope                      |
+| `bun run format`             | Format Ostia-owned files (the script skips the ported snapshot)  |
+| `bun run format:check`       | Check formatting of Ostia-owned files                            |
 
 ## Working rules
 
