@@ -1,0 +1,21 @@
+# Run the beta in one region: Singapore (ap-southeast-1)
+
+> **Status:** Proposed (draft from the Wave 1.3 spike, 2026-12-16). Revisit when
+> beta users appear outside Vietnam.
+
+## Context
+
+The beta user is in Vietnam (Asia/Ho_Chi_Minh). Latency to the database dominates API latency, so the database and the API must be in one region. Measured TCP connect from Ho Chi Minh City: Singapore 50 ms, Mumbai 101 ms, Tokyo 130 ms, Oregon 220.5 ms, Sydney 230.5 ms, Frankfurt 232.5 ms, Virginia 266 ms
+([evidence](../migration/wave1/13-spikes.md#spike-4---region)).
+Vercel, Fly.io, Render, Railway, Neon and Supabase all offer a Singapore region.
+
+## Decision
+
+Use Singapore (`ap-southeast-1`) as the single beta region for PostgreSQL, the
+container bundle, and regional edge configuration.
+
+## Consequences
+
+- Database round trips are about 50 ms from the beta user's network area, the best of the measured regions.
+- One region has no failover. Until a second region is justified, recovery depends on the provider's backups and the restore drill.
+- The measurement must be repeated from user locations outside Vietnam, and from a real user device rather than a development host.
