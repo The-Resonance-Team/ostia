@@ -717,7 +717,12 @@ export class R2Access {
     return updated!;
   }
 
-  /** Revokes a just-created token after a failed rotation record write. */
+  /**
+   * Revokes a just-created token after a failed rotation record write.
+   *
+   * A confirmed revoke clears the intent; an unconfirmed one keeps it so the
+   * next rotation retries the revoke instead of losing track of the token.
+   */
   private async closePendingRotation(
     workspaceId: string,
     access: CloudflareAccountAccess,
@@ -725,13 +730,11 @@ export class R2Access {
     tokenId: string,
   ): Promise<void> {
     const outcome = await this.deleteToken(access, tokenId);
-    await this.keys.updateLifecycle(
-      workspaceId,
-      record.id,
-      outcome === 'confirmed'
-        ? { rotateRequestedAt: undefined, pendingToken: undefined }
-        : { revocation: outcome },
-    );
+    if (outcome === 'confirmed')
+      await this.keys.updateLifecycle(workspaceId, record.id, {
+        rotateRequestedAt: undefined,
+        pendingToken: undefined,
+      });
   }
 
   private async auditGrant(
