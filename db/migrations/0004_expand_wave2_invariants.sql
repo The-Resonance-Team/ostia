@@ -100,6 +100,22 @@ CREATE TABLE quota_ledger (
 );
 CREATE INDEX quota_ledger_workspace ON quota_ledger (workspace_id, id);
 
+-- The ledger is append-only: a correction is a new entry, never an edit of
+-- history. Row-level security alone still lets the owning Workspace update or
+-- delete its rows, so a trigger refuses both (and TRUNCATE).
+CREATE FUNCTION quota_ledger_reject_mutation() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'quota_ledger is append-only: % is not allowed', TG_OP;
+END;
+$$;
+CREATE TRIGGER quota_ledger_append_only
+  BEFORE UPDATE OR DELETE ON quota_ledger
+  FOR EACH ROW EXECUTE FUNCTION quota_ledger_reject_mutation();
+CREATE TRIGGER quota_ledger_no_truncate
+  BEFORE TRUNCATE ON quota_ledger
+  FOR EACH STATEMENT EXECUTE FUNCTION quota_ledger_reject_mutation();
+
 -- Why an admission was allowed or denied, kept even when it was denied.
 CREATE TABLE quota_admissions (
   id uuid PRIMARY KEY,

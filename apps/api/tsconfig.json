@@ -82,6 +82,7 @@
     "src/platform/credentials/keyring.ts",
     "src/platform/audit/audit-log.ts",
     "src/platform/audit/audit-outbox.ts",
+    "src/platform/audit/redact.spec.ts",
     "src/platform/audit/redact.ts",
     "src/platform/database-values.ts",
     "src/platform/flows/flow-catalog.ts",

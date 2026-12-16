@@ -320,6 +320,12 @@ export class QuotaAdmission {
       if (!isFresh(snapshot, now))
         return await this.deny(db, request, 'stale-evidence', actor, { snapshot });
 
+      // The snapshot is the Provider-measured baseline (ADR 0011): apply it
+      // before reserving so a stale local counter cannot oversubscribe usage
+      // the Provider already reported. Reconciliation never lowers confirmed
+      // usage, so a lagging read cannot hand capacity back.
+      await this.ledger.reconcile(db, snapshot);
+
       const outcome = await this.ledger.reserve(db, snapshot, request.attemptId, request.amount);
       switch (outcome.status) {
         case 'reserved':

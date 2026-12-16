@@ -37,10 +37,14 @@ accounts that report the same entitlement write one counter, not two.
 2. Read the latest snapshot for the identity.
 3. Deny on missing evidence, stale evidence, a different unit or a different
    window. A pinned route is explained but not exempt.
-4. Reserve with one guarded statement:
+4. Reconcile the snapshot into the counter before reserving: the Provider
+   number is the baseline (ADR 0011), so usage it already reports is never
+   oversubscribed by a stale local counter. Reconciliation only raises
+   confirmed usage; a lagging read is recorded as drift.
+5. Reserve with one guarded statement:
    `update quota_counters set reserved = reserved + $n where ... and used + reserved + $n <= capacity returning ...`.
    Capacity comes from the snapshot in the same transaction.
-5. Write the admission record (reason, evidence, remaining before/after) and
+6. Write the admission record (reason, evidence, remaining before/after) and
    the audit event in the same transaction.
 
 Settlement after dispatch:
@@ -53,6 +57,9 @@ Settlement after dispatch:
 Reconciliation never lowers confirmed usage from a Provider read, because a
 lagging read would over-admit: a higher Provider count raises `used`; a lower
 one is recorded as drift. Older evidence is ignored.
+
+The ledger is append-only: a correction is a new entry, and a database trigger
+refuses `UPDATE`, `DELETE` and `TRUNCATE` on `quota_ledger`.
 
 ## Flow lifecycle
 

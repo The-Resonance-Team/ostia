@@ -133,6 +133,18 @@ describe.skipIf(!url)('Quota admission against PostgreSQL', () => {
     expect(window.reason).toBe('window-mismatch');
   });
 
+  test('a fresh Provider baseline limits admission before an explicit reconcile', async () => {
+    await quota.recordSnapshot(
+      snapshot({ scope: 'baseline', limit: 100, used: 90, revision: 'baseline-1' }),
+    );
+    const decision = await quota.admit(
+      request({ scope: 'baseline', amount: 20, attemptId: 'baseline-1' }),
+    );
+    expect(decision.allowed).toBe(false);
+    expect(decision.reason).toBe('insufficient');
+    expect(await counter('baseline')).toMatchObject({ used: 90, reserved: 0 });
+  });
+
   test('two requests racing one reservation: one hold wins', async () => {
     await quota.recordSnapshot(snapshot({ scope: 'race', limit: 10, used: 0, revision: 'race-1' }));
     const [first, second] = await Promise.all([

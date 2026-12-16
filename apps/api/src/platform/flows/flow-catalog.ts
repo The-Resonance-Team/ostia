@@ -181,7 +181,12 @@ export class FlowCatalog {
     for (const id of ids) {
       if (!FLOW_ID.test(id)) throw new Error(`Invalid Flow ID: ${id}`);
     }
-    const checksum = createHash('sha256').update(input.source).digest('hex');
+    // The checksum covers the whole revision: the source text and its Flow
+    // membership. Republishing a version with a different Flow list is a
+    // conflict, not a silent no-op.
+    const checksum = createHash('sha256')
+      .update(JSON.stringify({ source: input.source, flows: [...ids].sort() }))
+      .digest('hex');
     return await this.db.transaction(async (db) => {
       const existing = await db.query<VersionRow>(
         'SELECT version, source, checksum, status, published_by_kind, published_by_id, published_at FROM flow_catalog_versions WHERE version = $1',

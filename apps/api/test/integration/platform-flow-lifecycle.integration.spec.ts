@@ -65,6 +65,15 @@ describe.skipIf(!url)('Flow lifecycle against PostgreSQL', () => {
     await expect(
       catalog.publish({ version: 1, source: 'catalog: v1 changed', flows: [R2], actor: ACTOR }),
     ).rejects.toThrow(CatalogVersionConflictError);
+    // The Flow list is part of the revision content, not just the source text.
+    await expect(
+      catalog.publish({
+        version: 1,
+        source: 'catalog: v1\nflows: r2, firecrawl, keys',
+        flows: [R2],
+        actor: ACTOR,
+      }),
+    ).rejects.toThrow(CatalogVersionConflictError);
 
     await catalog.publish({
       version: 2,

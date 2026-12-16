@@ -12,9 +12,14 @@ export function redactAuditMetadata(metadata: Record<string, unknown>): Record<s
   return redactRecord(metadata, 0);
 }
 
-/** Audit keys that could carry secret material; they are replaced, never stored. */
+/**
+ * Audit keys that could carry secret material; they are replaced, never
+ * stored. The key pattern is deliberately specific (apiKey, privateKey,
+ * sessionKey, ...) so non-secret identifiers such as idempotencyKey, keyId or
+ * fromKeyVersion stay readable in the audit trail.
+ */
 const SECRET_METADATA_KEY =
-  /value|secret|token|password|credential|ciphertext|wrapped|nonce|auth.?tag/iu;
+  /value|secret|token|password|passphrase|credential|ciphertext|wrapped|nonce|auth.?tag|authorization|cookie|bearer|signature|hmac|(?:api|access|private|signing|encryption|master|session)[-_]?key/iu;
 const MAX_METADATA_STRING = 200;
 const MAX_METADATA_DEPTH = 8;
 
