@@ -35,6 +35,7 @@ import type {
   R2BucketRunLaunch,
   R2BucketRunRequest,
   R2Jurisdiction,
+  R2KeyRotationRequest,
   RoutingDecision,
 } from '@ostia/contracts';
 export { CAPABILITIES } from '@ostia/contracts';
@@ -300,6 +301,18 @@ export function issueR2Key(
     body: JSON.stringify(input),
     signal,
   });
+}
+
+/** `POST /cloudflare/products/r2/keys/{id}/rotate`: issue the next key version. */
+export function rotateR2Key(
+  id: string,
+  input: R2KeyRotationRequest = {},
+  signal?: AbortSignal,
+): Promise<R2AccessKeyIssued> {
+  return request<R2AccessKeyIssued>(
+    `/cloudflare/products/r2/keys/${encodeURIComponent(id)}/rotate`,
+    { method: 'POST', body: JSON.stringify(input), signal },
+  );
 }
 
 /** `DELETE /cloudflare/products/r2/keys/{id}`: revoke one provider token. */

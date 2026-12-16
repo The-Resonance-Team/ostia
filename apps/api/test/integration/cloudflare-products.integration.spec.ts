@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import type { CloudflareProductId, R2AccessKeyRequest, R2BucketRunRequest } from '@ostia/contracts';
-import { AuditLog, type AuditEventInput } from '../../src/platform/audit/audit-log';
+import { AuditLog } from '../../src/platform/audit/audit-log';
 import { SqlDatabase } from '../../src/platform/database';
 import { serveFake, type FakeServer } from '../support/fake-server';
+import { MemoryAuditor, MemoryR2KeyStore as MemoryKeyStore } from '../support/memory-r2';
 import { createTestDatabase, type TestDatabase } from '../support/postgres-platform';
 import {
   PRODUCTS_ACCOUNT,
@@ -28,9 +29,7 @@ import {
 } from '../../src/modules/cloudflare/products/r2-catalog';
 import {
   PostgresR2KeyStore,
-  type R2KeyLifecyclePatch,
   type R2KeyRecord,
-  type R2KeyStore,
 } from '../../src/modules/cloudflare/products/r2-key-store';
 import {
   PostgresR2RunStore,
@@ -59,42 +58,6 @@ const servers: FakeServer[] = [];
 afterEach(() => {
   for (const server of servers.splice(0)) server.stop();
 });
-
-class MemoryKeyStore implements R2KeyStore {
-  rows: R2KeyRecord[] = [];
-  /** Makes the next insert fail, to prove a token is not leaked with no record. */
-  failInsert = false;
-  async insert(record: R2KeyRecord) {
-    if (this.failInsert) {
-      this.failInsert = false;
-      throw new Error('key store unavailable');
-    }
-    this.rows.push(record);
-    return record;
-  }
-  async get(workspaceId: string, id: string) {
-    return this.rows.find((row) => row.workspaceId === workspaceId && row.id === id);
-  }
-  async list(workspaceId: string) {
-    return this.rows.filter((row) => row.workspaceId === workspaceId);
-  }
-  async updateLifecycle(workspaceId: string, id: string, patch: R2KeyLifecyclePatch) {
-    const index = this.rows.findIndex((row) => row.workspaceId === workspaceId && row.id === id);
-    if (index < 0) return undefined;
-    const next = { ...this.rows[index]! } as Record<string, unknown>;
-    for (const [field, value] of Object.entries(patch)) {
-      if (value === undefined) delete next[field];
-      else next[field] = value;
-    }
-    this.rows[index] = next as R2KeyRecord;
-    return next as R2KeyRecord;
-  }
-  async findByAccessKeyId(workspaceId: string, accessKeyId: string) {
-    return this.rows
-      .filter((row) => row.workspaceId === workspaceId && row.accessKeyId === accessKeyId)
-      .sort((a, b) => b.keyVersion - a.keyVersion)[0];
-  }
-}
 
 class MemoryRunStore implements R2RunStore {
   rows = new Map<string, R2RunRecord>();
@@ -137,14 +100,6 @@ class EnabledCatalog extends R2ProductCatalog {
       'existing-bucket': { status: 'enabled' as const },
       'new-bucket': { status: 'enabled' as const },
     };
-  }
-}
-
-class MemoryAuditor {
-  events: AuditEventInput[] = [];
-  async record(event: AuditEventInput) {
-    this.events.push(event);
-    return { recorded: true };
   }
 }
 
