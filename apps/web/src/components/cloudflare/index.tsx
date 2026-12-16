@@ -30,8 +30,8 @@ type CloudflareTab = 'accounts' | 'tokens' | 'services' | 'products';
 
 /**
  * The Cloudflare workspace: Accounts, API tokens and Services in the
- * Cloudflare sense. The tabs are URL-addressable so a Playwright spec (and an
- * operator) can open one directly.
+ * Cloudflare sense, plus the Cloudflare products inventory. The tabs are
+ * URL-addressable so a Playwright spec (and an operator) can open one directly.
  */
 export function CloudflareWorkspace({ initialTab = 'accounts' }: { initialTab?: CloudflareTab }) {
   const router = useRouter();

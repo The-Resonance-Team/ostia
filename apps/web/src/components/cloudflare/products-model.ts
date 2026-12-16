@@ -5,6 +5,7 @@ import type {
   CloudflareProductInventory,
   CloudflareProductPathState,
   CloudflareProductSummary,
+  R2Jurisdiction,
 } from '@ostia/contracts';
 
 /** The product order the workspace shows: the manifest's product boundaries. */
@@ -34,6 +35,15 @@ export function productLabel(id: CloudflareProductId): string {
   return LABELS[id];
 }
 
+const R2_JURISDICTIONS: readonly R2Jurisdiction[] = ['default', 'eu', 'us', 'fedramp'];
+
+/** An R2 jurisdiction from inventory metadata, or undefined when it is not one. */
+export function r2JurisdictionOf(value: unknown): R2Jurisdiction | undefined {
+  return typeof value === 'string' && (R2_JURISDICTIONS as readonly string[]).includes(value)
+    ? (value as R2Jurisdiction)
+    : undefined;
+}
+
 /** The catalog entry for one product, if the API listed it. */
 export function productSummary(
   catalog: CloudflareProductCatalog | undefined,
@@ -58,6 +68,60 @@ export function r2PathState(
       reason: 'The R2 policy has not been read yet.',
     }
   );
+}
+
+/** One field a product action's form collects. */
+export type ActionField = {
+  readonly name: string;
+  readonly label: string;
+  readonly required?: boolean;
+  readonly numeric?: boolean;
+};
+
+/** The fields one product action accepts; nothing is guessed past the API. */
+export function actionFields(product: CloudflareProductId, action: string): readonly ActionField[] {
+  if (action === 'delete' || action === 'delete-record') return [];
+  switch (`${product}.${action}`) {
+    case 'd1.create':
+      return [{ name: 'name', label: 'Database name', required: true }];
+    case 'kv.create':
+      return [{ name: 'title', label: 'Namespace title', required: true }];
+    case 'queues.create':
+      return [{ name: 'queue_name', label: 'Queue name', required: true }];
+    case 'vectorize.create':
+      return [
+        { name: 'name', label: 'Index name', required: true },
+        { name: 'dimensions', label: 'Dimensions', numeric: true },
+      ];
+    case 'workers-ai.run':
+      return [
+        { name: 'model', label: 'Model', required: true },
+        { name: 'prompt', label: 'Prompt', required: true },
+      ];
+    case 'dns.create-record':
+      return [
+        { name: 'type', label: 'Record type', required: true },
+        { name: 'name', label: 'Record name', required: true },
+        { name: 'content', label: 'Record content', required: true },
+      ];
+    default:
+      return [];
+  }
+}
+
+/**
+ * The existing resource an action addresses by id.
+ *
+ * A DNS record lives inside a zone, so creating one needs the zone id just as
+ * deleting a resource needs its own id.
+ */
+export function actionResource(
+  product: CloudflareProductId,
+  action: string,
+): { readonly label: string } | undefined {
+  if (product === 'dns' && action === 'create-record') return { label: 'Zone ID' };
+  if (action === 'delete' || action === 'delete-record') return { label: 'Resource ID' };
+  return undefined;
 }
 
 export type InventoryCounts = {

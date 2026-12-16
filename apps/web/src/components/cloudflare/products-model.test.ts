@@ -1,11 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import type { CloudflareInventoryResponse, CloudflareProductCatalog } from '@ostia/contracts';
 import {
+  actionFields,
+  actionResource,
   inventoryCounts,
   mergeProductPage,
   productInventory,
   productLabel,
   productSummary,
+  r2JurisdictionOf,
   r2PathState,
 } from './products-model';
 
@@ -82,6 +85,34 @@ describe('Cloudflare products model', () => {
     ).toEqual(['bucket-a', 'bucket-b']);
     expect(merged.products.find(({ product }) => product === 'd1')?.resources).toEqual([]);
     expect(merged.partial).toBe(true);
+  });
+
+  test('an R2 detail opens in the jurisdiction the inventory reported', () => {
+    expect(r2JurisdictionOf('eu')).toBe('eu');
+    expect(r2JurisdictionOf('default')).toBe('default');
+    expect(r2JurisdictionOf('mars')).toBeUndefined();
+    expect(r2JurisdictionOf(undefined)).toBeUndefined();
+  });
+
+  test('an action asks for the resource it addresses', () => {
+    expect(actionResource('dns', 'create-record')).toEqual({ label: 'Zone ID' });
+    expect(actionResource('d1', 'delete')).toEqual({ label: 'Resource ID' });
+    expect(actionResource('kv', 'delete')).toEqual({ label: 'Resource ID' });
+    expect(actionResource('d1', 'create')).toBeUndefined();
+    expect(actionResource('workers-ai', 'run')).toBeUndefined();
+  });
+
+  test('an action form collects exactly the fields its endpoint takes', () => {
+    expect(actionFields('kv', 'create')).toEqual([
+      { name: 'title', label: 'Namespace title', required: true },
+    ]);
+    expect(actionFields('dns', 'create-record').map(({ name }) => name)).toEqual([
+      'type',
+      'name',
+      'content',
+    ]);
+    expect(actionFields('d1', 'delete')).toEqual([]);
+    expect(actionFields('d1', 'drop-everything')).toEqual([]);
   });
 
   test('a missing path or catalog answer is disabled, never enabled', () => {

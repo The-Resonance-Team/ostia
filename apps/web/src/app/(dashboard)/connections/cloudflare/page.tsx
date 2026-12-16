@@ -1,6 +1,6 @@
 import { CloudflareWorkspace } from '@/components/cloudflare';
 
-/** The Cloudflare workspace: Accounts, API tokens and Services. */
+/** The Cloudflare workspace: Accounts, API tokens, Services and Products. */
 export default async function CloudflarePage({
   searchParams,
 }: {

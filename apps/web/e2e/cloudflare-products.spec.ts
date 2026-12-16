@@ -379,10 +379,20 @@ test('KV opens a namespace detail and creates one through its own action dialog'
   await expect(dialog.locator('pre')).toContainText('"uuid": "db-new"');
 });
 
-test('D1 creates a database through its own action dialog', async ({ page }) => {
+test('D1 opens a database detail and creates one through its own action dialog', async ({
+  page,
+}) => {
   const recorded = await mock(page);
   await page.goto('/connections/cloudflare?tab=products');
   await page.getByRole('tab', { name: 'D1' }).click();
+  const d1 = page.getByRole('region', { name: 'D1 inventory' });
+  await d1.getByRole('button', { name: 'Open details for db-1' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('heading', { name: 'D1 · db-1' })).toBeVisible();
+  await expect(sheet.getByText('Database', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('available', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'd1 · create' })).toBeVisible();

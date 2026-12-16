@@ -14,49 +14,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { runCloudflareProductAction } from '@/lib/control-api';
-
-type ActionField = {
-  readonly name: string;
-  readonly label: string;
-  readonly required?: boolean;
-  readonly numeric?: boolean;
-};
-
-/** The fields one product action accepts; nothing is guessed past the API. */
-function fieldsFor(product: CloudflareProductId, action: string): readonly ActionField[] {
-  if (action === 'delete' || action === 'delete-record') return [];
-  switch (`${product}.${action}`) {
-    case 'd1.create':
-      return [{ name: 'name', label: 'Database name', required: true }];
-    case 'kv.create':
-      return [{ name: 'title', label: 'Namespace title', required: true }];
-    case 'queues.create':
-      return [{ name: 'queue_name', label: 'Queue name', required: true }];
-    case 'vectorize.create':
-      return [
-        { name: 'name', label: 'Index name', required: true },
-        { name: 'dimensions', label: 'Dimensions', numeric: true },
-      ];
-    case 'workers-ai.run':
-      return [
-        { name: 'model', label: 'Model', required: true },
-        { name: 'prompt', label: 'Prompt', required: true },
-      ];
-    case 'dns.create-record':
-      return [
-        { name: 'type', label: 'Record type', required: true },
-        { name: 'name', label: 'Record name', required: true },
-        { name: 'content', label: 'Record content', required: true },
-      ];
-    default:
-      return [];
-  }
-}
-
-/** Actions that address one existing resource by id. */
-function needsResource(action: string): boolean {
-  return action === 'delete' || action === 'delete-record';
-}
+import { actionFields, actionResource } from './products-model';
 
 /**
  * Runs one product action and shows its answer.
@@ -81,7 +39,8 @@ export function ProductActionDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [result, setResult] = useState<CloudflareActionResult>();
-  const fields = action ? fieldsFor(product, action) : [];
+  const fields = action ? actionFields(product, action) : [];
+  const resource = action ? actionResource(product, action) : undefined;
   const open = action !== undefined;
 
   const close = () => {
@@ -107,7 +66,7 @@ export function ProductActionDialog({
       setResult(
         await runCloudflareProductAction(product, {
           action,
-          ...(needsResource(action) && target !== '' && { resourceId: target }),
+          ...(resource && target !== '' && { resourceId: target }),
           ...(Object.keys(input).length > 0 && { input }),
         }),
       );
@@ -130,9 +89,9 @@ export function ProductActionDialog({
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-3" onSubmit={submit}>
-          {action && needsResource(action) && (
+          {resource && (
             <div className="space-y-1.5">
-              <Label htmlFor="action-resource">Resource ID</Label>
+              <Label htmlFor="action-resource">{resource.label}</Label>
               <Input
                 id="action-resource"
                 required

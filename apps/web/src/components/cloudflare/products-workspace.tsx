@@ -6,6 +6,7 @@ import type {
   CloudflareProductCatalog,
   CloudflareProductId,
   CloudflareProductInventory,
+  R2Jurisdiction,
 } from '@ostia/contracts';
 import { ApiErrorState, ApiLoadingState, EmptyState } from '@/components/api-state';
 import { StatusPill } from '@/components/status-pill';
@@ -26,6 +27,7 @@ import {
   productInventory,
   productLabel,
   productSummary,
+  r2JurisdictionOf,
 } from './products-model';
 
 type WorkspaceData = {
@@ -33,7 +35,11 @@ type WorkspaceData = {
   readonly inventory: CloudflareInventoryResponse;
 };
 
-type DetailTarget = { readonly product: CloudflareProductId; readonly id: string };
+type DetailTarget = {
+  readonly product: CloudflareProductId;
+  readonly id: string;
+  readonly jurisdiction?: R2Jurisdiction;
+};
 
 type ActionTarget = {
   readonly product: CloudflareProductId;
@@ -71,6 +77,7 @@ export function CloudflareProductsWorkspace({ account }: { account?: string }) {
     Partial<Record<CloudflareProductId, CloudflareProductInventory>>
   >({});
   const [loadingMore, setLoadingMore] = useState<CloudflareProductId | undefined>(undefined);
+  const [pageError, setPageError] = useState<string | undefined>(undefined);
   const [detail, setDetail] = useState<DetailTarget | undefined>(undefined);
   const [action, setAction] = useState<ActionTarget | undefined>(undefined);
   const [selected, setSelected] = useState<CloudflareProductId>('r2');
@@ -99,6 +106,7 @@ export function CloudflareProductsWorkspace({ account }: { account?: string }) {
     const current = entry(id);
     if (!current?.next) return;
     setLoadingMore(id);
+    setPageError(undefined);
     try {
       const page = await fetchCloudflareProductPage(id, {
         ...(account !== undefined && account !== '' && { account }),
@@ -108,6 +116,8 @@ export function CloudflareProductsWorkspace({ account }: { account?: string }) {
         const accumulated = [...(previous[id]?.resources ?? []), ...page.resources];
         return { ...previous, [id]: { ...page, resources: accumulated } };
       });
+    } catch (error) {
+      setPageError(error instanceof Error ? error.message : 'Unknown error');
     } finally {
       setLoadingMore(undefined);
     }
@@ -135,6 +145,8 @@ export function CloudflareProductsWorkspace({ account }: { account?: string }) {
           Refresh products
         </Button>
       </section>
+
+      {pageError && <p className="text-destructive text-xs">{pageError}</p>}
 
       {report.partial && (
         <div
@@ -234,7 +246,17 @@ export function CloudflareProductsWorkspace({ account }: { account?: string }) {
                           size="sm"
                           variant="outline"
                           aria-label={`Open details for ${entry.name ?? entry.id}`}
-                          onClick={() => setDetail({ product: id, id: entry.id })}
+                          onClick={() => {
+                            const jurisdiction =
+                              id === 'r2'
+                                ? r2JurisdictionOf(entry.metadata?.Jurisdiction)
+                                : undefined;
+                            setDetail({
+                              product: id,
+                              id: entry.id,
+                              ...(jurisdiction !== undefined && { jurisdiction }),
+                            });
+                          }}
                         >
                           Details
                         </Button>
@@ -272,7 +294,7 @@ export function CloudflareProductsWorkspace({ account }: { account?: string }) {
           product={detail.product}
           id={detail.id}
           account={account}
-          jurisdiction={detail.product === 'r2' ? 'default' : undefined}
+          jurisdiction={detail.jurisdiction}
           onClose={() => setDetail(undefined)}
         />
       )}
