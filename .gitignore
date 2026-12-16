@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+.next/
+out/
+.tsbuild/
+*.tsbuildinfo
+
+# Caches
+.turbo/
+.wrangler/
+.bombadil/
+.tear-failures/
+
+# QA and scratch artifacts (never commit)
+.scratch/
+test-results/
+playwright-report/
+
+# Local configuration and credentials (never commit)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+.credentials
+*.credentials
+backend.hcl
+terraform.tfvars
+*.tfplan
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+.husky/_/

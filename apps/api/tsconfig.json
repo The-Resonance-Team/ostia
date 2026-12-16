@@ -1,0 +1,69 @@
+// Wave 1.1 API check scope.
+// The full Control API snapshot is in src/ and test/. Only the files whose
+// local imports are complete are checked here; the Wave 2 composition root
+// supplies the modules with a `replace` disposition before the whole tree is
+// added back.
+{
+  "extends": "@ostia/tsconfig/base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolvePackageJsonExports": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "isolatedModules": true,
+    "declaration": false,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "target": "ES2023",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "rootDir": ".",
+    "incremental": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "strictPropertyInitialization": false,
+    "types": [
+      "bun",
+      "node"
+    ]
+  },
+  "include": [
+    "src/access-keys/search-results.ts",
+    "src/capabilities/ai/context7-usage.ts",
+    "src/capabilities/inventory-metadata.ts",
+    "src/capabilities/oci-signature.ts",
+    "src/capabilities/queue/http.ts",
+    "src/capabilities/search/firecrawl-usage.ts",
+    "src/credentials/redact.spec.ts",
+    "src/credentials/redact.ts",
+    "src/credentials/secret-document.spec.ts",
+    "src/credentials/secret-document.ts",
+    "src/flows/yaml.d.ts",
+    "src/health/health.controller.spec.ts",
+    "src/health/health.controller.ts",
+    "src/health/health.module.ts",
+    "src/json-file.spec.ts",
+    "src/json-file.ts",
+    "src/mcp-access/mcp-policy.ts",
+    "src/operations/actor.ts",
+    "src/providers/capability.ts",
+    "src/proxy/proxy-status.ts",
+    "src/proxy/proxy.controller.ts",
+    "src/proxy/proxy.module.ts",
+    "src/quotas/collectors/allowance.ts",
+    "src/quotas/collectors/firecrawl.collector.spec.ts",
+    "src/quotas/collectors/firecrawl.collector.ts",
+    "src/record.ts",
+    "src/routing/routing-decision.ts",
+    "src/settings/oracle-cloud-discovery.spec.ts",
+    "src/settings/oracle-cloud-discovery.ts",
+    "src/shared/ttl-cache.spec.ts",
+    "src/shared/ttl-cache.ts",
+    "test/support/emulate-server.ts",
+    "test/temp-data-dir.ts"
+  ]
+}

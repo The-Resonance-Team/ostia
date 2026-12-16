@@ -1,0 +1,218 @@
+# yaml-language-server: $schema=./policies.schema.json
+# Target policy for the first release after the cutover.
+schemaVersion: 1
+policyRevision: 2
+
+catalogValidation:
+  - cover-every-registered-provider-capability
+  - unique-stable-service-and-flow-ids
+  - resolve-rule-and-handler-references
+  - enabled-flows-require-verified-issuance-and-operation-handlers
+  - enabled-metered-flows-require-provider-quota-evidence
+  - removing-a-flow-requires-a-retired-entry
+  - retired-flow-ids-cannot-be-reused
+
+# Retired IDs take precedence. A path may further restrict its parent at
+# issuance. The parent controls later dispatch independently of the issue path.
+defaults:
+  status: disabled
+  reason: Flow needs a verified issuance and operation contract.
+  paths:
+    provisioning:
+      status: disabled
+      reason: Requires verified quota and a recovery contract for resource and key issuance.
+
+# Settings are keyed by Flow ID or an issuance path under that Flow.
+flows:
+  cloudflare.r2.single-native:
+    status: enabled
+    paths:
+      new-bucket:
+        status: disabled
+        reason: This provisioning path needs measured R2 allowance.
+  firecrawl.search.balanced-control:
+    status: enabled
+  context7.documentation.balanced-control:
+    status: enabled
+  resend.email.balanced-control:
+    status: disabled
+    reason: Requires verified independent quota pools and equivalent sender grants.
+  mcp.remote-oauth:
+    status: enabled
+  ai.inference:
+    status: disabled
+    reason: Enable after a scoped inference handler and account-scoped quota evidence are available.
+
+# A permanent removal can move the ID here when its catalog entry is removed.
+# Stored instances and grants keep the ID and their original management scope.
+retired: {}
+
+statusEffects:
+  enabled:
+    issuance: allow-eligible
+    controlDispatch: authorize-against-current-policy
+    existingControlGrants: resume-if-valid-and-in-scope
+    existingNativeKeys: provider-enforced
+  disabled:
+    issuance: block-issue-and-rotate
+    controlDispatch: block-new-requests-for-this-flow
+    existingNativeKeys: retain-until-expiry-or-provider-revocation
+    management: [view-instances, view-runs, revoke]
+  retired:
+    issuance: block-permanently
+    controlDispatch: block-permanently
+    existingControlGrants: revoke
+    existingNativeKeys: queue-provider-revocation-and-track-confirmation
+    management: [view-instances, view-runs, retry-revocation]
+
+profileRules:
+  single-native:
+    [
+      flow-status,
+      connection-ready,
+      fixed-account,
+      operation-scope,
+      native-scope-enforcement,
+      key-expiration,
+      secret-handoff,
+      audited-lifecycle,
+    ]
+  single-control:
+    [
+      flow-status,
+      connection-ready,
+      fixed-account,
+      operation-scope,
+      control-issuer-scope,
+      metered-operation,
+      no-ambiguous-replay,
+      key-expiration,
+      secret-handoff,
+      audited-lifecycle,
+    ]
+  balanced-control:
+    [
+      flow-status,
+      connection-ready,
+      approved-accounts,
+      same-service,
+      equivalent-target,
+      operation-scope,
+      measured-quota,
+      no-ambiguous-replay,
+      key-expiration,
+      secret-handoff,
+      audited-lifecycle,
+    ]
+  mcp-oauth:
+    [
+      flow-status,
+      mcp-consent,
+      approved-accounts,
+      operation-scope,
+      metered-operation,
+      audited-lifecycle,
+    ]
+  ai-inference:
+    [
+      flow-status,
+      connection-ready,
+      approved-accounts,
+      operation-scope,
+      equivalent-inference-contract,
+      measured-quota,
+      no-ambiguous-replay,
+      key-expiration,
+      secret-handoff,
+      audited-lifecycle,
+    ]
+
+rules:
+  flow-status:
+    stages: [issue, rotate, dispatch]
+    requires: The active deployed policy knows the Flow and permits this action. A new issuance also checks the selected issuance path.
+    onFailure: Block the action and return the policy reason with no provider dispatch.
+  connection-ready:
+    stages: [issue, dispatch]
+    requires: A configured account and a handler for the operation at the requested scope.
+    onFailure: Explain the blocker at issuance or report that no approved route is available at dispatch.
+  fixed-account:
+    stages: [issue, dispatch, rotate]
+    requires: The stable Control account ID and upstream account identity match the grant.
+    onFailure: Require the account to be verified again before use or issuance.
+  approved-accounts:
+    stages: [issue, dispatch, rotate]
+    requires: The grant explicitly selects stable account IDs or Full accounts within approved provider and service scopes.
+    onFailure: Exclude the candidate. Selecting every current account individually is a fixed selection.
+  same-service:
+    stages: [dispatch]
+    requires: The candidate serves the exact granted provider, service and operation.
+    onFailure: Exclude the candidate before quota ranking.
+  equivalent-target:
+    stages: [issue, dispatch]
+    requires: Every candidate can serve the same request within the granted resource and observable semantics.
+    onFailure: Exclude incompatible candidates or issue a single-account key for the resource.
+  equivalent-sender:
+    stages: [issue, dispatch]
+    requires: The candidate is verified for the approved sender identity and preserves the delivery and idempotency contract.
+    onFailure: Exclude the candidate.
+  equivalent-inference-contract:
+    stages: [issue, dispatch]
+    requires: A candidate is inside the approved provider, account and model scopes and can satisfy the requested inference contract.
+    onFailure: Exclude the candidate without substituting a model outside the grant.
+  operation-scope:
+    stages: [issue, dispatch]
+    requires: The operation and resource are allowed both by the issued grant and by the active policy.
+    onFailure: Deny the operation. A policy addition requires a new grant to broaden scope.
+  native-scope-enforcement:
+    stages: [issue, rotate, revoke]
+    requires: The provider can issue, identify and revoke an application credential bounded to the approved scope.
+    onFailure: Block issuance or rotation, or surface a pending provider revocation for an issued key.
+  control-issuer-scope:
+    stages: [issue, rotate]
+    requires: Where a native key cannot enforce the requested scope, Control can bind the credential to one provider, service and account and enforce the exact resources and operations.
+    onFailure: Block issuance until a credential can enforce the full scope.
+  r2-resource-scope:
+    stages: [issue, rotate, revoke]
+    requires: The verified upstream account, jurisdiction and bucket match the stored Flow scope.
+    onFailure: Block the action and preserve the original provider identity for recovery.
+  transactional-provisioning:
+    stages: [issue]
+    requires: On provisioning paths, record ownership and confirm the resource, key and durable Flow commit before handoff.
+    onFailure: Reconcile uncertain effects and compensate only resources owned by the Run.
+  metered-operation:
+    stages: [dispatch]
+    requires: Operations marked as metered pass measured-quota before provider dispatch.
+    onFailure: Block dispatch while required quota evidence is unavailable.
+  measured-quota:
+    stages: [dispatch]
+    requires: Current provider evidence covers every charged metric and the request can reserve allowance atomically.
+    onFailure: Exclude the candidate and return a Run reference when no permitted route remains.
+  verified-entitlement:
+    stages: [dispatch]
+    requires: Multiple credentials for a verified upstream entitlement share its ledger. Independent pools require separate verified entitlements.
+    onFailure: Use the verified conservative pool only or block if no usable pool exists.
+  no-ambiguous-replay:
+    stages: [dispatch]
+    requires: Retry or fallback only when prior dispatch is confirmed to have produced no effect or the approved operation provides compatible idempotency.
+    onFailure: End the attempt and record the uncertain outcome for reconciliation.
+  normalized-search:
+    stages: [response]
+    requires: The service result is mapped to the shared Search response with its result kind and request ID.
+    onFailure: Report the response as unmapped with the Run reference.
+  key-expiration:
+    stages: [issue, rotate, dispatch]
+    requires: The key has a future expiry within the limits for the Flow and issuer.
+    onFailure: Reject the form value or reject use of an expired key.
+  secret-handoff:
+    stages: [issue, rotate]
+    requires: The new credential and grant are durably recorded before an authenticated one-time handoff.
+    onFailure: Recover issuance state and allow safe replacement when the handoff is no longer available.
+  mcp-consent:
+    stages: [issue, dispatch]
+    requires: The authorized OAuth client and exact operation, provider, service and account are covered by an active consent grant.
+    onFailure: Deny the action or request new OAuth consent for additional scope.
+  audited-lifecycle:
+    stages: [issue, dispatch, rotate, revoke]
+    requires: Record the grant, effective policy revision, outcome and provider confirmation when applicable without recording secrets.
+    onFailure: Reconcile uncertain lifecycle mutations before reporting success.

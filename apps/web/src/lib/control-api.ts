@@ -1,0 +1,208 @@
+export const CONTROL_API_URL = process.env.NEXT_PUBLIC_CONTROL_API_URL ?? 'http://127.0.0.1:3001';
+
+import type {
+  AdapterSurface,
+  ControlChange,
+  CredentialVerification,
+  InventoryQuery,
+  InventoryReport,
+  QuotaObservation,
+  RoutingReadiness,
+  SystemDiagnostics,
+  AccountSummary,
+  Capability,
+  ControlSettings,
+  CredentialVerificationHistory,
+  CredentialField,
+  CredentialSource,
+  PinState,
+  ProviderInventoryEntry as Provider,
+  QuotaReport,
+  RoutingDecision,
+} from '@ostia/contracts';
+export { CAPABILITIES } from '@ostia/contracts';
+export type {
+  AccountSummary,
+  Capability,
+  ControlSettings,
+  CredentialField,
+  CredentialSource,
+  PinState,
+  Provider,
+  QuotaReport,
+  RoutingDecision,
+};
+
+export class ControlApiError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+    this.name = 'ControlApiError';
+  }
+}
+
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${CONTROL_API_URL}${path}`, {
+      cache: 'no-store',
+      ...init,
+      headers: {
+        ...(init.body ? { 'content-type': 'application/json' } : {}),
+        ...init.headers,
+      },
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw error;
+    throw new ControlApiError(`Cannot reach the control center API at ${CONTROL_API_URL}`);
+  }
+
+  const body: unknown = await response.json().catch(() => undefined);
+  if (!response.ok) {
+    const message =
+      typeof body === 'object' && body !== null && 'message' in body
+        ? String((body as { message: unknown }).message)
+        : `${init.method ?? 'GET'} ${path} → ${response.status}`;
+    throw new ControlApiError(message, response.status);
+  }
+  return body as T;
+}
+
+/** `GET /providers`: the Provider inventory, without secret material. */
+export function fetchProviders(signal?: AbortSignal): Promise<Provider[]> {
+  return request<Provider[]>('/providers', { signal });
+}
+
+/** `GET /quotas`: headroom per Provider and Capability. */
+export function fetchQuotas(capability?: Capability, signal?: AbortSignal): Promise<QuotaReport[]> {
+  const query = capability ? `?capability=${capability}` : '';
+  return request<QuotaReport[]>(`/quotas${query}`, { signal });
+}
+
+/** `GET /decisions`: the routing decision log, most recent first. */
+export function fetchDecisions(limit?: number, signal?: AbortSignal): Promise<RoutingDecision[]> {
+  const query = limit === undefined ? '' : `?limit=${limit}`;
+  return request<RoutingDecision[]>(`/decisions${query}`, { signal });
+}
+
+/** `GET /pin`: the Provider every routed request is pinned to. */
+export function fetchPin(signal?: AbortSignal): Promise<PinState> {
+  return request<PinState>('/pin', { signal });
+}
+
+/** `GET /settings`: runtime configuration and Credential field state. */
+export function fetchCredentialVerifications(signal?: AbortSignal) {
+  return request<CredentialVerificationHistory[]>('/credential-verifications', { signal });
+}
+
+export function fetchSettings(signal?: AbortSignal): Promise<ControlSettings> {
+  return request<ControlSettings>('/settings', { signal });
+}
+
+/** `PUT /settings/credentials`: store one Credential field (empty removes it). */
+export function updateCredential(
+  update: {
+    provider: string;
+    account?: string;
+    capability: Capability;
+    field: string;
+    value: string;
+  },
+  signal?: AbortSignal,
+): Promise<CredentialField> {
+  return request<CredentialField>('/settings/credentials', {
+    method: 'PUT',
+    body: JSON.stringify(update),
+    signal,
+  });
+}
+
+/** `POST /settings/accounts`: create one Account under a Provider. */
+export function createAccount(
+  create: { provider: string; account: string; note?: string; email?: string },
+  signal?: AbortSignal,
+): Promise<AccountSummary> {
+  return request<AccountSummary>('/settings/accounts', {
+    method: 'POST',
+    body: JSON.stringify(create),
+    signal,
+  });
+}
+
+/** `PUT /settings/accounts`: rename and/or re-annotate one Account. */
+export function updateAccount(
+  update: {
+    provider: string;
+    account: string;
+    renameTo?: string;
+    note?: string | null;
+    email?: string | null;
+  },
+  signal?: AbortSignal,
+): Promise<AccountSummary> {
+  return request<AccountSummary>('/settings/accounts', {
+    method: 'PUT',
+    body: JSON.stringify(update),
+    signal,
+  });
+}
+
+export async function deleteAccount(
+  provider: string,
+  account: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await request<void>(`/settings/accounts?${new URLSearchParams({ provider, account })}`, {
+    method: 'DELETE',
+    signal,
+  });
+}
+
+function get<T>(
+  path: string,
+  params: Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') query.set(key, String(value));
+  }
+  return request<T>(query.size ? `${path}?${query}` : path, { signal });
+}
+
+export function fetchAdapterSurfaces(signal?: AbortSignal) {
+  return get<AdapterSurface[]>('/adapter-surfaces', {}, signal);
+}
+
+export function fetchInventory(
+  scope: Required<InventoryQuery> & { regions?: 'all' },
+  signal?: AbortSignal,
+) {
+  return get<InventoryReport>('/inventory', scope, signal);
+}
+
+export function checkCredentials(scope: Required<InventoryQuery>, signal?: AbortSignal) {
+  return get<CredentialVerification>('/credentials-check', scope, signal);
+}
+
+export function fetchQuotaObservations(scope: Required<InventoryQuery>, signal?: AbortSignal) {
+  return get<{ report: QuotaReport; resetsAt: string | null; history: QuotaObservation[] }>(
+    '/quota-observations',
+    scope,
+    signal,
+  );
+}
+
+export function fetchDiagnostics(signal?: AbortSignal) {
+  return get<SystemDiagnostics>('/diagnostics', {}, signal);
+}
+
+export function fetchRoutingReadiness(signal?: AbortSignal) {
+  return get<RoutingReadiness[]>('/routing-readiness', {}, signal);
+}
+
+export function fetchChanges(signal?: AbortSignal) {
+  return get<ControlChange[]>('/control-changes', {}, signal);
+}

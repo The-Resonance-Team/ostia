@@ -1,0 +1,29 @@
+{
+  "name": "@ostia/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun src/main.ts",
+    "dev": "bun --watch src/main.ts",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --max-warnings=0",
+    "check": "bun run lint && bun run typecheck",
+    "test": "bun test test/remote-oauth.test.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@ostia/contracts": "workspace:*",
+    "@cloudflare/workers-oauth-provider": "^1.4.2",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@ostia/tsconfig": "workspace:*",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:",
+    "wrangler": "catalog:"
+  }
+}

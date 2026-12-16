@@ -1,0 +1,40 @@
+{
+  "name": "ostia",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
+    "catalog": {
+      "typescript": "7.0.2",
+      "oxlint": "1.97.0",
+      "@types/bun": "1.4.5",
+      "@types/node": "26.6.12",
+      "zod": "4.6.7",
+      "react": "19.3.1",
+      "react-dom": "19.3.1",
+      "@types/react": "19.3.3",
+      "@types/react-dom": "19.3.0",
+      "wrangler": "4.173.1"
+    }
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "check": "turbo run check && bun run check:api-scope",
+    "check:api-scope": "bun scripts/migration/wave1-api-scope.mjs",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "format": "bun fmt",
+    "check:access-flows": "bun scripts/hub/validate-access-flows.ts",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "oxlint": "catalog:",
+    "turbo": "2.11.14",
+    "typescript": "catalog:"
+  }
+}

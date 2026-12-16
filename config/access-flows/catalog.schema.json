@@ -1,0 +1,154 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Control access Flow catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "profiles", "providers", "otherFlows"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "profiles": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/definitions/id" },
+      "additionalProperties": { "$ref": "#/definitions/profile" }
+    },
+    "providers": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/definitions/id" },
+      "additionalProperties": {
+        "type": "object",
+        "minProperties": 1,
+        "propertyNames": { "$ref": "#/definitions/id" },
+        "additionalProperties": { "$ref": "#/definitions/service" }
+      }
+    },
+    "otherFlows": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mcp.remote-oauth": { "$ref": "#/definitions/oauthFlow" },
+        "ai.inference": { "$ref": "#/definitions/aiInferenceFlow" }
+      }
+    }
+  },
+  "definitions": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$" },
+    "ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/definitions/id" }
+    },
+    "fields": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$" }
+    },
+    "serviceRef": { "type": "string", "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$" },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "mode", "issuer", "input"],
+      "properties": {
+        "key": { "const": "direct" },
+        "mode": { "enum": ["single-account", "balanced"] },
+        "issuer": { "enum": ["provider", "control"] },
+        "input": { "$ref": "#/definitions/fields" }
+      },
+      "if": { "properties": { "mode": { "const": "balanced" } } },
+      "then": { "properties": { "issuer": { "const": "control" } } }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capability", "scope", "flows"],
+      "properties": {
+        "capability": { "$ref": "#/definitions/id" },
+        "scope": { "$ref": "#/definitions/fields" },
+        "targets": { "$ref": "#/definitions/ids" },
+        "flows": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/definitions/id" },
+          "additionalProperties": { "$ref": "#/definitions/directFlow" }
+        }
+      }
+    },
+    "directFlow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string", "pattern": "\\S" },
+        "binding": { "enum": ["r2", "search", "documentation"] },
+        "operations": { "$ref": "#/definitions/ids" },
+        "permissions": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/definitions/id" },
+          "additionalProperties": { "$ref": "#/definitions/ids" }
+        },
+        "paths": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/definitions/id" },
+          "additionalProperties": { "$ref": "#/definitions/ids" }
+        },
+        "request": { "$ref": "#/definitions/fields" },
+        "response": { "$ref": "#/definitions/fields" },
+        "extraInput": { "$ref": "#/definitions/fields" },
+        "output": { "$ref": "#/definitions/fields" },
+        "endpoint": {
+          "type": "string",
+          "pattern": "^(GET|POST|PUT|PATCH|DELETE) /[a-z0-9][a-z0-9/_-]*$"
+        },
+        "rules": { "$ref": "#/definitions/ids" }
+      },
+      "anyOf": [
+        { "required": ["operations"], "properties": { "operations": true } },
+        { "required": ["permissions"], "properties": { "permissions": true } }
+      ],
+      "dependencies": {
+        "endpoint": ["request", "response"],
+        "request": ["endpoint"],
+        "response": ["endpoint"]
+      }
+    },
+    "oauthFlow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["credential", "input", "accessLevels"],
+      "properties": {
+        "credential": { "const": "oauth-grant" },
+        "input": { "$ref": "#/definitions/fields" },
+        "accessLevels": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["read", "write", "full"],
+          "properties": {
+            "read": { "const": ["read"] },
+            "write": { "const": ["write"] },
+            "full": { "const": ["read", "write", "delete"] }
+          }
+        }
+      }
+    },
+    "aiInferenceFlow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["credential", "issuer", "operation", "input", "services"],
+      "properties": {
+        "credential": { "const": "ai-inference-key" },
+        "issuer": { "const": "control" },
+        "operation": { "const": "infer" },
+        "input": { "const": ["providers", "accountScopes", "models", "label", "expiresAt"] },
+        "services": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/serviceRef" }
+        }
+      }
+    }
+  }
+}
