@@ -90,7 +90,7 @@ The Hub checkout is read-only: the tool reads files with
 
 | App | Snapshot | Wired in Wave 1.1 |
 | --- | --- | --- |
-| `apps/api` | 207 API files | 33 files typecheck; the rest import modules with a `replace` disposition that the Wave 2 composition root owns |
+| `apps/api` | 207 API files | 33 files typecheck; the other 174 import modules with a `replace` disposition (directly or through another file) that the Wave 2 composition root owns. `bun run check:api-scope` recomputes that split and fails if the tsconfig scope stops matching it. |
 | `apps/web` | 236 UI files | Full tree typechecks and `next build` passes with the new shell |
 | `apps/mcp` | 12 files | Full tree typechecks; remote OAuth test passes |
 | `apps/proxy` | 8 files | Full tree typechecks; unit tests pass |

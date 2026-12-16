@@ -23,7 +23,8 @@
   },
   "scripts": {
     "build": "turbo run build",
-    "check": "turbo run check",
+    "check": "turbo run check && bun run check:api-scope",
+    "check:api-scope": "bun scripts/migration/wave1-api-scope.mjs",
     "test": "turbo run test",
     "lint": "turbo run lint",
     "format": "bun fmt",
