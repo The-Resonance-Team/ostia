@@ -252,6 +252,8 @@ export class R2Access {
     let record = await this.keys.get(workspaceId, keyId);
     if (!record) throw new NotFoundException('Access key not found');
     if (record.revokedAt) throw new ConflictException('This key is already revoked');
+    if (record.revocation)
+      throw new ConflictException('This key has an unconfirmed revoke; retry the revoke first');
     if (record.supersededBy) throw new ConflictException('This key was already rotated');
     const access = await this.access.resolve(workspaceId, actor, record.account);
     if (access.accountId !== record.accountId)

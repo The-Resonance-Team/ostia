@@ -521,6 +521,16 @@ describe('R2 grant lifecycle', () => {
     expect(old.rotateRequestedAt).toBeUndefined();
   });
 
+  test('a key with an unconfirmed revoke cannot rotate', async () => {
+    const { r2, fixture } = start();
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    fixture.state.keepTokenOnDelete = true;
+    await expect(r2.revoke(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow(
+      'Cloudflare did not confirm the revoke',
+    );
+    await expect(r2.rotate(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow('unconfirmed revoke');
+  });
+
   test('a revoke the provider did not confirm stays pending and a retry confirms it', async () => {
     const { r2, keys, fixture } = start();
     const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
