@@ -9,7 +9,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "oxlint --max-warnings=0",
     "check": "bun run lint && bun run typecheck",
-    "test": "bun test src"
+    "test": "bun test src",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",

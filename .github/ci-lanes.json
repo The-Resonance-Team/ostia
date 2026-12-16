@@ -1,0 +1,22 @@
+{
+  "$comment": "Required CI lanes. ci-success fails when one is missing, failed, or skipped without an entry here. Extend this file together with the needs list in .github/workflows/ci.yml.",
+  "required": [
+    "format",
+    "lint",
+    "typecheck",
+    "unit",
+    "provider-fixtures",
+    "api-db-job-integration",
+    "ui-playwright",
+    "mcp-oauth",
+    "proxy-tcp",
+    "build-deployables",
+    "access-flows",
+    "environment-config"
+  ],
+  "stubs": {
+    "provider-fixtures": "Runs the ported contract fixtures; providers with no fixture yet, or whose fixture waits on a replace-owned module, are listed explicitly by scripts/ci/provider-fixtures.mjs.",
+    "ui-playwright": "Runs the shell smoke spec only: the ported feature specs are parked until Waves 2-5 wire their screens.",
+    "api-db-job-integration": "API integration covers the health skeleton; the worker migration job runs against a throwaway PostgreSQL service."
+  }
+}

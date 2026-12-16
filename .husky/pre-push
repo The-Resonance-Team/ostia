@@ -1,0 +1,7 @@
+# Heavy checks stay opt-in locally; CI always runs them.
+if [ "${OSTIA_PRE_PUSH:-0}" = "1" ]; then
+  bun run check
+  bun run test
+else
+  echo "pre-push: set OSTIA_PRE_PUSH=1 to run check and test before pushing"
+fi

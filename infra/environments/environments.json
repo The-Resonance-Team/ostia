@@ -1,0 +1,22 @@
+{
+  "$comment": "Required variables per environment and the only keys allowed to share a value. Real values are GitHub environment secrets/variables, never files.",
+  "environments": ["staging", "production"],
+  "files": {
+    "staging": "infra/environments/staging.env.example",
+    "production": "infra/environments/production.env.example"
+  },
+  "sharedKeys": ["OSTIA_LOG_FORMAT"],
+  "requiredKeys": [
+    "OSTIA_ENV",
+    "OSTIA_API_URL",
+    "OSTIA_WEB_URL",
+    "DATABASE_URL",
+    "KMS_KEY_ID",
+    "OAUTH_CLIENT_ID",
+    "OAUTH_REDIRECT_URL",
+    "IMAGE_REPOSITORY",
+    "OSTIA_LOG_FORMAT"
+  ],
+  "urlKeys": ["OSTIA_API_URL", "OSTIA_WEB_URL", "OAUTH_REDIRECT_URL", "DATABASE_URL"],
+  "secretKeys": ["DATABASE_URL", "KMS_KEY_ID", "OAUTH_CLIENT_ID"]
+}

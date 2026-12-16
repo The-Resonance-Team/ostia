@@ -22,10 +22,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - name: Check formatting of the change
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -39,10 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: bun run lint
 
   typecheck:
@@ -53,10 +47,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: bun run typecheck
 
   unit:
@@ -67,25 +58,114 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: bun run test
 
-  build:
-    name: build
+  provider-fixtures:
+    name: provider-fixtures
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: ./.github/actions/setup
+      - name: Run the ported Provider contract fixtures
+        run: bun scripts/ci/provider-fixtures.mjs
+
+  api-db-job-integration:
+    name: api-db-job-integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ostia
+          POSTGRES_PASSWORD: ostia
+          POSTGRES_DB: ostia_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ostia -d ostia_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - run: bun run build
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: API integration against PostgreSQL
+        working-directory: apps/api
+        env:
+          DATABASE_URL: postgres://ostia:ostia@127.0.0.1:5432/ostia_test
+        run: bun run test:integration
+      - name: Migration job against PostgreSQL
+        working-directory: apps/worker
+        env:
+          TEST_DATABASE_URL: postgres://ostia:ostia@127.0.0.1:5432/ostia_test
+        run: bun run test:integration
+
+  ui-playwright:
+    name: ui-playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Note the parked feature specs
+        run: echo "::notice title=UI Playwright::Only the shell smoke spec runs; the ported feature specs are parked until Waves 2-5 wire their screens."
+      - name: Install Chromium
+        working-directory: apps/web
+        run: bunx playwright install --with-deps chromium
+      - name: Run the shell smoke spec
+        working-directory: apps/web
+        run: bun run test:e2e
+
+  mcp-oauth:
+    name: mcp-oauth
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Note the parked stdio smoke
+        run: echo "::notice title=MCP OAuth::The stdio smoke spec still targets the Hub-era control runtime; only the remote OAuth consent and token test runs."
+      - name: Remote OAuth consent and scoped token
+        working-directory: apps/mcp
+        run: bun test test/remote-oauth.test.ts
+
+  proxy-tcp:
+    name: proxy-tcp
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: TCP relay unit tests and MySQL end to end
+        working-directory: apps/proxy
+        run: bun test test/proxy.test.ts test/mysql.integration.test.ts
+
+  build-deployables:
+    name: build-deployables
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Every app is a complete deployable
+        run: bun scripts/ci/check-deployables.mjs
+      - name: Build every workspace
+        run: bun run build
 
   access-flows:
     name: access-flows
@@ -95,21 +175,48 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: bun run check:access-flows
+
+  environment-config:
+    name: environment-config
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Staging and production stay separate
+        run: bun scripts/ci/check-environments.mjs
 
   ci-success:
     name: ci-success
     if: always()
-    needs: [format, lint, typecheck, unit, build, access-flows]
+    needs:
+      [
+        format,
+        lint,
+        typecheck,
+        unit,
+        provider-fixtures,
+        api-db-job-integration,
+        ui-playwright,
+        mcp-oauth,
+        proxy-tcp,
+        build-deployables,
+        access-flows,
+        environment-config,
+      ]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
       - name: Require every CI lane
         env:
           NEEDS: ${{ toJSON(needs) }}
-        run: |
-          echo "$NEEDS"
-          echo "$NEEDS" | jq -e 'all(.[]; .result == "success")' > /dev/null
+        run: bun scripts/ci/check-lanes.mjs --manifest .github/ci-lanes.json

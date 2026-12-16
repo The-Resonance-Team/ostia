@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "oxlint --max-warnings=0",
     "check": "bun run lint && bun run typecheck",
-    "test": "bun test src/health/health.controller.spec.ts src/json-file.spec.ts src/shared/ttl-cache.spec.ts src/credentials/redact.spec.ts src/credentials/secret-document.spec.ts"
+    "test": "bun test src/health/health.controller.spec.ts src/health/runtime-health.spec.ts src/platform/telemetry.spec.ts src/json-file.spec.ts src/shared/ttl-cache.spec.ts src/credentials/redact.spec.ts src/credentials/secret-document.spec.ts",
+    "test:integration": "bun test test/integration",
+    "test:contract": "bun test test/contract"
   },
   "dependencies": {
     "@aws-sdk/client-cloudcontrol": "^3.1189.0",
