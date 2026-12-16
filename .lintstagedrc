@@ -1,0 +1,7 @@
+{
+  "*.{js,jsx,mjs,cjs,ts,tsx}": [
+    "oxlint --max-warnings=0 --fix",
+    "bun scripts/ci/format.mjs --write"
+  ],
+  "*.{json,jsonc,md,mdx,yml,yaml,css,html}": ["bun scripts/ci/format.mjs --write"]
+}

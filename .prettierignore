@@ -1,0 +1,13 @@
+# Imported Hub text stays byte-identical: migrated ADRs (docs/adr/README.md is Ostia's).
+docs/adr/0007-control-center.md
+docs/adr/0008-capability-taxonomy.md
+docs/adr/0009-multi-account-credentials.md
+docs/adr/0010-control-access-keys.md
+docs/adr/0011-require-provider-measured-quota.md
+docs/adr/0012-compensate-failed-resource-provisioning.md
+docs/adr/0013-version-provider-quota-policies-in-code.md
+docs/adr/0014-scope-unified-keys-to-operations-and-verified-accounts.md
+docs/adr/0015-predefine-control-flows-and-delegate-mcp-access.md
+docs/adr/0016-define-access-flow-catalog-and-key-boundaries.md
+docs/adr/0017-designate-primary-cloudflare-accounts-per-token.md
+docs/adr/0018-scope-oracle-cloud-connections-to-a-tenancy.md

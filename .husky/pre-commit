@@ -1,1 +1,4 @@
-# Wave 1.2 installs the hooks. Kept as a placeholder so husky has a hook to own.
+# Format and lint staged files, then verify types and tests across the workspace.
+bunx lint-staged
+bun run typecheck
+bun run test

@@ -1,0 +1,34 @@
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      release-sha:
+        description: Candidate SHA produced by release.yml
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.release-sha }}
+          persist-credentials: false
+      - name: Deploy gate
+        run: |
+          echo 'Deploy is scaffolded only: no production infrastructure exists yet.'
+          echo 'When it does: expand migration -> canary Workspace -> smoke/observe -> traffic,'
+          echo 'with release evidence and a rollback target recorded on the run.'

@@ -1,0 +1,36 @@
+name: quota-source-review
+
+on:
+  schedule:
+    - cron: '20 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quota-source-review
+  cancel-in-progress: false
+
+jobs:
+  sources:
+    name: sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Record the review checklist
+        run: |
+          {
+            echo '## Quota source review'
+            echo
+            echo 'No quota policy version is wired into Ostia yet; this scheduled skeleton reserves the lane.'
+            echo 'When the first provider quota policy lands, this job compares each official source with the'
+            echo 'stored evidence and proposes the policy change through review:'
+            echo
+            echo '- [ ] Compare every Provider listed in docs/hub-control/quota-policy-review.md with its official source.'
+            echo '- [ ] Attach the evidence diff to the review issue or pull request.'
+            echo '- [ ] Ship the updated policy revision with the next release.'
+          } >> "$GITHUB_STEP_SUMMARY"

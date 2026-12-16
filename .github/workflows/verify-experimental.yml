@@ -1,0 +1,36 @@
+name: verify-experimental
+
+on:
+  schedule:
+    - cron: '47 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-experimental
+  cancel-in-progress: false
+
+jobs:
+  experimental:
+    name: experimental
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Record the experimental lane
+        run: |
+          {
+            echo '## Experimental verification'
+            echo
+            echo 'Bombadil (apps/web/bombadil) and Tear (@anomaly/tear in apps/api) are ported, but their'
+            echo 'runners still target the Hub-era control runtime. This scheduled skeleton reserves the'
+            echo 'lane until they are wired to Ostia; release-deciding tests stay in the required ci.yml lanes.'
+          } >> "$GITHUB_STEP_SUMMARY"
