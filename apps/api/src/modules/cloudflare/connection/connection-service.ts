@@ -109,6 +109,13 @@ export class CloudflareConnectionService {
     savedTokens: readonly string[] = [],
   ): Promise<CloudflareConnectionResult> {
     if (input.importSavedToken) return await this.importSaved(connection, savedTokens);
+    // Hub's PUT with no token refreshed every saved token; the UI's Refresh
+    // button still sends that empty body, so it must re-discover, not fail.
+    if (input.token === undefined) {
+      if (connection.tokens.length === 0)
+        throw new CloudflareConnectionError('Enter a Cloudflare User API token.');
+      return await this.refresh(connection);
+    }
     if (typeof input.token !== 'string' || input.token === '')
       throw new CloudflareConnectionError('Enter a Cloudflare User API token.');
     const entries = new Map(connection.tokens.map((token) => [token.token, token]));

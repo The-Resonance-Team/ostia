@@ -54,7 +54,14 @@ export function matchCloudflareAccounts(
     if (id === undefined || knownIds.has(id)) continue;
     knownIds.set(id, account);
   }
-  return discovered.map(({ id, name }) => {
+  // Several tokens can report the same Account ID with different names; the
+  // binding is per ID, so the first report wins and no ID is bound twice.
+  const unique = new Map<string, CloudflareAccount>();
+  for (const account of discovered) {
+    const id = account.id.toLowerCase();
+    if (!unique.has(id)) unique.set(id, account);
+  }
+  return [...unique.values()].map(({ id, name }) => {
     const accountId = id.toLowerCase();
     const matched = knownIds.get(accountId);
     if (matched !== undefined) return { account: matched, cloudflareId: accountId, created: false };

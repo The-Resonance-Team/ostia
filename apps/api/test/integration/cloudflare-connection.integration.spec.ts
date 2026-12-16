@@ -5,6 +5,7 @@ import {
   FIXTURE_ACCOUNT_B,
   FIXTURE_TOKEN_1,
   FIXTURE_TOKEN_2,
+  FIXTURE_TOKEN_ID_1,
   cloudflareConnectionFixture,
   type CloudflareFixtureOptions,
 } from '../support/fakes/cloudflare-connection';
@@ -148,6 +149,17 @@ describe('Cloudflare connection layer', () => {
     );
   });
 
+  test('a refresh request with no token re-discovers the saved tokens', async () => {
+    const { service } = start();
+    const connected = await service().connect(EMPTY_CLOUDFLARE_CONNECTION, {
+      token: FIXTURE_TOKEN_1,
+    });
+    const refreshed = await service().connect(connected.connection, {});
+    expect(refreshed.status.accountCount).toBe(2);
+    expect(refreshed.status.tokens[0]?.discoveryFailed).toBe(false);
+    expect(refreshed.status.refreshError).toBeUndefined();
+  });
+
   test('a failed refresh keeps the last good accounts, names and permissions', async () => {
     const { options, service } = start();
     const connected = await service().connect(EMPTY_CLOUDFLARE_CONNECTION, {
@@ -202,6 +214,44 @@ describe('Cloudflare connection layer', () => {
         permissionGroups: 2,
       }),
     );
+  });
+
+  test('an account with no granted permission group is partial', async () => {
+    const { service } = start({
+      tokens: [
+        {
+          value: FIXTURE_TOKEN_1,
+          id: FIXTURE_TOKEN_ID_1,
+          accounts: [FIXTURE_ACCOUNT_A, FIXTURE_ACCOUNT_B],
+          permissions: { [FIXTURE_ACCOUNT_A]: 0, [FIXTURE_ACCOUNT_B]: 2 },
+        },
+      ],
+    });
+    const connected = await service().connect(EMPTY_CLOUDFLARE_CONNECTION, {
+      token: FIXTURE_TOKEN_1,
+    });
+    const access = await service().inspectAccess(connected.connection);
+    expect(access).toContainEqual(
+      expect.objectContaining({
+        accountId: FIXTURE_ACCOUNT_A,
+        state: 'partial',
+        permissionGroups: 0,
+      }),
+    );
+  });
+
+  test('a rejected inspection is unauthorized; a rate limit is ambiguous', async () => {
+    const { options, service } = start();
+    const connected = await service().connect(EMPTY_CLOUDFLARE_CONNECTION, {
+      token: FIXTURE_TOKEN_1,
+    });
+    options.scenario = 'forbidden';
+    const denied = await service().inspectAccess(connected.connection);
+    expect(denied.every(({ state }) => state === 'unauthorized')).toBe(true);
+    options.scenario = 'rate-limit';
+    const unclear = await service().inspectAccess(connected.connection);
+    expect(unclear.every(({ state }) => state === 'ambiguous')).toBe(true);
+    options.scenario = 'success';
   });
 
   test('service reads are verified per account and summarize as a whole', async () => {

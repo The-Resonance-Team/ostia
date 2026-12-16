@@ -35,6 +35,36 @@ describe('Cloudflare token selection', () => {
     expect(cloudflareCandidates(tokens, A)[0]?.value).toBe('value-primary');
   });
 
+  test('changing the primary changes which token routes first per account', () => {
+    const tokens = [
+      token({
+        id: 'one',
+        accounts: [A, B],
+        permissions: { [A]: 2, [B]: 2 },
+        primaryAccountId: A,
+      }),
+      token({
+        id: 'two',
+        accounts: [A, B],
+        permissions: { [A]: 2, [B]: 2 },
+        primaryAccountId: A,
+      }),
+    ];
+    const first = (accountId: string) =>
+      cloudflareCandidates(tokens, accountId).map(({ value }) => value);
+    expect(first(A)).toEqual(['value-one', 'value-two']);
+
+    const changed = setCloudflarePrimary(tokens, 'one', B);
+    expect(cloudflareCandidates(changed, A).map(({ value }) => value)).toEqual([
+      'value-two',
+      'value-one',
+    ]);
+    expect(cloudflareCandidates(changed, B).map(({ value }) => value)).toEqual([
+      'value-one',
+      'value-two',
+    ]);
+  });
+
   test('an explicit issuer wins over coverage', () => {
     const tokens = [token({ id: 'broad', permissions: { [A]: 9 } }), token({ id: 'narrow' })];
     const candidates = cloudflareCandidates(tokens, A).map((candidate, index) =>

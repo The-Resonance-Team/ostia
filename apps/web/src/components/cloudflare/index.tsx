@@ -78,6 +78,7 @@ export function CloudflareWorkspace({ initialTab = 'accounts' }: { initialTab?: 
             </div>
             <TabsContent value="accounts" className="mt-4">
               <CloudflareAccounts
+                provider={data.providers.find((entry) => entry.name === 'cloudflare')}
                 directory={data.directory}
                 quotas={data.quotas}
                 initiallyAdding={false}

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KeyRound, Plus } from 'lucide-react';
 import type { QuotaReport } from '@ostia/contracts';
+import type { Provider as ProviderEntry } from '@/lib/control-api';
 import { EmptyState } from '@/components/api-state';
 import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,7 @@ import {
  * grouping never matches on a display name.
  */
 export function CloudflareAccounts({
+  provider,
   directory,
   quotas,
   capability,
@@ -34,6 +36,7 @@ export function CloudflareAccounts({
   reload,
   onConnectToken,
 }: {
+  provider?: ProviderEntry;
   directory: ConnectionDirectory;
   quotas: QuotaReport[];
   capability?: string;
@@ -63,17 +66,23 @@ export function CloudflareAccounts({
       .toLowerCase()
       .includes(search);
   });
-  const [adding, setAdding] = useState(
-    initiallyAdding || accounts.length === 0 || Boolean(capability && !account),
-  );
+  // Hub never opened the account form by itself for Cloudflare.
+  const [adding, setAdding] = useState(initiallyAdding || Boolean(capability && !account));
+  const providerEntry: ProviderEntry = provider ?? {
+    name: 'cloudflare',
+    capabilities: [],
+    configured: state.state === 'connected',
+  };
   const renderAccount = (entry: string) => (
     <AccountCard
       key={entry}
-      provider={{ name: 'cloudflare', capabilities: [], configured: state.state === 'connected' }}
+      provider={providerEntry}
       account={entry}
       cloudflareAccount={details.get(entry)}
       directory={directory}
-      quotas={quotas.filter((report) => report.account === entry)}
+      quotas={quotas.filter(
+        (report) => report.provider === 'cloudflare' && report.account === entry,
+      )}
       highlight={entry === account}
       highlightCapability={entry === account ? capability : undefined}
     />

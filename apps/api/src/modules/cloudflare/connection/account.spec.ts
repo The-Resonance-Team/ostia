@@ -41,6 +41,17 @@ describe('account overlap by Cloudflare Account ID', () => {
     expect(matched.every(({ created }) => created)).toBe(true);
   });
 
+  test('the same ID discovered by two tokens binds once, keeping the first name', () => {
+    const matched = matchCloudflareAccounts(
+      [
+        { id: A, name: 'First Name' },
+        { id: A.toUpperCase(), name: 'Second Name' },
+      ],
+      [],
+    );
+    expect(matched).toEqual([{ account: 'First Name', cloudflareId: A, created: true }]);
+  });
+
   test('never binds two Cloudflare IDs to one label', () => {
     const matched = matchCloudflareAccounts(
       [
