@@ -349,11 +349,32 @@ export class R2Access {
         });
       throw error;
     }
-    await this.auditGrant('r2.grant.rotated', workspaceId, actor, next, {
-      rotatedFrom: record.id,
-      previousKeyVersion: record.keyVersion,
-      policyResource: policy.policyResource,
-    });
+    try {
+      await this.auditGrant('r2.grant.rotated', workspaceId, actor, next, {
+        rotatedFrom: record.id,
+        previousKeyVersion: record.keyVersion,
+        policyResource: policy.policyResource,
+      });
+    } catch (error) {
+      // A rotated grant is never active without its audit record: revoke the
+      // new token and give the old grant its active state back.
+      const outcome = await this.deleteToken(access, next.accessKeyId);
+      const at = new Date().toISOString();
+      await this.keys.updateLifecycle(
+        workspaceId,
+        next.id,
+        outcome === 'confirmed'
+          ? { revokedAt: at, revokeConfirmedAt: at }
+          : { revocation: outcome },
+      );
+      if (outcome === 'confirmed')
+        await this.keys.updateLifecycle(workspaceId, keyId, {
+          supersededBy: undefined,
+          rotateRequestedAt: undefined,
+          pendingToken: undefined,
+        });
+      throw error;
+    }
     return {
       key: summary(next),
       credentials: this.credentials(access, next, result.value),

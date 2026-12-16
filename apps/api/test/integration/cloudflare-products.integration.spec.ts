@@ -542,6 +542,19 @@ describe('R2 grant lifecycle', () => {
     expect(keys.rows.find(({ id }) => id === first.key.id)!.pendingToken).toBeUndefined();
   });
 
+  test('a rotation whose audit write fails revokes the new token and keeps the old grant', async () => {
+    const { r2, keys, fixture, audit } = start();
+    const first = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    audit.failNext = true;
+    await expect(r2.rotate(WORKSPACE, ACTOR, first.key.id)).rejects.toThrow('audit unavailable');
+    expect(fixture.state.tokens.map(({ id }) => id)).toEqual([first.key.accessKeyId]);
+    const old = keys.rows.find(({ id }) => id === first.key.id)!;
+    expect(old).toMatchObject({ keyVersion: 1, revokedAt: null });
+    expect(old.supersededBy).toBeUndefined();
+    const next = keys.rows.find(({ id }) => id !== first.key.id)!;
+    expect(next.revokedAt).toBeString();
+  });
+
   test('a key with an unconfirmed revoke cannot rotate', async () => {
     const { r2, fixture } = start();
     const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());

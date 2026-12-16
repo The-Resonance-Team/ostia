@@ -55,8 +55,14 @@ export class MemoryR2KeyStore implements R2KeyStore {
 /** Collects the audit events a grant lifecycle would write. */
 export class MemoryAuditor {
   events: AuditEventInput[] = [];
+  /** Makes the next record fail, to prove a grant is never active without its audit. */
+  failNext = false;
 
   async record(event: AuditEventInput) {
+    if (this.failNext) {
+      this.failNext = false;
+      throw new Error('audit unavailable');
+    }
     this.events.push(event);
     return { recorded: true };
   }
