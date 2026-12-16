@@ -20,6 +20,15 @@ this file wins for new work.
   perform a specific read at a point in time.
 - **Provider quota snapshot** - evidence of usage and allowance for one quota
   scope, metric and window at measurement time.
+- **Cloudflare Account ID** - the 32-character identity of one Cloudflare
+  account. Account overlap and primary selection match on it, never on a
+  display name.
+- **Primary account** - the operator's chosen Cloudflare account for one
+  token. A token that covers several accounts needs one before its routing is
+  unambiguous (ADR 0017).
+- **Permission rejection** - an explicit 401/403 answer from a provider. An
+  **ambiguous answer** (rate limit, timeout, malformed body, upstream fault)
+  is not a rejection: it keeps the previous result and asks for a retry.
 - **Flow** - a versioned, defined procedure. A **Flow instance** is a Flow
   configured for a purpose. A **Run** is one execution with its policy and
   per-step result.

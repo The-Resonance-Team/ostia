@@ -1,4 +1,5 @@
 import { CLOUDFLARE_ONLY_QA } from '../config';
+import { CloudflareConnectionModule } from '../modules/cloudflare/connection/cloudflare-connection.module';
 import { defineProvider, type ProviderRegistration } from './provider-registration';
 import { PROVIDERS } from './provider-catalog';
 
@@ -10,7 +11,10 @@ import { PROVIDERS } from './provider-catalog';
  * the directory. `OSTIA_PROVIDERS` narrows the list for a QA deployment.
  */
 export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS.map(({ name }) =>
-  defineProvider({ name }),
+  defineProvider({
+    name,
+    ...(name === 'cloudflare' && { modules: [CloudflareConnectionModule] }),
+  }),
 );
 
 /**

@@ -7,6 +7,8 @@
  * sees it.
  */
 
+import type { CloudflareConnectionStatus } from './cloudflare';
+
 /** The free-tier platforms the control center can dispatch to. */
 export const PROVIDER_NAMES = [
   'cloudflare',
@@ -155,23 +157,6 @@ export type CredentialField = {
   readonly accountShared?: boolean;
   readonly shareable?: boolean;
   readonly oracleScope?: OracleScope;
-};
-
-export type CloudflareConnectionStatus = {
-  configured: boolean;
-  accountCount: number;
-  tokens: readonly {
-    id: string;
-    accountCount: number;
-    discoveryFailed: boolean;
-    accountIds?: readonly string[];
-    primaryAccountId?: string;
-  }[];
-  accounts?: readonly { id: string; account: AccountName; name?: string }[];
-  canImportSavedToken?: boolean;
-  importFailures?: number;
-  /** Control center Account labels mapped from the most recent discovery request. */
-  syncedAccounts?: readonly AccountName[];
 };
 
 /** One Credential field to store; an empty value removes it from the file. */
@@ -826,3 +811,5 @@ export type McpAuthorization = {
   createdAt: string;
   revokedAt: string | null;
 };
+
+export * from './cloudflare';
