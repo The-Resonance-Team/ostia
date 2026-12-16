@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, test } from 'bun:test';
-import type { R2AccessKeyRequest, R2BucketRunRequest } from '@ostia/contracts';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
+import type { CloudflareProductId, R2AccessKeyRequest, R2BucketRunRequest } from '@ostia/contracts';
+import { SqlDatabase } from '../../src/platform/database';
 import { serveFake, type FakeServer } from '../support/fake-server';
+import { createTestDatabase, type TestDatabase } from '../support/postgres-platform';
 import {
   PRODUCTS_ACCOUNT,
   PRODUCTS_TOKEN,
@@ -23,15 +25,17 @@ import {
   R2ProductCatalog,
   R2PathDisabledError,
 } from '../../src/modules/cloudflare/products/r2-catalog';
-import type {
-  R2KeyRecord,
-  R2KeyRevocationPatch,
-  R2KeyStore,
+import {
+  PostgresR2KeyStore,
+  type R2KeyRecord,
+  type R2KeyRevocationPatch,
+  type R2KeyStore,
 } from '../../src/modules/cloudflare/products/r2-key-store';
-import type {
-  R2RunPatch,
-  R2RunRecord,
-  R2RunStore,
+import {
+  PostgresR2RunStore,
+  type R2RunPatch,
+  type R2RunRecord,
+  type R2RunStore,
 } from '../../src/modules/cloudflare/products/r2-run-store';
 import { R2BucketRuns } from '../../src/modules/cloudflare/products/r2-runs';
 
@@ -301,6 +305,76 @@ describe('Cloudflare product inventory over an HTTP fixture', () => {
   });
 });
 
+describe('Cloudflare product detail and actions', () => {
+  const RESOURCES: Readonly<Record<CloudflareProductId, string>> = {
+    r2: 'reports',
+    d1: 'd1-1',
+    kv: 'kv-1',
+    queues: 'queue-1',
+    workers: 'api-worker',
+    'workers-ai': '@cf/model-1',
+    vectorize: 'index-1',
+    dns: 'zone-1',
+  };
+
+  test('every product serves a detail with at least one readable section', async () => {
+    const { details } = start();
+    for (const [product, id] of Object.entries(RESOURCES) as [CloudflareProductId, string][]) {
+      const detail = await details.get(WORKSPACE, ACTOR, product, id);
+      expect({ product, id: detail.id }).toEqual({ product, id });
+      expect({
+        product,
+        available: detail.sections.some(({ status }) => status === 'available'),
+      }).toEqual({ product, available: true });
+    }
+  });
+
+  test('the remaining product actions reach their own endpoints', async () => {
+    const { actions, fixture } = start();
+    const queue = await actions.run(WORKSPACE, ACTOR, 'queues', {
+      action: 'create',
+      input: { queue_name: 'new-queue' },
+    });
+    const queueId = (queue.detail as { queue_id: string }).queue_id;
+    await actions.run(WORKSPACE, ACTOR, 'queues', { action: 'delete', resourceId: queueId });
+    expect(fixture.state.queues.some(({ queue_id }) => queue_id === queueId)).toBe(false);
+
+    await actions.run(WORKSPACE, ACTOR, 'workers', {
+      action: 'delete',
+      resourceId: 'cron-worker',
+    });
+    expect(fixture.state.workers).not.toContain('cron-worker');
+
+    const ai = await actions.run(WORKSPACE, ACTOR, 'workers-ai', {
+      action: 'run',
+      input: { model: '@cf/model-1', prompt: 'hello' },
+    });
+    expect(ai.detail).toMatchObject({ response: 'answer from @cf/model-1' });
+
+    await actions.run(WORKSPACE, ACTOR, 'vectorize', {
+      action: 'create',
+      input: { name: 'new-index' },
+    });
+    await actions.run(WORKSPACE, ACTOR, 'vectorize', {
+      action: 'delete',
+      resourceId: 'new-index',
+    });
+    expect(fixture.state.indexes.some(({ name }) => name === 'new-index')).toBe(false);
+
+    const record = await actions.run(WORKSPACE, ACTOR, 'dns', {
+      action: 'create-record',
+      resourceId: 'zone-1',
+      input: { type: 'A', name: 'www', content: '192.0.2.1' },
+    });
+    await actions.run(WORKSPACE, ACTOR, 'dns', {
+      action: 'delete-record',
+      resourceId: 'zone-1',
+      input: { recordId: (record.detail as { id: string }).id },
+    });
+    expect(fixture.state.dnsRecords['zone-1']).toHaveLength(0);
+  });
+});
+
 describe('R2 policy lookup and key lifecycle', () => {
   test('policy lookup reports the bucket, jurisdiction, endpoint and permission groups', async () => {
     const { r2 } = start();
@@ -464,6 +538,49 @@ describe('R2 new-bucket Runs', () => {
     expect(fixture.state.tokens).toHaveLength(0);
   });
 
+  test('an ambiguous bucket create is never reported compensated and never deletes the bucket', async () => {
+    const { bucketRuns, enabledCatalog, fixture, server } = start();
+    fixture.state.createBucketThenFail = true;
+    fixture.state.fail('POST /accounts/' + PRODUCTS_ACCOUNT + '/r2/buckets');
+    const { run } = await bucketRuns(enabledCatalog).start(WORKSPACE, ACTOR, runRequest());
+    expect(run.status).toBe('unresolved');
+    expect(run.bucketCreated).toBe(false);
+    expect(run.steps.map(({ stage, outcome }) => stage + '/' + outcome)).toContain(
+      'Bucket/Unverified',
+    );
+    expect(fixture.state.buckets.some(({ name }) => name === 'run-bucket')).toBe(true);
+    expect(
+      server.requests.some(
+        ({ method, path }) => method === 'DELETE' && path.endsWith('/r2/buckets/run-bucket'),
+      ),
+    ).toBe(false);
+
+    // Once the bucket is gone, a reconcile can close the Run.
+    fixture.state.buckets = fixture.state.buckets.filter(({ name }) => name !== 'run-bucket');
+    const reconciled = await bucketRuns(enabledCatalog).reconcile(WORKSPACE, ACTOR, run.id);
+    expect(reconciled.status).toBe('compensated');
+    expect(reconciled.bucketCreated).toBe(false);
+    expect(reconciled.steps.map(({ stage, outcome }) => stage + '/' + outcome)).toContain(
+      'Bucket/Absent',
+    );
+  });
+
+  test('a bucket already gone counts as a confirmed delete', async () => {
+    const { bucketRuns, enabledCatalog, fixture } = start();
+    fixture.state.createTokenThenFail = true;
+    fixture.state.fail('POST /accounts/' + PRODUCTS_ACCOUNT + '/tokens');
+    fixture.state.fail('DELETE /accounts/' + PRODUCTS_ACCOUNT + '/r2/buckets/run-bucket');
+    const { run } = await bucketRuns(enabledCatalog).start(WORKSPACE, ACTOR, runRequest());
+    expect(run.status).toBe('unresolved');
+    expect(run.bucketCreated).toBe(true);
+
+    // Someone removed the bucket outside the Run; the provider now says 404.
+    fixture.state.buckets = fixture.state.buckets.filter(({ name }) => name !== 'run-bucket');
+    const reconciled = await bucketRuns(enabledCatalog).reconcile(WORKSPACE, ACTOR, run.id);
+    expect(reconciled.status).toBe('compensated');
+    expect(reconciled.bucketCreated).toBe(false);
+  });
+
   test('a repeated launch is idempotent and never creates a second bucket', async () => {
     const { bucketRuns, enabledCatalog, fixture } = start();
     const request = runRequest();
@@ -480,5 +597,126 @@ describe('R2 new-bucket Runs', () => {
     expect(launch.credentials?.secretAccessKey).toMatch(/^[a-f0-9]{64}$/u);
     expect(launch.run.keyId).toBeString();
     expect([...runs.rows.values()][0]!.tokenId).toBeString();
+  });
+});
+
+const url = process.env.DATABASE_URL;
+const WORKSPACE_B = '22222222-2222-4222-8222-222222222222';
+
+describe.skipIf(!url)('Cloudflare R2 stores against PostgreSQL', () => {
+  let db: TestDatabase;
+  let database: SqlDatabase;
+
+  beforeAll(async () => {
+    db = await createTestDatabase(url!);
+    await db.applyMigrations();
+    await db.seed('0001_two_workspaces.sql');
+    database = new SqlDatabase(db.url);
+  }, 120_000);
+
+  afterAll(async () => {
+    await database?.close();
+    await db?.drop();
+  }, 60_000);
+
+  const keyRecord = (workspaceId: string): R2KeyRecord => ({
+    id: '33333333-3333-4333-8333-333333333333',
+    workspaceId,
+    account: 'default',
+    accountId: 'a'.repeat(32),
+    bucket: 'store-bucket',
+    jurisdiction: 'default',
+    permission: 'read',
+    label: 'store fixture',
+    expiresAt: '2027-01-01T00:00:00.000Z',
+    accessKeyId: 'f'.repeat(32),
+    endpoint: 'https://' + 'a'.repeat(32) + '.r2.cloudflarestorage.com',
+    createdAt: '2026-12-16T00:00:00.000Z',
+    revokedAt: null,
+  });
+
+  const runRecord = (workspaceId: string): R2RunRecord => ({
+    id: '44444444-4444-4444-8444-444444444444',
+    workspaceId,
+    fingerprint: 'fixture-fingerprint',
+    status: 'running',
+    account: 'default',
+    accountId: 'a'.repeat(32),
+    bucket: 'store-bucket',
+    jurisdiction: 'default',
+    permission: 'read',
+    label: 'store fixture',
+    expiresAt: '2027-01-01T00:00:00.000Z',
+    steps: [],
+    bucketCreated: false,
+    createdAt: '2026-12-16T00:00:00.000Z',
+    updatedAt: '2026-12-16T00:00:00.000Z',
+    version: 1,
+  });
+
+  test('the new tables force row-level security', async () => {
+    const rows = (await db.sql.unsafe(
+      "SELECT relname, relforcerowsecurity FROM pg_class WHERE relname IN ('cloudflare_r2_keys', 'cloudflare_r2_runs') ORDER BY relname",
+    )) as Array<{ relname: string; relforcerowsecurity: boolean }>;
+    expect(rows).toEqual([
+      { relname: 'cloudflare_r2_keys', relforcerowsecurity: true },
+      { relname: 'cloudflare_r2_runs', relforcerowsecurity: true },
+    ]);
+  });
+
+  test('the key and Run stores round-trip under the Workspace scope', async () => {
+    const keys = new PostgresR2KeyStore(database);
+    const runs = new PostgresR2RunStore(database);
+    const key = await keys.insert(keyRecord(WORKSPACE));
+    expect((await keys.list(WORKSPACE)).map(({ id }) => id)).toEqual([key.id]);
+    expect(await keys.get(WORKSPACE, key.id)).toMatchObject({ bucket: 'store-bucket' });
+    expect(await keys.get(WORKSPACE_B, key.id)).toBeUndefined();
+    expect(await keys.list(WORKSPACE_B)).toEqual([]);
+    const revoked = await keys.updateRevocation(WORKSPACE, key.id, {
+      revokedAt: '2026-12-16T01:00:00.000Z',
+    });
+    expect(revoked?.revokedAt).toBe('2026-12-16T01:00:00.000Z');
+
+    const created = await runs.create(runRecord(WORKSPACE));
+    expect(created.created).toBe(true);
+    const second = await runs.create({
+      ...runRecord(WORKSPACE),
+      id: '55555555-5555-4555-8555-555555555555',
+    });
+    expect(second.created).toBe(false);
+    expect(second.record.id).toBe(created.record.id);
+    expect(await runs.get(WORKSPACE_B, created.record.id)).toBeUndefined();
+    expect(
+      await runs.update(WORKSPACE, created.record.id, 2, { status: 'compensated' }),
+    ).toBeUndefined();
+    const updated = await runs.update(WORKSPACE, created.record.id, 1, {
+      status: 'compensated',
+      tokenId: 'f'.repeat(32),
+    });
+    expect(updated).toMatchObject({ status: 'compensated', version: 2, tokenId: 'f'.repeat(32) });
+    const cleared = await runs.update(WORKSPACE, created.record.id, 2, { tokenId: undefined });
+    expect(cleared?.tokenId).toBeUndefined();
+  });
+
+  test('the application role sees only the current Workspace', async () => {
+    const keys = new PostgresR2KeyStore(database);
+    await keys.insert({ ...keyRecord(WORKSPACE), id: '66666666-6666-4666-8666-666666666666' });
+    await db.createAppRole();
+    await db.sql.begin(async (tx) => {
+      await tx.unsafe('SET LOCAL ROLE ostia_app');
+      await tx.unsafe("SELECT set_config('app.workspace_id', $1, true)", [WORKSPACE]);
+      const rows = (await tx.unsafe('SELECT workspace_id FROM cloudflare_r2_keys')) as Array<{
+        workspace_id: string;
+      }>;
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every(({ workspace_id }) => workspace_id === WORKSPACE)).toBe(true);
+      expect(
+        await tx.unsafe('SELECT id FROM cloudflare_r2_keys WHERE workspace_id = $1', [WORKSPACE_B]),
+      ).toEqual([]);
+    });
+    await db.sql.begin(async (tx) => {
+      await tx.unsafe('SET LOCAL ROLE ostia_app');
+      expect(await tx.unsafe('SELECT id FROM cloudflare_r2_keys')).toEqual([]);
+    });
   });
 });

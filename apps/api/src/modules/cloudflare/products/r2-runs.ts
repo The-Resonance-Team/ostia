@@ -7,6 +7,7 @@ import type {
 } from '@ostia/contracts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { AuditActor } from '../../../platform/identity/principal';
+import { CloudflareApiError } from '../connection/http';
 import { CloudflareProductAccess, type CloudflareAccountAccess } from './product-access';
 import { CloudflareProductsHttp } from './product-http';
 import { R2Access, assertR2Request } from './r2-access';
@@ -16,6 +17,18 @@ import { R2_RUN_STORE, type R2RunRecord, type R2RunStore } from './r2-run-store'
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** A create the provider refused outright: no bucket of this Run can exist. */
+function isDefiniteCreateRefusal(error: unknown): boolean {
+  return (
+    error instanceof CloudflareApiError &&
+    (error.kind === 'unauthorized' ||
+      error.kind === 'forbidden' ||
+      error.status === 400 ||
+      error.status === 409 ||
+      error.status === 422)
+  );
 }
 
 function publicRun(record: R2RunRecord): R2BucketRun {
@@ -122,7 +135,13 @@ export class R2BucketRuns {
         return { run: publicRun(run) };
       }
       run = await this.advance(run, 'Bucket', 'Creating');
-      await this.createBucket(access, request);
+      try {
+        await this.createBucket(access, request);
+      } catch (error) {
+        if (isDefiniteCreateRefusal(error))
+          run = await this.advance(run, 'Bucket', 'Not created', { error: message(error) });
+        throw error;
+      }
       run = await this.advance(run, 'Bucket', 'Created', { bucketCreated: true });
 
       const issued = await this.r2.issueFor(
@@ -244,6 +263,22 @@ export class R2BucketRuns {
           error: 'Cloudflare did not confirm the bucket delete',
         });
       }
+    } else if (this.unverifiedBucketCreate(run)) {
+      // The create was sent but its answer was ambiguous. The bucket may exist
+      // and this Run cannot prove it owns it, so it is never deleted; the Run
+      // stays unresolved until the bucket is gone.
+      const presence = await this.bucketPresence(access, run);
+      if (presence === 'absent') {
+        run = await this.advance(run, 'Bucket', 'Absent');
+      } else {
+        clean = false;
+        run = await this.advance(run, 'Bucket', presence === 'present' ? 'Unverified' : 'Unknown', {
+          error:
+            presence === 'present'
+              ? 'The bucket exists but this Run never confirmed creating it; it was left in place'
+              : 'The bucket state could not be read; compensation stays pending',
+        });
+      }
     }
 
     run = await this.advance(run, 'Compensation', clean ? 'Confirmed' : 'Unresolved', {
@@ -283,6 +318,14 @@ export class R2BucketRuns {
     access: CloudflareAccountAccess,
     run: Pick<R2BucketRun, 'bucket' | 'jurisdiction'>,
   ): Promise<boolean> {
+    return (await this.bucketPresence(access, run)) === 'present';
+  }
+
+  /** Whether the bucket is there, gone, or the provider did not answer clearly. */
+  private async bucketPresence(
+    access: CloudflareAccountAccess,
+    run: Pick<R2BucketRun, 'bucket' | 'jurisdiction'>,
+  ): Promise<'present' | 'absent' | 'unknown'> {
     try {
       await this.http.request(
         access,
@@ -290,9 +333,9 @@ export class R2BucketRuns {
         'Cloudflare R2 bucket lookup',
         this.jurisdictionInit(run),
       );
-      return true;
-    } catch {
-      return false;
+      return 'present';
+    } catch (error) {
+      return error instanceof CloudflareApiError && error.status === 404 ? 'absent' : 'unknown';
     }
   }
 
@@ -305,8 +348,22 @@ export class R2BucketRuns {
         { method: 'DELETE', ...this.jurisdictionInit(run) },
       );
       return true;
-    } catch {
-      return false;
+    } catch (error) {
+      // A 404 is already-gone: the provider confirmed there is nothing left.
+      return error instanceof CloudflareApiError && error.status === 404;
     }
+  }
+
+  /**
+   * A bucket create whose answer was ambiguous: the Run recorded the attempt
+   * but never the ownership confirmation. Driven by the stored steps so a
+   * reconcile after a restart reaches the same conclusion.
+   */
+  private unverifiedBucketCreate(record: R2RunRecord): boolean {
+    if (record.bucketCreated) return false;
+    const bucketSteps = record.steps.filter(({ stage }) => stage === 'Bucket');
+    if (bucketSteps.some(({ outcome }) => outcome === 'Exists' || outcome === 'Not created'))
+      return false;
+    return bucketSteps.some(({ outcome }) => outcome === 'Creating');
   }
 }

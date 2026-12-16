@@ -89,6 +89,7 @@
     "src/modules/cloudflare/connection/service-reads.ts",
     "src/modules/cloudflare/connection/token.spec.ts",
     "src/modules/cloudflare/connection/token.ts",
+    "src/modules/cloudflare/products/cloudflare-error.filter.spec.ts",
     "src/modules/cloudflare/products/cloudflare-error.filter.ts",
     "src/modules/cloudflare/products/cloudflare-products.controller.ts",
     "src/modules/cloudflare/products/cloudflare-products.module.ts",

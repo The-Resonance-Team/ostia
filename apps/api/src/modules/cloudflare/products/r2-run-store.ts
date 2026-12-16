@@ -183,9 +183,9 @@ export class PostgresR2RunStore implements R2RunStore {
                 steps = COALESCE($5::jsonb, steps),
                 bucket_created = COALESCE($6, bucket_created),
                 key_id = COALESCE($7, key_id),
-                token_id = COALESCE($8, token_id),
-                pending_token = CASE WHEN $9::boolean THEN $10::jsonb ELSE pending_token END,
-                error = CASE WHEN $11::boolean THEN $12 ELSE error END,
+                token_id = CASE WHEN $8::boolean THEN $9 ELSE token_id END,
+                pending_token = CASE WHEN $10::boolean THEN $11::jsonb ELSE pending_token END,
+                error = CASE WHEN $12::boolean THEN $13 ELSE error END,
                 updated_at = now(),
                 version = version + 1
           WHERE workspace_id = $1 AND id = $2 AND version = $3
@@ -198,6 +198,7 @@ export class PostgresR2RunStore implements R2RunStore {
           patch.steps === undefined ? null : JSON.stringify(patch.steps),
           patch.bucketCreated ?? null,
           patch.keyId ?? null,
+          'tokenId' in patch,
           patch.tokenId ?? null,
           'pendingToken' in patch,
           patch.pendingToken === undefined ? null : JSON.stringify(patch.pendingToken),

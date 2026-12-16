@@ -75,6 +75,8 @@ export type CloudflareProductsState = {
   faults: Map<string, number>;
   /** When a token POST fails, still create the token first (an ambiguous upstream fault). */
   createTokenThenFail: boolean;
+  /** When a bucket POST fails, still create the bucket first (an ambiguous upstream fault). */
+  createBucketThenFail: boolean;
   fail(prefix: string, times?: number): void;
   clearFaults(): void;
 };
@@ -160,6 +162,7 @@ export function cloudflareProductsFixture(
     dnsRecords: {},
     faults: new Map(),
     createTokenThenFail: false,
+    createBucketThenFail: false,
     fail(prefix: string, times = 1) {
       this.faults.set(prefix, times);
     },
@@ -209,6 +212,15 @@ export function cloudflareProductsFixture(
               ...body,
               id: hex(state.tokens.length + 9),
               issued_on: new Date().toISOString(),
+            });
+          }
+          if (method === 'POST' && path.endsWith('/r2/buckets') && state.createBucketThenFail) {
+            const body = (await request.json()) as { name?: string };
+            state.buckets.push({
+              name: body.name ?? '',
+              creation_date: new Date().toISOString(),
+              jurisdiction: 'default',
+              location: 'weur',
             });
           }
           return error(500, 'fixture upstream failure');

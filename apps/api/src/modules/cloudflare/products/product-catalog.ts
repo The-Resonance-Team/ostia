@@ -23,7 +23,7 @@ export type CloudflareProductDefinition = {
 };
 
 /**
- * The seven product areas of the manifest (Workers and Workers AI are two
+ * The eight product entries of the manifest (Workers and Workers AI are two
  * surfaces of one product area but keep their own capability and paging).
  *
  * Paging is proved by each list endpoint:

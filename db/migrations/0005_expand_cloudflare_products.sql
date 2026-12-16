@@ -53,15 +53,19 @@ CREATE TABLE cloudflare_r2_runs (
 CREATE INDEX cloudflare_r2_runs_workspace ON cloudflare_r2_runs (workspace_id, created_at DESC);
 
 ALTER TABLE cloudflare_r2_keys ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cloudflare_r2_keys FORCE ROW LEVEL SECURITY;
 CREATE POLICY workspace_isolation ON cloudflare_r2_keys
   USING (workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)
   WITH CHECK (workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid);
 
 ALTER TABLE cloudflare_r2_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cloudflare_r2_runs FORCE ROW LEVEL SECURITY;
 CREATE POLICY workspace_isolation ON cloudflare_r2_runs
   USING (workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)
   WITH CHECK (workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid);
 
 -- Down (run by hand or by a later contract step, never by the forward job):
+--   ALTER TABLE cloudflare_r2_runs NO FORCE ROW LEVEL SECURITY;
+--   ALTER TABLE cloudflare_r2_keys NO FORCE ROW LEVEL SECURITY;
 --   DROP TABLE cloudflare_r2_runs;
 --   DROP TABLE cloudflare_r2_keys;

@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "oxlint --max-warnings=0",
     "check": "bun run lint && bun run typecheck",
-    "test": "bun test src/health/health.controller.spec.ts src/health/runtime-health.spec.ts src/platform src/providers/provider-state.spec.ts src/providers/provider-registry.spec.ts src/providers/registered-providers.spec.ts src/providers/providers.module.spec.ts src/json-file.spec.ts src/shared/ttl-cache.spec.ts src/platform/quota/quota-contract.spec.ts src/credentials/redact.spec.ts src/credentials/secret-document.spec.ts src/modules/cloudflare/connection",
+    "test": "bun test src/health/health.controller.spec.ts src/health/runtime-health.spec.ts src/platform src/providers/provider-state.spec.ts src/providers/provider-registry.spec.ts src/providers/registered-providers.spec.ts src/providers/providers.module.spec.ts src/json-file.spec.ts src/shared/ttl-cache.spec.ts src/platform/quota/quota-contract.spec.ts src/credentials/redact.spec.ts src/credentials/secret-document.spec.ts src/modules/cloudflare/connection src/modules/cloudflare/products",
     "test:integration": "bun test test/integration",
     "test:contract": "bun test test/contract"
   },
