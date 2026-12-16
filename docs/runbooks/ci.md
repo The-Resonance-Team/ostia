@@ -33,12 +33,12 @@ A stub lane still runs and prints an explicit notice. Silence is never a pass.
 
 ## Security lanes
 
-| Lane                | What it proves                                                                                               |
-| ------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `secret-scan`       | Gitleaks over the working tree and full history.                                                             |
-| `dependency-review` | High-severity dependency changes on pull requests. Optional until a maintainer enables the dependency graph. |
-| `dependency-audit`  | `bun audit --audit-level high` over the installed tree.                                                      |
-| `action-pinning`    | Every workflow and composite action reference is a full commit SHA.                                          |
+| Lane                | What it proves                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `secret-scan`       | Gitleaks over the working tree and full history.                                                                                     |
+| `dependency-review` | High-severity dependency changes on pull requests. Runs only on PRs and is optional until a maintainer enables the dependency graph. |
+| `dependency-audit`  | `bun audit --audit-level high` over the installed tree.                                                                              |
+| `action-pinning`    | Every workflow and composite action reference is a full commit SHA.                                                                  |
 
 ## Required checks
 
@@ -57,6 +57,7 @@ exactly those two aggregate jobs as required rather than every lane.
 5. Run the gate locally:
 
 ```sh
+# One successful lane is not enough: the gate names every missing lane and exits 1.
 NEEDS='{"format":{"result":"success"}}' bun scripts/ci/check-lanes.mjs --manifest .github/ci-lanes.json
 ```
 

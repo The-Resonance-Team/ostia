@@ -25,7 +25,8 @@ Create both environments under **Settings → Environments**:
 2. `production`: required reviewers and the same branch limit.
 
 Then add the values. The names are identical in both environments; the
-values must not be.
+values must not be, except the keys the manifest marks shared
+(`OSTIA_LOG_FORMAT`).
 
 | Kind     | Name                   | Staging                  | Production                  |
 | -------- | ---------------------- | ------------------------ | --------------------------- |
@@ -79,8 +80,8 @@ bun scripts/deploy/smoke.mjs --base-url https://api.staging.example.invalid --sh
 Expected endpoints:
 
 - `GET /health` → `200 {"status":"ok"}`
-- `GET /ready` → `200` with `state` (PostgreSQL), optional `proxy` and
-  `telemetry` checks; `503` when a required check is down.
+- `GET /ready` → `200` with `state` (PostgreSQL), the `proxy` check when
+  configured and the `telemetry` check; `503` when a required check is down.
 - `GET /version` → manifest version, the deployed SHA and the environment.
 
 The web runtime serves the same shape at `/api/health` and `/api/version`.

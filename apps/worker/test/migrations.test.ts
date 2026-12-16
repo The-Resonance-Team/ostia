@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runMigrations, type MigrationClient } from '../src/migrations';
+import { defaultMigrationsDirectory, runMigrations, type MigrationClient } from '../src/migrations';
 
 type Applied = { id: string; checksum: string };
 
@@ -34,6 +34,14 @@ function migrationsDir(files: Record<string, string>): string {
   for (const [name, sql] of Object.entries(files)) writeFileSync(join(directory, name), sql);
   return directory;
 }
+
+describe('defaultMigrationsDirectory', () => {
+  test('resolves the repository db/migrations, not a cwd-relative path', () => {
+    const directory = defaultMigrationsDirectory();
+    expect(directory).toBe(join(import.meta.dir, '../../../db/migrations'));
+    expect(existsSync(directory)).toBe(true);
+  });
+});
 
 describe('runMigrations', () => {
   test('applies pending files in order and records their checksums', async () => {

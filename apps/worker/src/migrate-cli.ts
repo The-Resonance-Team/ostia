@@ -1,5 +1,5 @@
 import { SQL } from 'bun';
-import { runMigrations } from './migrations';
+import { defaultMigrationsDirectory, runMigrations } from './migrations';
 import { postgresMigrationClient } from './postgres-client';
 
 /**
@@ -14,7 +14,7 @@ if (!databaseUrl) {
   process.exit(1);
 }
 
-const directory = process.env.MIGRATIONS_DIR ?? 'db/migrations';
+const directory = process.env.MIGRATIONS_DIR ?? defaultMigrationsDirectory();
 const sql = new SQL(databaseUrl);
 // The advisory lock and its release must run on the same connection.
 const connection = await sql.reserve();

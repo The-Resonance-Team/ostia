@@ -96,6 +96,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      - name: Note the covered scope
+        run: echo "::notice title=API/DB/job integration::The API side covers the Wave 1.2 health skeleton; the worker side runs the migration integration test and the migration CLI."
       - name: API integration against PostgreSQL
         working-directory: apps/api
         env:
@@ -106,6 +108,11 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://ostia:ostia@127.0.0.1:5432/ostia_test
         run: bun run test:integration
+      - name: Migration CLI from the worker workspace
+        working-directory: apps/worker
+        env:
+          DATABASE_URL: postgres://ostia:ostia@127.0.0.1:5432/ostia_test
+        run: bun run migrate
 
   ui-playwright:
     name: ui-playwright

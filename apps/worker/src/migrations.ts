@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** The small database surface the migration runner needs. */
 export type MigrationClient = {
@@ -32,6 +33,16 @@ export type MigrationOptions = {
 export const MIGRATIONS_TABLE = 'schema_migrations';
 /** One advisory lock serializes every migration job against the same database. */
 export const MIGRATION_LOCK = 'ostia.schema_migrations';
+
+/**
+ * The repository migration directory.
+ *
+ * Resolved from this module instead of the process cwd: the deploy job runs
+ * the CLI from apps/worker, where a relative db/migrations does not exist.
+ */
+export function defaultMigrationsDirectory(): string {
+  return fileURLToPath(new URL('../../../db/migrations', import.meta.url));
+}
 
 /**
  * Reads every *.sql file in the directory, sorted by file name.
