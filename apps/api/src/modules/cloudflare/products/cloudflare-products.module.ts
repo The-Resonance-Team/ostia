@@ -26,7 +26,9 @@ import { R2_RUN_STORE, PostgresR2RunStore } from './r2-run-store';
   controllers: [CloudflareProductsController],
   providers: [
     CloudflareProductAccess,
-    CloudflareProductsHttp,
+    // Its options are test seams, not injected dependencies: a factory keeps
+    // Nest from trying to resolve the optional constructor object.
+    { provide: CloudflareProductsHttp, useFactory: () => new CloudflareProductsHttp() },
     CloudflareInventoryService,
     CloudflareProductDetails,
     CloudflareProductActions,

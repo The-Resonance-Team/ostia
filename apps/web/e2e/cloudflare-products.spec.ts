@@ -351,6 +351,34 @@ test('the new-bucket path is shown disabled with the catalog reason', async ({ p
   ).toBeDisabled();
 });
 
+test('KV opens a namespace detail and creates one through its own action dialog', async ({
+  page,
+}) => {
+  const recorded = await mock(page);
+  recorded.kvFails = false;
+  await page.goto('/connections/cloudflare?tab=products');
+  await page.getByRole('tab', { name: 'Workers KV' }).click();
+  const kv = page.getByRole('region', { name: 'Workers KV inventory' });
+  await expect(kv.getByText('namespace-1', { exact: true })).toBeVisible();
+
+  await kv.getByRole('button', { name: 'Open details for namespace-1' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('heading', { name: 'Workers KV · kv-1' })).toBeVisible();
+  await expect(sheet.getByText('Database', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'kv · create' })).toBeVisible();
+  await dialog.getByLabel('Namespace title').fill('cache');
+  await dialog.getByRole('button', { name: 'Run action' }).click();
+  expect(recorded.actions).toEqual([
+    { product: 'kv', body: { action: 'create', input: { title: 'cache' } } },
+  ]);
+  await expect(dialog.locator('pre')).toContainText('"uuid": "db-new"');
+});
+
 test('D1 creates a database through its own action dialog', async ({ page }) => {
   const recorded = await mock(page);
   await page.goto('/connections/cloudflare?tab=products');

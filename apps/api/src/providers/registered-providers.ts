@@ -14,7 +14,9 @@ import { PROVIDERS } from './provider-catalog';
 export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS.map(({ name }) =>
   defineProvider({
     name,
-    ...(name === 'cloudflare' && { modules: [CloudflareConnectionModule, CloudflareProductsModule] }),
+    ...(name === 'cloudflare' && {
+      modules: [CloudflareConnectionModule, CloudflareProductsModule],
+    }),
   }),
 );
 

@@ -449,6 +449,21 @@ describe('R2 new-bucket Runs', () => {
     expect([...runs.rows.values()][0]!.status).toBe('compensated');
   });
 
+  test('a bucket that already exists is never deleted by compensation', async () => {
+    const { bucketRuns, enabledCatalog, fixture, server } = start({ buckets: ['run-bucket'] });
+    const { run } = await bucketRuns(enabledCatalog).start(WORKSPACE, ACTOR, runRequest());
+    expect(run.status).toBe('failed');
+    expect(run.bucketCreated).toBe(false);
+    expect(run.error).toContain('already exists');
+    expect(fixture.state.buckets.some(({ name }) => name === 'run-bucket')).toBe(true);
+    expect(
+      server.requests.some(
+        ({ method, path }) => method === 'DELETE' && path.endsWith('/r2/buckets/run-bucket'),
+      ),
+    ).toBe(false);
+    expect(fixture.state.tokens).toHaveLength(0);
+  });
+
   test('a repeated launch is idempotent and never creates a second bucket', async () => {
     const { bucketRuns, enabledCatalog, fixture } = start();
     const request = runRequest();

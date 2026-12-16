@@ -1,6 +1,7 @@
 import {
   BadGatewayException,
   BadRequestException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -17,7 +18,7 @@ import type { AuditActor } from '../../../platform/identity/principal';
 import { CloudflareApiError, isCloudflarePermissionRejection } from '../connection/http';
 import { CloudflareProductAccess, type CloudflareAccountAccess } from './product-access';
 import { CloudflareProductsHttp } from './product-http';
-import type { R2KeyRecord, R2KeyStore } from './r2-key-store';
+import { R2_KEY_STORE, type R2KeyRecord, type R2KeyStore } from './r2-key-store';
 
 /** The permission group Cloudflare grants for each R2 key permission. */
 const PERMISSION_GROUPS: Readonly<Record<R2KeyPermission, string>> = {
@@ -110,7 +111,7 @@ export class R2Access {
   constructor(
     private readonly access: CloudflareProductAccess,
     private readonly http: CloudflareProductsHttp,
-    private readonly keys: R2KeyStore,
+    @Inject(R2_KEY_STORE) private readonly keys: R2KeyStore,
   ) {}
 
   async policy(

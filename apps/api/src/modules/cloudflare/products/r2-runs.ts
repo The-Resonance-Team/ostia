@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   R2AccessKeyRequest,
   R2BucketRun,
@@ -10,9 +10,9 @@ import type { AuditActor } from '../../../platform/identity/principal';
 import { CloudflareProductAccess, type CloudflareAccountAccess } from './product-access';
 import { CloudflareProductsHttp } from './product-http';
 import { R2Access, assertR2Request } from './r2-access';
-import type { R2KeyStore } from './r2-key-store';
+import { R2_KEY_STORE, type R2KeyStore } from './r2-key-store';
 import { R2ProductCatalog, R2PathDisabledError } from './r2-catalog';
-import type { R2RunRecord, R2RunStore } from './r2-run-store';
+import { R2_RUN_STORE, type R2RunRecord, type R2RunStore } from './r2-run-store';
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -52,8 +52,8 @@ export class R2BucketRuns {
     private readonly access: CloudflareProductAccess,
     private readonly http: CloudflareProductsHttp,
     private readonly r2: R2Access,
-    private readonly runs: R2RunStore,
-    private readonly keys: R2KeyStore,
+    @Inject(R2_RUN_STORE) private readonly runs: R2RunStore,
+    @Inject(R2_KEY_STORE) private readonly keys: R2KeyStore,
     private readonly catalog: R2ProductCatalog,
   ) {}
 
@@ -112,6 +112,15 @@ export class R2BucketRuns {
 
     let run = created.record;
     try {
+      // Ownership first: a bucket that already exists is not this Run's to
+      // delete, so the Run fails before any provider write (ADR 0012).
+      if (await this.bucketExists(access, request)) {
+        run = await this.advance(run, 'Bucket', 'Exists', {
+          status: 'failed',
+          error: 'A bucket with this name already exists in this account',
+        });
+        return { run: publicRun(run) };
+      }
       run = await this.advance(run, 'Bucket', 'Creating');
       await this.createBucket(access, request);
       run = await this.advance(run, 'Bucket', 'Created', { bucketCreated: true });
@@ -222,9 +231,9 @@ export class R2BucketRuns {
       }
     }
 
-    let bucketCreated = run.bucketCreated;
-    if (!bucketCreated) bucketCreated = await this.bucketExists(access, run);
-    if (bucketCreated) {
+    // Only a bucket this Run confirmed it created is deleted: an ambiguous
+    // create leaves the Run unresolved instead of risking an existing bucket.
+    if (run.bucketCreated) {
       const deleted = await this.deleteBucket(access, run);
       if (deleted) {
         run = await this.advance(run, 'Bucket', 'Deleted', { bucketCreated: false });
@@ -270,7 +279,10 @@ export class R2BucketRuns {
     );
   }
 
-  private async bucketExists(access: CloudflareAccountAccess, run: R2RunRecord): Promise<boolean> {
+  private async bucketExists(
+    access: CloudflareAccountAccess,
+    run: Pick<R2BucketRun, 'bucket' | 'jurisdiction'>,
+  ): Promise<boolean> {
     try {
       await this.http.request(
         access,
