@@ -46,6 +46,7 @@ import {
   issueR2Key,
   reconcileR2BucketRun,
   revokeR2Key,
+  rotateR2Key,
   startR2BucketRun,
 } from '@/lib/control-api';
 import { r2PathState } from './products-model';
@@ -182,8 +183,11 @@ export function R2Panel({ catalog }: { catalog?: CloudflareProductCatalog }) {
   const [issueError, setIssueError] = useState<string>();
   const [issued, setIssued] = useState<R2AccessKeyIssued>();
 
+  const [revokeTarget, setRevokeTarget] = useState<R2AccessKeySummary>();
   const [revokeBusy, setRevokeBusy] = useState<string>();
   const [revokeError, setRevokeError] = useState<string>();
+  const [rotateBusy, setRotateBusy] = useState<string>();
+  const [rotateError, setRotateError] = useState<string>();
 
   const [policyBucket, setPolicyBucket] = useState('');
   const [policyJurisdiction, setPolicyJurisdiction] = useState<R2Jurisdiction>('default');
@@ -225,11 +229,25 @@ export function R2Panel({ catalog }: { catalog?: CloudflareProductCatalog }) {
     setRevokeError(undefined);
     try {
       await revokeR2Key(key.id);
-      keys.reload();
+      setRevokeTarget(undefined);
     } catch (error) {
       setRevokeError(messageOf(error));
     } finally {
       setRevokeBusy(undefined);
+      keys.reload();
+    }
+  };
+
+  const rotate = async (key: R2AccessKeySummary) => {
+    setRotateBusy(key.id);
+    setRotateError(undefined);
+    try {
+      setIssued(await rotateR2Key(key.id));
+      keys.reload();
+    } catch (error) {
+      setRotateError(messageOf(error));
+    } finally {
+      setRotateBusy(undefined);
     }
   };
 
@@ -377,7 +395,7 @@ export function R2Panel({ catalog }: { catalog?: CloudflareProductCatalog }) {
             Issue key
           </Button>
         </div>
-        {revokeError && <p className="text-destructive text-xs">{revokeError}</p>}
+        {rotateError && <p className="text-destructive text-xs">{rotateError}</p>}
         {keys.resource.status === 'loading' && <ApiLoadingState rows={2} label="Loading R2 keys" />}
         {keys.resource.status === 'error' && (
           <ApiErrorState message={keys.resource.message} onRetry={keys.reload} />
@@ -393,9 +411,10 @@ export function R2Panel({ catalog }: { catalog?: CloudflareProductCatalog }) {
                     <TableHead>Label</TableHead>
                     <TableHead>Bucket</TableHead>
                     <TableHead>Permission</TableHead>
+                    <TableHead>Version</TableHead>
                     <TableHead>Expires</TableHead>
                     <TableHead>State</TableHead>
-                    <TableHead className="text-end">Action</TableHead>
+                    <TableHead className="text-end">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -406,26 +425,45 @@ export function R2Panel({ catalog }: { catalog?: CloudflareProductCatalog }) {
                         {key.bucket} · {key.jurisdiction}
                       </TableCell>
                       <TableCell>{key.permission}</TableCell>
+                      <TableCell>v{key.keyVersion}</TableCell>
                       <TableCell>{new Date(key.expiresAt).toLocaleDateString()}</TableCell>
                       <TableCell>
-                        {key.revokedAt ? (
+                        {key.state === 'revoked' ? (
                           <StatusPill tone="neutral">revoked</StatusPill>
-                        ) : key.revocation ? (
-                          <StatusPill tone="danger">{key.revocation}</StatusPill>
+                        ) : key.state === 'revoke-pending' ? (
+                          <StatusPill tone="danger">
+                            {key.revocation ?? 'revoke pending'}
+                          </StatusPill>
+                        ) : key.state === 'retiring' ? (
+                          <StatusPill tone="warning">retiring</StatusPill>
                         ) : (
                           <StatusPill tone="good">active</StatusPill>
                         )}
                       </TableCell>
                       <TableCell className="text-end">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          type="button"
-                          disabled={Boolean(key.revokedAt) || revokeBusy === key.id}
-                          onClick={() => revoke(key)}
-                        >
-                          {revokeBusy === key.id ? 'Revoking…' : 'Revoke'}
-                        </Button>
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            type="button"
+                            disabled={key.state !== 'active' || rotateBusy === key.id}
+                            onClick={() => rotate(key)}
+                          >
+                            {rotateBusy === key.id ? 'Rotating…' : 'Rotate'}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            type="button"
+                            disabled={Boolean(key.revokedAt) || revokeBusy === key.id}
+                            onClick={() => {
+                              setRevokeError(undefined);
+                              setRevokeTarget(key);
+                            }}
+                          >
+                            {revokeBusy === key.id ? 'Revoking…' : 'Revoke'}
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -585,6 +623,41 @@ export function R2Panel({ catalog }: { catalog?: CloudflareProductCatalog }) {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(revokeTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRevokeTarget(undefined);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Revoke this R2 key?</DialogTitle>
+            <DialogDescription>
+              Cloudflare deletes the token. If the provider does not confirm it, the key stays
+              listed and you can retry.
+            </DialogDescription>
+          </DialogHeader>
+          {revokeTarget && (
+            <p className="text-sm">
+              {revokeTarget.label} · {revokeTarget.bucket} · v{revokeTarget.keyVersion}
+            </p>
+          )}
+          {revokeError && <p className="text-destructive text-xs">{revokeError}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setRevokeTarget(undefined)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={Boolean(revokeBusy)}
+              onClick={() => revokeTarget && void revoke(revokeTarget)}
+            >
+              {revokeBusy ? 'Revoking…' : 'Revoke key'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

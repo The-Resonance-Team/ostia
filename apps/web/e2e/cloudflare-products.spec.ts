@@ -156,6 +156,10 @@ const key = (revoked = false): R2AccessKeySummary => ({
   accessKeyId: '3'.repeat(32),
   endpoint: 'https://' + ACCOUNT + '.r2.cloudflarestorage.com',
   region: 'auto',
+  issuer: 'cloudflare',
+  scope: { accountId: ACCOUNT, bucket: 'reports', jurisdiction: 'default', permission: 'read' },
+  keyVersion: 1,
+  state: revoked ? 'revoked' : 'active',
 });
 
 const issued: R2AccessKeyIssued = {
@@ -174,14 +178,24 @@ const issued: R2AccessKeyIssued = {
 type Recorded = {
   actions: { product: string; body: unknown }[];
   keys: unknown[];
+  rotations: string[];
   revokes: string[];
+  /** The next R2 revoke answers a provider failure, then succeeds. */
+  revokeFails: boolean;
   /** The KV product fails until the test clears this before a Retry. */
   kvFails: boolean;
 };
 
 /** Mocks every endpoint the Cloudflare product workspace reads. */
 async function mock(page: Page): Promise<Recorded> {
-  const recorded: Recorded = { actions: [], keys: [], revokes: [], kvFails: true };
+  const recorded: Recorded = {
+    actions: [],
+    keys: [],
+    rotations: [],
+    revokes: [],
+    revokeFails: false,
+    kvFails: true,
+  };
   let revoked = false;
   await page.route('**/providers*', (route) =>
     isApiRequest(route.request(), '/providers')
@@ -222,8 +236,24 @@ async function mock(page: Page): Promise<Recorded> {
       recorded.keys.push(request.postDataJSON());
       return json(route, issued);
     }
+    if (method === 'POST' && /\/cloudflare\/products\/r2\/keys\/[^/]+\/rotate$/u.test(path)) {
+      const id = path.split('/').at(-2)!;
+      recorded.rotations.push(id);
+      return json(route, {
+        ...issued,
+        key: { ...issued.key, id: 'key-2', keyVersion: 2, rotatedFrom: id },
+      });
+    }
     if (method === 'DELETE' && /\/cloudflare\/products\/r2\/keys\/[^/]+$/u.test(path)) {
       recorded.revokes.push(path.split('/').at(-1)!);
+      if (recorded.revokeFails) {
+        recorded.revokeFails = false;
+        return json(
+          route,
+          { message: 'Cloudflare did not confirm the revoke. The key stays listed for a retry.' },
+          502,
+        );
+      }
       revoked = true;
       return json(route, key(true));
     }
@@ -305,7 +335,9 @@ test('R2 detail shows available sections next to unavailable ones', async ({ pag
   await expect(sheet.getByRole('link', { name: 'Open in the Cloudflare dashboard' })).toBeVisible();
 });
 
-test('R2 looks up a policy, issues a key once and revokes it', async ({ page }) => {
+test('R2 looks up a policy, issues and rotates a key, then revokes it behind a confirmation', async ({
+  page,
+}) => {
   const recorded = await mock(page);
   await page.goto('/connections/cloudflare?tab=products');
 
@@ -331,10 +363,34 @@ test('R2 looks up a policy, issues a key once and revokes it', async ({ page }) 
   ]);
 
   const keys = page.getByRole('region', { name: 'R2 access keys' });
+  await keys.getByRole('button', { name: 'Rotate' }).click();
+  expect(recorded.rotations).toEqual(['key-1']);
+  await expect(page.getByRole('region', { name: 'Issued R2 key secret' })).toContainText(
+    'Copy this secret now',
+  );
+
   await keys.getByRole('button', { name: 'Revoke' }).click();
+  expect(recorded.revokes).toEqual([]);
+  const confirm = page.getByRole('dialog');
+  await expect(confirm.getByRole('heading', { name: 'Revoke this R2 key?' })).toBeVisible();
+  await confirm.getByRole('button', { name: 'Revoke key' }).click();
   expect(recorded.revokes).toEqual(['key-1']);
   await expect(keys.getByText('revoked')).toBeVisible();
   await expect(keys.getByRole('button', { name: 'Revoke' })).toBeDisabled();
+});
+
+test('an unconfirmed R2 revoke keeps the key and retries from the dialog', async ({ page }) => {
+  const recorded = await mock(page);
+  recorded.revokeFails = true;
+  await page.goto('/connections/cloudflare?tab=products');
+  const keys = page.getByRole('region', { name: 'R2 access keys' });
+  await keys.getByRole('button', { name: 'Revoke' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Revoke key' }).click();
+  await expect(dialog.getByText('Cloudflare did not confirm the revoke')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Revoke key' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(keys.getByText('revoked')).toBeVisible();
 });
 
 test('the new-bucket path is shown disabled with the catalog reason', async ({ page }) => {

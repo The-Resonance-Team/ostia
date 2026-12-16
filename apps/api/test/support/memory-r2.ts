@@ -1,0 +1,69 @@
+import type { AuditEventInput } from '../../src/platform/audit/audit-log';
+import type {
+  R2KeyLifecyclePatch,
+  R2KeyRecord,
+  R2KeyStore,
+} from '../../src/modules/cloudflare/products/r2-key-store';
+
+/**
+ * In-memory R2 grant store for tests that do not need PostgreSQL.
+ *
+ * `updateLifecycle` follows the real store's presence semantics: a patch key set
+ * to undefined clears the nullable field, an absent key is left alone.
+ */
+export class MemoryR2KeyStore implements R2KeyStore {
+  rows: R2KeyRecord[] = [];
+  /** Makes the next insert fail, to prove a token is not leaked with no record. */
+  failInsert = false;
+
+  async insert(record: R2KeyRecord) {
+    if (this.failInsert) {
+      this.failInsert = false;
+      throw new Error('key store unavailable');
+    }
+    this.rows.push(record);
+    return record;
+  }
+
+  async get(workspaceId: string, id: string) {
+    return this.rows.find((row) => row.workspaceId === workspaceId && row.id === id);
+  }
+
+  async list(workspaceId: string) {
+    return this.rows.filter((row) => row.workspaceId === workspaceId);
+  }
+
+  async updateLifecycle(workspaceId: string, id: string, patch: R2KeyLifecyclePatch) {
+    const index = this.rows.findIndex((row) => row.workspaceId === workspaceId && row.id === id);
+    if (index < 0) return undefined;
+    const next = { ...this.rows[index]! } as Record<string, unknown>;
+    for (const [field, value] of Object.entries(patch)) {
+      if (value === undefined) delete next[field];
+      else next[field] = value;
+    }
+    this.rows[index] = next as unknown as R2KeyRecord;
+    return next as unknown as R2KeyRecord;
+  }
+
+  async findByAccessKeyId(workspaceId: string, accessKeyId: string) {
+    return this.rows
+      .filter((row) => row.workspaceId === workspaceId && row.accessKeyId === accessKeyId)
+      .sort((a, b) => b.keyVersion - a.keyVersion)[0];
+  }
+}
+
+/** Collects the audit events a grant lifecycle would write. */
+export class MemoryAuditor {
+  events: AuditEventInput[] = [];
+  /** Makes the next record fail, to prove a grant is never active without its audit. */
+  failNext = false;
+
+  async record(event: AuditEventInput) {
+    if (this.failNext) {
+      this.failNext = false;
+      throw new Error('audit unavailable');
+    }
+    this.events.push(event);
+    return { recorded: true };
+  }
+}

@@ -23,3 +23,13 @@ description = "Fake secret-shaped values in the audit redaction boundary spec"
 paths = [
   '''apps/api/src/platform/audit/redact\.spec\.ts$''',
 ]
+
+[[allowlists]]
+description = "The R2 type-name pair in the Cloudflare products contract test import reads as a generic API key (no real secret)"
+condition = "AND"
+paths = [
+  '''apps/api/test/contract/cloudflare-products\.contract\.spec\.ts$''',
+]
+regexes = [
+  '''^R2BucketPolicy$''',
+]

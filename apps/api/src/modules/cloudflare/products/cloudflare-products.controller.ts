@@ -28,6 +28,7 @@ import type {
   R2BucketRunRequest,
   R2Jurisdiction,
   R2KeyPermission,
+  R2KeyRotationRequest,
 } from '@ostia/contracts';
 import { OperatorGuard, TenantGuard } from '../../../platform/identity/guards';
 import { auditActor } from '../../../platform/identity/principal';
@@ -150,6 +151,20 @@ export class CloudflareProductsController {
   @Header('Cache-Control', 'private, no-store')
   async r2Revoke(@Param('id') id: string): Promise<R2AccessKeySummary> {
     return await this.r2.revoke(this.workspace(), this.actor(), id);
+  }
+
+  @Post('r2/keys/:id/rotate')
+  @Header('Cache-Control', 'private, no-store')
+  async r2Rotate(@Param('id') id: string, @Body() input: unknown): Promise<R2AccessKeyIssued> {
+    if (
+      input !== undefined &&
+      input !== null &&
+      (!isRecord(input) || (input.expiresAt !== undefined && typeof input.expiresAt !== 'string'))
+    )
+      throw new BadRequestException('expiresAt must be a date string');
+    const request: R2KeyRotationRequest =
+      isRecord(input) && typeof input.expiresAt === 'string' ? { expiresAt: input.expiresAt } : {};
+    return await this.r2.rotate(this.workspace(), this.actor(), id, request);
   }
 
   @Post('r2/bucket-runs')

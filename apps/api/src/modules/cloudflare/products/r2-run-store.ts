@@ -6,7 +6,7 @@ import type {
 } from '@ostia/contracts';
 import type { SqlDatabase } from '../../../platform/database';
 import { asIso } from '../../../platform/database-values';
-import type { R2TokenIntent } from './r2-access';
+import type { R2TokenIntent } from './r2-key-store';
 
 /**
  * One new-bucket Run as stored.

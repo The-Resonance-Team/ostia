@@ -1,7 +1,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import type { CloudflareProductId, R2AccessKeyRequest, R2BucketRunRequest } from '@ostia/contracts';
+import { AuditLog } from '../../src/platform/audit/audit-log';
 import { SqlDatabase } from '../../src/platform/database';
 import { serveFake, type FakeServer } from '../support/fake-server';
+import { MemoryAuditor, MemoryR2KeyStore as MemoryKeyStore } from '../support/memory-r2';
 import { createTestDatabase, type TestDatabase } from '../support/postgres-platform';
 import {
   PRODUCTS_ACCOUNT,
@@ -28,8 +30,6 @@ import {
 import {
   PostgresR2KeyStore,
   type R2KeyRecord,
-  type R2KeyRevocationPatch,
-  type R2KeyStore,
 } from '../../src/modules/cloudflare/products/r2-key-store';
 import {
   PostgresR2RunStore,
@@ -59,44 +59,10 @@ afterEach(() => {
   for (const server of servers.splice(0)) server.stop();
 });
 
-class MemoryKeyStore implements R2KeyStore {
-  rows: R2KeyRecord[] = [];
-  /** Makes the next insert fail, to prove a token is not leaked with no record. */
-  failInsert = false;
-  async insert(record: R2KeyRecord) {
-    if (this.failInsert) {
-      this.failInsert = false;
-      throw new Error('key store unavailable');
-    }
-    this.rows.push(record);
-    return record;
-  }
-  async get(workspaceId: string, id: string) {
-    return this.rows.find((row) => row.workspaceId === workspaceId && row.id === id);
-  }
-  async list(workspaceId: string) {
-    return this.rows.filter((row) => row.workspaceId === workspaceId);
-  }
-  async updateRevocation(workspaceId: string, id: string, patch: R2KeyRevocationPatch) {
-    const index = this.rows.findIndex((row) => row.workspaceId === workspaceId && row.id === id);
-    if (index < 0) return undefined;
-    const row = this.rows[index]!;
-    const next: R2KeyRecord = {
-      ...row,
-      ...(patch.revokedAt !== undefined && { revokedAt: patch.revokedAt }),
-      ...(patch.revocation !== undefined
-        ? { revocation: patch.revocation }
-        : patch.revokedAt !== undefined
-          ? { revocation: undefined }
-          : {}),
-    };
-    this.rows[index] = next;
-    return next;
-  }
-}
-
 class MemoryRunStore implements R2RunStore {
   rows = new Map<string, R2RunRecord>();
+  /** Fails the update that would register an issued key, a crash between checkpoints. */
+  failKeyRegistration = false;
   async create(record: R2RunRecord) {
     const existing = [...this.rows.values()].find(
       (row) => row.workspaceId === record.workspaceId && row.fingerprint === record.fingerprint,
@@ -111,6 +77,10 @@ class MemoryRunStore implements R2RunStore {
   }
   async update(workspaceId: string, id: string, expectedVersion: number, patch: R2RunPatch) {
     const row = this.rows.get(id);
+    if (this.failKeyRegistration && patch.keyId !== undefined) {
+      this.failKeyRegistration = false;
+      return undefined;
+    }
     if (!row || row.workspaceId !== workspaceId || row.version !== expectedVersion)
       return undefined;
     const next = {
@@ -146,18 +116,19 @@ function start(options: CloudflareProductsFixtureOptions = {}) {
   } as unknown as CloudflareConnectionStore);
   const keys = new MemoryKeyStore();
   const runs = new MemoryRunStore();
-  const r2 = new R2Access(access, http, keys);
+  const audit = new MemoryAuditor();
+  const r2 = new R2Access(access, http, keys, audit);
   return {
     fixture,
     server,
     keys,
     runs,
+    audit,
     inventory: new CloudflareInventoryService(access, http),
     details: new CloudflareProductDetails(access, http),
     actions: new CloudflareProductActions(access, http),
     r2,
-    bucketRuns: (catalog: R2ProductCatalog) =>
-      new R2BucketRuns(access, http, r2, runs, keys, catalog),
+    bucketRuns: (catalog: R2ProductCatalog) => new R2BucketRuns(access, http, r2, runs, catalog),
     catalog: new R2ProductCatalog(),
     enabledCatalog: new EnabledCatalog(),
   };
@@ -454,6 +425,164 @@ describe('R2 policy lookup and key lifecycle', () => {
   });
 });
 
+describe('R2 grant lifecycle', () => {
+  test('the grant record carries issuer, scope, actor and key version but never the secret', async () => {
+    const { r2, keys, audit } = start();
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    const record = keys.rows[0]!;
+    expect(record).toMatchObject({
+      issuer: 'cloudflare',
+      keyVersion: 1,
+      actorKind: 'operator_user',
+      actorId: 'fixture-operator',
+      accountId: PRODUCTS_ACCOUNT,
+      bucket: 'reports',
+      jurisdiction: 'default',
+      permission: 'read',
+    });
+    expect(record.handoffAt).toBeString();
+    expect(JSON.stringify(keys.rows)).not.toContain(issued.credentials.secretAccessKey);
+    expect(JSON.stringify(keys.rows)).not.toContain('secret-of');
+
+    const [listed] = await r2.list(WORKSPACE);
+    expect(listed).toMatchObject({
+      id: issued.key.id,
+      issuer: 'cloudflare',
+      keyVersion: 1,
+      state: 'active',
+      scope: {
+        accountId: PRODUCTS_ACCOUNT,
+        bucket: 'reports',
+        jurisdiction: 'default',
+        permission: 'read',
+      },
+      issuedBy: { kind: 'operator_user', id: 'fixture-operator' },
+      handoffAt: record.handoffAt,
+    });
+    expect(JSON.stringify(listed)).not.toContain(issued.credentials.secretAccessKey);
+
+    const event = audit.events.find(({ action }) => action === 'r2.grant.issued')!;
+    expect(event.actor).toEqual(ACTOR);
+    expect(event.metadata).toMatchObject({
+      issuer: 'cloudflare',
+      keyVersion: 1,
+      scope: {
+        accountId: PRODUCTS_ACCOUNT,
+        bucket: 'reports',
+        jurisdiction: 'default',
+        permission: 'read',
+      },
+      actor: { kind: 'operator_user', id: 'fixture-operator' },
+    });
+    expect(JSON.stringify(event)).not.toContain(issued.credentials.secretAccessKey);
+  });
+
+  test('rotation issues the next version and keeps the old key until its revoke confirms', async () => {
+    const { r2, keys, fixture } = start();
+    const first = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    const rotated = await r2.rotate(WORKSPACE, ACTOR, first.key.id);
+    expect(rotated.key).toMatchObject({
+      keyVersion: 2,
+      rotatedFrom: first.key.id,
+      issuer: 'cloudflare',
+      state: 'active',
+    });
+    expect(rotated.key.accessKeyId).not.toBe(first.key.accessKeyId);
+    expect(rotated.credentials.secretAccessKey).toMatch(/^[a-f0-9]{64}$/u);
+    const old = (await r2.list(WORKSPACE)).find(({ id }) => id === first.key.id)!;
+    expect(old).toMatchObject({
+      state: 'retiring',
+      supersededBy: rotated.key.id,
+      revokedAt: null,
+    });
+    expect(fixture.state.tokens.map(({ id }) => id).sort()).toEqual(
+      [first.key.accessKeyId, rotated.key.accessKeyId].sort(),
+    );
+
+    const revoked = await r2.revoke(WORKSPACE, ACTOR, first.key.id);
+    expect(revoked.state).toBe('revoked');
+    expect(revoked.revokedAt).toBeString();
+    expect(fixture.state.tokens.map(({ id }) => id)).toEqual([rotated.key.accessKeyId]);
+    expect(keys.rows.find(({ id }) => id === rotated.key.id)!.revokedAt).toBeNull();
+  });
+
+  test('a rotation whose record write fails revokes the new token and keeps the old grant', async () => {
+    const { r2, keys, fixture } = start();
+    const first = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    keys.failInsert = true;
+    await expect(r2.rotate(WORKSPACE, ACTOR, first.key.id)).rejects.toThrow(
+      'key store unavailable',
+    );
+    expect(fixture.state.tokens.map(({ id }) => id)).toEqual([first.key.accessKeyId]);
+    const old = keys.rows.find(({ id }) => id === first.key.id)!;
+    expect(old).toMatchObject({ keyVersion: 1, revokedAt: null });
+    expect(old.supersededBy).toBeUndefined();
+    expect(old.pendingToken).toBeUndefined();
+    expect(old.rotateRequestedAt).toBeUndefined();
+  });
+
+  test('an unconfirmed rotation rollback is reconciled by the next rotation', async () => {
+    const { r2, keys, fixture } = start();
+    const first = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    keys.failInsert = true;
+    fixture.state.fail('DELETE /accounts/' + PRODUCTS_ACCOUNT + '/tokens/');
+    await expect(r2.rotate(WORKSPACE, ACTOR, first.key.id)).rejects.toThrow(
+      'key store unavailable',
+    );
+    const old = keys.rows.find(({ id }) => id === first.key.id)!;
+    expect(old.pendingToken).toBeDefined();
+    expect(fixture.state.tokens).toHaveLength(2);
+
+    const rotated = await r2.rotate(WORKSPACE, ACTOR, first.key.id);
+    expect(rotated.key.keyVersion).toBe(2);
+    expect(fixture.state.tokens.map(({ id }) => id)).toEqual([
+      first.key.accessKeyId,
+      rotated.key.accessKeyId,
+    ]);
+    expect(keys.rows.find(({ id }) => id === first.key.id)!.pendingToken).toBeUndefined();
+  });
+
+  test('a rotation whose audit write fails revokes the new token and keeps the old grant', async () => {
+    const { r2, keys, fixture, audit } = start();
+    const first = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    audit.failNext = true;
+    await expect(r2.rotate(WORKSPACE, ACTOR, first.key.id)).rejects.toThrow('audit unavailable');
+    expect(fixture.state.tokens.map(({ id }) => id)).toEqual([first.key.accessKeyId]);
+    const old = keys.rows.find(({ id }) => id === first.key.id)!;
+    expect(old).toMatchObject({ keyVersion: 1, revokedAt: null });
+    expect(old.supersededBy).toBeUndefined();
+    const next = keys.rows.find(({ id }) => id !== first.key.id)!;
+    expect(next.revokedAt).toBeString();
+  });
+
+  test('a key with an unconfirmed revoke cannot rotate', async () => {
+    const { r2, fixture } = start();
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    fixture.state.keepTokenOnDelete = true;
+    await expect(r2.revoke(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow(
+      'Cloudflare did not confirm the revoke',
+    );
+    await expect(r2.rotate(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow('unconfirmed revoke');
+  });
+
+  test('a revoke the provider did not confirm stays pending and a retry confirms it', async () => {
+    const { r2, keys, fixture } = start();
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    fixture.state.keepTokenOnDelete = true;
+    await expect(r2.revoke(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow(
+      'Cloudflare did not confirm the revoke',
+    );
+    expect(keys.rows[0]).toMatchObject({ revokedAt: null, revocation: 'pending-provider' });
+    expect(keys.rows[0]!.revokeRequestedAt).toBeString();
+
+    fixture.state.keepTokenOnDelete = false;
+    const retried = await r2.revoke(WORKSPACE, ACTOR, issued.key.id);
+    expect(retried.revokedAt).toBeString();
+    expect(retried.revokeConfirmedAt).toBeString();
+    expect(retried.revocation).toBeUndefined();
+  });
+});
+
 describe('R2 new-bucket Runs', () => {
   test('the checked-in catalog disables the new-bucket path', async () => {
     const { bucketRuns, catalog } = start();
@@ -590,6 +719,28 @@ describe('R2 new-bucket Runs', () => {
     expect(fixture.state.buckets.filter(({ name }) => name === 'run-bucket')).toHaveLength(1);
   });
 
+  test('a key record failure inside a Run leaves the token to compensation, not orphaned', async () => {
+    const { bucketRuns, enabledCatalog, fixture, keys } = start();
+    keys.failInsert = true;
+    const { run } = await bucketRuns(enabledCatalog).start(WORKSPACE, ACTOR, runRequest());
+    expect(run.status).toBe('compensated');
+    expect(keys.rows).toHaveLength(0);
+    expect(fixture.state.tokens).toHaveLength(0);
+    expect(fixture.state.buckets.some(({ name }) => name === 'run-bucket')).toBe(false);
+  });
+
+  test('a crash after the key record but before its Run checkpoint leaves no active key', async () => {
+    const { bucketRuns, enabledCatalog, fixture, runs, keys } = start();
+    runs.failKeyRegistration = true;
+    const { run } = await bucketRuns(enabledCatalog).start(WORKSPACE, ACTOR, runRequest());
+    expect(run.status).toBe('compensated');
+    expect(fixture.state.tokens).toHaveLength(0);
+    expect(fixture.state.buckets.some(({ name }) => name === 'run-bucket')).toBe(false);
+    expect(keys.rows).toHaveLength(1);
+    expect(keys.rows[0]!.revokedAt).toBeString();
+    expect(keys.rows[0]!.revokeConfirmedAt).toBeString();
+  });
+
   test('a completed Run issues the key and can reconcile nothing', async () => {
     const { bucketRuns, enabledCatalog, runs } = start();
     const launch = await bucketRuns(enabledCatalog).start(WORKSPACE, ACTOR, runRequest());
@@ -633,6 +784,8 @@ describe.skipIf(!url)('Cloudflare R2 stores against PostgreSQL', () => {
     endpoint: 'https://' + 'a'.repeat(32) + '.r2.cloudflarestorage.com',
     createdAt: '2026-12-16T00:00:00.000Z',
     revokedAt: null,
+    issuer: 'cloudflare',
+    keyVersion: 1,
   });
 
   const runRecord = (workspaceId: string): R2RunRecord => ({
@@ -672,10 +825,16 @@ describe.skipIf(!url)('Cloudflare R2 stores against PostgreSQL', () => {
     expect(await keys.get(WORKSPACE, key.id)).toMatchObject({ bucket: 'store-bucket' });
     expect(await keys.get(WORKSPACE_B, key.id)).toBeUndefined();
     expect(await keys.list(WORKSPACE_B)).toEqual([]);
-    const revoked = await keys.updateRevocation(WORKSPACE, key.id, {
+    const revoked = await keys.updateLifecycle(WORKSPACE, key.id, {
       revokedAt: '2026-12-16T01:00:00.000Z',
+      revokeConfirmedAt: '2026-12-16T01:00:00.000Z',
     });
     expect(revoked?.revokedAt).toBe('2026-12-16T01:00:00.000Z');
+    expect(revoked?.revokeConfirmedAt).toBe('2026-12-16T01:00:00.000Z');
+    expect(await keys.findByAccessKeyId(WORKSPACE, key.accessKeyId)).toMatchObject({
+      id: key.id,
+      keyVersion: 1,
+    });
 
     const created = await runs.create(runRecord(WORKSPACE));
     expect(created.created).toBe(true);
@@ -696,6 +855,58 @@ describe.skipIf(!url)('Cloudflare R2 stores against PostgreSQL', () => {
     expect(updated).toMatchObject({ status: 'compensated', version: 2, tokenId: 'f'.repeat(32) });
     const cleared = await runs.update(WORKSPACE, created.record.id, 2, { tokenId: undefined });
     expect(cleared?.tokenId).toBeUndefined();
+  });
+
+  test('grant lifecycle audit is recorded in the issuing Workspace only', async () => {
+    const fixture = cloudflareProductsFixture();
+    const server = serveFake(fixture.handler);
+    servers.push(server);
+    const http = new CloudflareProductsHttp({
+      fetch: server.fetch,
+      baseUrl: `${server.origin}/client/v4`,
+    });
+    const access = new CloudflareProductAccess({
+      read: async () => CONNECTION,
+    } as unknown as CloudflareConnectionStore);
+    const keys = new PostgresR2KeyStore(database);
+    const r2 = new R2Access(access, http, keys, new AuditLog(database));
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    await r2.rotate(WORKSPACE, ACTOR, issued.key.id);
+
+    // The test role is a superuser, which bypasses RLS; read as the app role
+    // to prove the audit trail is Workspace-scoped.
+    await db.createAppRole();
+    const read = async (workspaceId: string) =>
+      (await db.sql.begin(async (tx) => {
+        await tx.unsafe('SET LOCAL ROLE ostia_app');
+        await tx.unsafe("SELECT set_config('app.workspace_id', $1, true)", [workspaceId]);
+        return (await tx.unsafe(
+          "SELECT action, metadata, actor_kind, actor_id FROM audit_events WHERE action LIKE 'r2.grant.%' ORDER BY action",
+        )) as Array<{
+          action: string;
+          metadata: Record<string, unknown>;
+          actor_kind: string;
+          actor_id: string;
+        }>;
+      })) ?? [];
+    const rows = await read(WORKSPACE);
+    expect(rows.map(({ action }) => action)).toEqual(['r2.grant.issued', 'r2.grant.rotated']);
+    for (const row of rows) {
+      expect(row.actor_kind).toBe('operator_user');
+      expect(row.actor_id).toBe('fixture-operator');
+      expect(row.metadata).toMatchObject({
+        issuer: 'cloudflare',
+        keyVersion: expect.any(Number),
+        scope: {
+          accountId: PRODUCTS_ACCOUNT,
+          bucket: 'reports',
+          jurisdiction: 'default',
+          permission: 'read',
+        },
+        actor: { kind: 'operator_user', id: 'fixture-operator' },
+      });
+    }
+    expect(await read(WORKSPACE_B)).toEqual([]);
   });
 
   test('the application role sees only the current Workspace', async () => {
