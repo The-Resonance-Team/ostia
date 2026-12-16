@@ -1,7 +1,7 @@
 # Run the beta bundle as containers on one managed platform
 
-> **Status:** Proposed (draft from the Wave 1.3 spike, 2026-12-16). Revisit at
-> Wave 8 production readiness and Wave 10 beta expansion.
+> **Status:** Accepted (2026-12-16, maintainer approved). Revisit at Wave 8
+> production readiness and Wave 10 beta expansion.
 
 ## Context
 

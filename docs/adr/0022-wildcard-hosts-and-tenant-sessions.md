@@ -1,6 +1,6 @@
 # Serve tenants on wildcard subdomains with host-scoped sessions
 
-> **Status:** Proposed (draft from the Wave 1.3 spike, 2026-12-16).
+> **Status:** Accepted (2026-12-16, maintainer approved).
 
 ## Context
 

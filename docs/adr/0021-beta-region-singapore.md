@@ -1,7 +1,7 @@
 # Run the beta in one region: Singapore (ap-southeast-1)
 
-> **Status:** Proposed (draft from the Wave 1.3 spike, 2026-12-16). Revisit when
-> beta users appear outside Vietnam.
+> **Status:** Accepted (2026-12-16, maintainer approved). Revisit when beta
+> users appear outside Vietnam.
 
 ## Context
 

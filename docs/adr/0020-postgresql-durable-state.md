@@ -1,6 +1,6 @@
 # Use managed PostgreSQL for durable state with guarded reservations and fenced job leases
 
-> **Status:** Proposed (draft from the Wave 1.3 spike, 2026-12-16).
+> **Status:** Accepted (2026-12-16, maintainer approved).
 
 ## Context
 
