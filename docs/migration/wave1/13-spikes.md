@@ -7,14 +7,14 @@
 
 ## Summary
 
-| #   | Spike                                                       | Result                                                                                                                                                                  | Draft ADR                                                    |
-| --- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| 1   | Wildcard hostname, TLS, sign-in/callback with two users     | Measured locally with a wildcard certificate and two tenant hosts. Real domain and identity provider are pending the user.                                              | [0022](../../adr/0022-wildcard-hosts-and-tenant-sessions.md) |
-| 2   | PostgreSQL reservations, job leases, export/import, restore | All four measured on PostgreSQL 18.7: invariant held under 32 concurrent workers, crashed worker reclaimed in 2 s, restore drill 5.713 s for 217 MB.                    | [0020](../../adr/0020-postgresql-durable-state.md)           |
-| 3   | Managed container bundle vs Vercel/Worker                   | Compared from public pricing and limits fetched 2026-12-16. Container bundle is about $12.50-14.69/month for beta; the Vercel/Worker split is about $27.19-43.19/month. | [0019](../../adr/0019-beta-hosting-substrate.md)             |
-| 4   | One region                                                  | Singapore (ap-southeast-1). Measured TCP connect from Ho Chi Minh City: 50 ms, against 101 ms Mumbai, 130 ms Tokyo, 230 ms Sydney, 232 ms Frankfurt, 266 ms Virginia.   | [0021](../../adr/0021-beta-region-singapore.md)              |
+| #   | Spike                                                       | Result                                                                                                                                                                                                            | Draft ADR                                                    |
+| --- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| 1   | Wildcard hostname, TLS, sign-in/callback with two users     | Measured locally with a wildcard certificate and two tenant hosts. Real domain and identity provider are pending the user.                                                                                        | [0022](../../adr/0022-wildcard-hosts-and-tenant-sessions.md) |
+| 2   | PostgreSQL reservations, job leases, export/import, restore | All four measured on PostgreSQL 18.7: invariant held under 32 concurrent workers, crashed worker reclaimed in 2 s, restore drill 5.713 s for 217 MB.                                                              | [0020](../../adr/0020-postgresql-durable-state.md)           |
+| 3   | Managed container bundle vs Vercel/Worker                   | Compared from public pricing and limits fetched 2026-12-16. Container bundle is about $12.50-15.28/month for beta (the upper bound is a Singapore estimate); the Vercel/Worker split is about $27.19-43.19/month. | [0019](../../adr/0019-beta-hosting-substrate.md)             |
+| 4   | One region                                                  | Singapore (ap-southeast-1). Measured TCP connect from Ho Chi Minh City: 50 ms, against 101 ms Mumbai, 130 ms Tokyo, 220.5 ms Oregon, 230 ms Sydney, 232 ms Frankfurt, 266 ms Virginia.                            | [0021](../../adr/0021-beta-region-singapore.md)              |
 
-**Beta recommendation:** run the whole Ostia bundle (API, web, worker, proxy) as containers on one managed container platform - Fly.io Machines is the lowest published always-on estimate - in Singapore, put Cloudflare in front for DNS and wildcard TLS, and use managed PostgreSQL in the same region. Estimated beta cost is about $12.50-14.69 per month plus the domain. The restore drill is measured for a logical restore; the managed point-in-time restore is pending a paid instance and user credentials.
+**Beta recommendation:** run the whole Ostia bundle (API, web, worker, proxy) as containers on one managed container platform - Fly.io Machines is the lowest published bundle estimate in this comparison - in Singapore, put Cloudflare in front for DNS and wildcard TLS, and use managed PostgreSQL in the same region. Estimated beta cost is about $12.50-15.28 per month plus the domain (the upper bound is a Singapore estimate for a second 256 MB proxy machine). The restore drill is measured for a logical restore; the managed point-in-time restore is pending a paid instance and user credentials.
 
 ## Method and environment
 
@@ -230,9 +230,9 @@ Measured result, guarded update versus a naive read-then-write:
 | Naive read, then write          | 3200     | 1088     | 2112     | **32**                | **1088 leaked**          | **broken** |
 
 The naive version oversubscribed the quota (32 reserved against capacity 20)
-and leaked reservations because the read and the write are not one atomic
-step. The guarded version never exceeded the capacity and left no reservation
-behind.
+because the read and the write are not one atomic step, and its release left
+the reservation rows open (1088 leaked). The guarded version never exceeded
+the capacity and left no reservation behind.
 
 ### 2b. Job lease
 
@@ -346,7 +346,7 @@ as the tenant context, and rows for two Workspaces.
 ```text
 context A (set local)              visible=2  alpha=2
 context B (set local)              visible=1
-cross-tenant insert as A into B    ERROR: new row violates row-level security policy
+cross-tenant insert as B into A    ERROR: new row violates row-level security policy
 session-level SET for A, no reset  request 1 visible=2
   next request for B, no SET       request 2 visible=2  leaked=alpha note 1
 after RESET                        request 3 visible=0   (fail closed)
@@ -384,10 +384,10 @@ a daily logical dump. See ADR 0020.
 
 | Dimension                        | A: Vercel + Workers                                                                                                                                                                 | B: Managed container bundle                                                                              | Evidence                                    |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Beta compute cost                | Vercel Pro $20 + Workers Paid $5 = $25                                                                                                                                              | Fly 1 GB in Singapore $8.50, or 512 MB $3.69                                                             | Pricing pages, 2026-12-16                   |
+| Beta compute cost                | Vercel Pro $20 + Workers Paid $5 = $25                                                                                                                                              | Fly 1 GB in Singapore $8.50; 512 MB $3.69 in Fly's US base regions                                       | Pricing pages, 2026-12-16                   |
 | Managed PostgreSQL               | Neon Free $0 (Launch example $16) or Supabase Pro $25                                                                                                                               | Fly Managed Postgres Developer $4                                                                        | Pricing pages                               |
-| TCP proxy / long-running process | Needs a VM: Fly 256 MB $2.19, or existing Oracle free tier                                                                                                                          | Runs beside the bundle                                                                                   | ADR 0007; Fly pricing                       |
-| Total beta estimate              | **$27.19-43.19/month**                                                                                                                                                              | **$12.50-14.69/month**                                                                                   | See cost table                              |
+| TCP proxy / long-running process | Needs a VM: Fly 256 MB $2.19 US base, or existing Oracle free tier                                                                                                                  | Runs beside the bundle                                                                                   | ADR 0007; Fly pricing                       |
+| Total beta estimate              | **$27.19-43.19/month**                                                                                                                                                              | **$12.50-15.28/month**                                                                                   | See cost table                              |
 | Background worker limits         | Vercel Functions: 300 s Hobby, 800 s Pro (1800 s beta); cron 1/day Hobby, 1/min Pro. Workers: 30 s CPU default, 5 min max per invocation, 15 min per Cron Trigger, Queues available | No invocation duration limit while the process runs; own scheduler loop; platform restarts the container | Vercel and Cloudflare docs                  |
 | DNS and TLS                      | Vercel wildcard needs a DNS challenge via Vercel nameservers or delegation; Cloudflare Universal SSL covers apex plus first-level wildcard                                          | Platform wildcard domain (Fly certificates, Render and Railway wildcard support) or Cloudflare in front  | Vercel, Cloudflare, Render and Railway docs |
 | Network                          | Serverless egress; no inbound TCP listener for the proxy; edge anycast                                                                                                              | Full inbound and outbound TCP, private network to the database in the same region                        | ADR 0007; platform docs                     |
@@ -397,7 +397,7 @@ Published prices used (fetched 2026-12-16):
 
 - Vercel Pro: $20/month including $20 of usage credit. Maximum function duration: Hobby 300 s, Pro 800 s (1800 s extended beta). Cron jobs: Hobby once per day, Pro once per minute.
 - Cloudflare Workers Paid: $5/month account minimum. CPU time default 30 s, maximum 5 min per invocation, 15 min per Cron Trigger invocation. Queues include 1,000,000 operations/month, then $0.40/million.
-- Fly.io: `shared-cpu-1x` 512 MB $3.69/month, 1 GB $6.70/month, 1 GB in Singapore $8.50/month; Managed Postgres Developer $4/month with storage included; Fly's own example is "a small web app with Managed Postgres about $9 a month".
+- Fly.io: `shared-cpu-1x` 512 MB $3.69/month and 1 GB $6.70/month (Ashburn/Secaucus base), 1 GB in Singapore $8.50/month; Managed Postgres Developer $4/month with storage included; Fly's own example is "a small web app with Managed Postgres about $9 a month".
 - Railway: Hobby $5/month minimum usage including $5 of credit; Pro $20 minimum.
 - Render: web service 512 MB/0.5 CPU $7/month; Postgres 256 MB $6/month; Singapore is a listed region.
 - Neon: Free $0 with 100 compute-hours/month; Launch is usage-based (the "side project or MVP" example is $16/month). Singapore is a supported region.
@@ -409,15 +409,22 @@ Assumptions: one beta user, one Personal Workspace, always-on API and worker,
 low traffic, 217 MB database, egress inside the included allowance, and a
 domain paid separately (about $10-15/year).
 
-| Line        | A: Vercel + Workers                               | B: Fly bundle                                                            | B': Render bundle       |
-| ----------- | ------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------- |
-| App compute | Vercel Pro $20.00                                 | Fly 1 GB `sin` $8.50                                                     | Render web 512 MB $7.00 |
-| Edge/queue  | Workers Paid $5.00                                | included in the process                                                  | included                |
-| PostgreSQL  | Neon Free $0.00 (Launch $16.00)                   | Fly Managed Postgres $4.00                                               | Render Postgres $6.00   |
-| TCP proxy   | Fly 256 MB $2.19 (or $0 on existing free OCI)     | same machine                                                             | same machine            |
-| **Total**   | **$27.19** (Neon Free) / **$43.19** (Neon Launch) | **$12.50** (one machine) - **$14.69** (proxy on a second 256 MB machine) | **$13.00**              |
+| Line        | A: Vercel + Workers                                   | B: Fly bundle                                                                                | B': Render bundle       |
+| ----------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------- |
+| App compute | Vercel Pro $20.00                                     | Fly 1 GB `sin` $8.50                                                                         | Render web 512 MB $7.00 |
+| Edge/queue  | Workers Paid $5.00                                    | included in the process                                                                      | included                |
+| PostgreSQL  | Neon Free $0.00 (Launch $16.00)                       | Fly Managed Postgres $4.00                                                                   | Render Postgres $6.00   |
+| TCP proxy   | Fly 256 MB $2.19 US base (or $0 on existing free OCI) | same machine                                                                                 | same machine            |
+| **Total**   | **$27.19** (Neon Free) / **$43.19** (Neon Launch)     | **$12.50** (one machine) - **$15.28** (proxy on a second 256 MB machine, Singapore estimate) | **$13.00**              |
 
 Railway is about $5 minimum plus usage; its usage was not measured.
+
+Fly's price table is for Ashburn and Secaucus, its lowest-priced regions, and
+Fly states that machine prices vary by region; only the 1 GB Singapore price
+($8.50) is published. The 512 MB and 256 MB figures above are therefore US base
+prices. The Singapore upper bound scales the 256 MB price by the published
+1 GB ratio (8.50/6.70): 8.50 + 4.00 + 2.78 = about $15.28. Confirm the exact
+Singapore prices at purchase.
 
 ### Findings
 
@@ -428,7 +435,7 @@ Railway is about $5 minimum plus usage; its usage was not measured.
 
 ### Recommendation
 
-Use option B for the beta: one managed container platform (Fly.io Machines as the lowest published always-on estimate, Railway or Render as alternates) running the whole bundle in Singapore, with Cloudflare DNS and managed PostgreSQL in the same region. Revisit at Wave 8 (production readiness) and Wave 10 (beta expansion). See ADR 0019.
+Use option B for the beta: one managed container platform (Fly.io Machines as the lowest published bundle estimate in this comparison, Railway or Render as alternates) running the whole bundle in Singapore, with Cloudflare DNS and managed PostgreSQL in the same region. Revisit at Wave 8 (production readiness) and Wave 10 (beta expansion). See ADR 0019.
 
 ### Open risks
 
@@ -443,9 +450,9 @@ Use option B for the beta: one managed container platform (Fly.io Machines as th
 ### Method
 
 TCP connect and TLS handshake times were measured from the dev host in Ho Chi
-Minh City, Vietnam, to region-specific public endpoints (six samples each,
-median). This host is in the same city and timezone as the beta user, so it is
-a fair first-order proxy; it is not a user-device measurement. Region
+Minh City, Vietnam, to the AWS S3 regional endpoint of each region (six samples
+each, median). This host is in the same city and timezone as the beta user, so
+it is a fair first-order proxy; it is not a user-device measurement. Region
 availability was taken from each provider's region docs.
 
 ### Evidence
@@ -463,9 +470,12 @@ Median of six samples, 2026-12-16:
 | us-east-1 Virginia           | 266.0 ms    | 522.0 ms      |
 
 Singapore is the closest region: about 2x better than Mumbai, 2.6x better
-than Tokyo, and 4.4-5.3x better than the US, EU and Sydney for a round trip.
-The database round trip dominates API latency, so the database and the API
-must be in the same region.
+than Tokyo, and 4.4-5.3x better than the US, EU and Sydney for a round trip in
+this sample. A repeat run from the same host kept Singapore first but changed
+the absolute medians (Singapore 88-90 ms, Tokyo 158-162 ms, Mumbai 170-191 ms,
+Sydney 168-249 ms), so the ranking is the stable result and the multipliers
+are indicative. The database round trip dominates API latency, so the database
+and the API must be in the same region.
 
 Provider availability in Singapore:
 
@@ -491,11 +501,11 @@ the container bundle, and any regional edge configuration. See ADR 0021.
 
 ## Restore drill summary (acceptance)
 
-| Item               | Result                                                                                                                                    |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Measured duration  | **5.713 s** RTO from incident to verified restore of a 217 MB database (2.499 s restore, 2.776 s verification), plus 1.884 s for the dump |
-| Method             | Logical `pg_dump -Fc` / `pg_restore -j 4`, with per-table count and MD5 manifest comparison                                               |
-| Managed PITR drill | **Unmeasured** - needs a paid managed instance and credentials; the exact steps are in section 2d                                         |
+| Item               | Result                                                                                                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Measured duration  | **5.713 s** RTO from incident to verified restore of a 217 MB database (0.44 s to drop and recreate, 2.499 s restore, 2.776 s verification), plus 1.884 s for the dump |
+| Method             | Logical `pg_dump -Fc` / `pg_restore -j 4`, with per-table count and MD5 manifest comparison                                                                            |
+| Managed PITR drill | **Unmeasured** - needs a paid managed instance and credentials; the exact steps are in section 2d                                                                      |
 
 ## Pending user actions
 
