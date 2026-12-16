@@ -14,7 +14,7 @@ endpoint or host changes. Architecture decisions live in
         │ HTTPS + Vercel Auth                  │ stdio → HTTP
         ▼                                      ▼
  ┌───────────────────────────────────────────────────────────────┐
- │ Vercel: hub-control                control.resonance.io.vn   │
+ │ Vercel: hub-control                <domain>   │
  │   /            static Next.js export (control/ui/out)         │
  │   /api/:path*  Bun function api/control - NestJS (sin1)        │
  └───────┬────────────────────────────────────────┬──────────────┘
@@ -22,10 +22,10 @@ endpoint or host changes. Architecture decisions live in
          ▼                                        ▼
  ┌────────────────────────┐       ┌─────────────────────────────────────┐
  │ Cloudflare Worker      │       │ Cloudflare Tunnel control-proxy     │
- │ hub-control-state      │       │ control-proxy.resonance.io.vn       │
+ │ hub-control-state      │       │ <domain>       │
  │        │               │       │        │                            │
  │        ▼               │       │        ▼                            │
- │ D1 hub-control-state   │       │ cloudflared on xiro-a1              │
+ │ D1 hub-control-state   │       │ cloudflared on hub-host              │
  │ quota, pin, rotation,  │       │        ▼                            │
  │ decisions, credentials │       │ 127.0.0.1:3308 (token required)      │
  └────────────────────────┘       └─────────────────────────────────────┘
@@ -37,20 +37,20 @@ endpoint or host changes. Architecture decisions live in
           │ :3307                                 │
           ▼                                       │
  ┌─────────────────────────────────────────────────┴──────────┐
- │ xiro-a1  -  Oracle A1, Always Free                          │
+ │ hub-host  -  Oracle A1, Always Free                          │
  │   control-proxy.service                                    │
  │     :3307  TCP relay (with metrics)                         │
  │     :3308  status server                                   │
  └───────────────────────────────────────┬────────────────────┘
-                                         │ private VCN 10.0.0.0/16
+                                         │ private VCN <private-address>
                                          ▼
                          ┌────────────────────────────────────────┐
                          │ MySQL HeatWave Free                   │
-                         │ xiro-mysql-free   10.0.1.135:3306     │
+                         │ hub-host   <private-address>:3306     │
                          └────────────────────────────────────────┘
 
  Notifications:  API /notify ──▶ Cloudflare Email Worker  /  OCI ONS topic
- Admin:           ssh ubuntu@xiro-a1 (Tailscale SSH)  -  no public ports
+ Admin:           ssh ubuntu@hub-host (Tailscale SSH)  -  no public ports
 ```
 
 ## Deploy and operations
@@ -66,8 +66,8 @@ endpoint or host changes. Architecture decisions live in
    only tasks tagged "ci": control-api, control-ui, control-mcp, control-proxy, control-contracts
 
  Hosts:
- xiroserver   oci-capacity-watcher (worktree ~/oci-watcher) ──terraform apply──▶ OCI Always Free
- xiro-a1      control-proxy + cloudflared + Tailscale SSH (no public ports)
+ hub-host   oci-capacity-watcher (worktree ~/oci-watcher) ──terraform apply──▶ OCI Always Free
+ hub-host      control-proxy + cloudflared + Tailscale SSH (no public ports)
 ```
 
 ### Operator workflow rollout
@@ -93,12 +93,12 @@ last success time.
 
 | What | Where | Access |
 | --- | --- | --- |
-| Dashboard + API | `control.resonance.io.vn` | Vercel Authentication, All Deployments |
-| Proxy status | `control-proxy.resonance.io.vn` | `PROXY_STATUS_TOKEN` (query `token` or `x-proxy-status-token`) |
+| Dashboard + API | `<domain>` | Vercel Authentication, All Deployments |
+| Proxy status | `<domain>` | `PROXY_STATUS_TOKEN` (query `token` or `x-proxy-status-token`) |
 | Durable state | Cloudflare Worker `hub-control-state` → D1 | Bearer `CONTROL_STATE_SECRET` |
-| MySQL proxy | `xiro-a1:3307` | Tailnet only |
-| MySQL | `10.0.1.135:3306` (HeatWave Free) | Private VCN, credentials from the client |
-| Admin SSH | `ubuntu@xiro-a1` | Tailscale SSH only |
+| MySQL proxy | `hub-host:3307` | Tailnet only |
+| MySQL | `<private-address>:3306` (HeatWave Free) | Private VCN, credentials from the client |
+| Admin SSH | `ubuntu@hub-host` | Tailscale SSH only |
 
 
 ## Access keys and quota sampling

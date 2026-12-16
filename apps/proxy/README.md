@@ -7,7 +7,7 @@ MySQL handshake and authentication pass through end to end, so the proxy never
 sees or stores credentials and needs no MySQL protocol knowledge.
 
 It is a separate process from the API and UI because it needs a long-lived TCP
-listener, which serverless platforms cannot hold: it runs on a VM (xiroserver
+listener, which serverless platforms cannot hold: it runs on a VM (hub-host
 today, Oracle A1 later), never on Vercel. See
 [docs/adr/0007-control-center.md](../../docs/adr/0007-control-center.md).
 

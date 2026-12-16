@@ -41,7 +41,7 @@ source those waves consume.
 
 ## Adaptations applied by the import
 
-Only path and package names change (the Wave 0.1 port definition):
+Path and package renames (the Wave 0.1 port definition):
 
 - `@hub/control-contracts` -> `@ostia/contracts`
 - `@hub/control-api` -> `@ostia/api`, `@hub/control-ui` -> `@ostia/web`,
@@ -51,8 +51,27 @@ Only path and package names change (the Wave 0.1 port definition):
   `config/access-flows/` (the policy YAML now lives at the repository root)
 - `/etc/control/` -> `/etc/ostia/` for local credential paths
 
-107 of the 476 moved files contain at least one of these renames. The CSV
+108 of the 476 moved files contain at least one of these renames. The CSV
 `transforms` column records which ones.
+
+### Public-repo redaction
+
+The repository is public until Wave 10, so ported documentation must not carry
+Hub's reachable infrastructure identities. Documentation rows are redacted
+during import; code and its fixtures keep the ported content.
+
+| Item | Placeholder |
+| --- | --- |
+| Machine hostnames | `hub-host` |
+| Private IPv4 addresses and CIDRs | `<private-address>` |
+| Control deployment domains | `<domain>` |
+
+The rules are patterns in the import script, not a list of the removed values,
+so the script does not reintroduce them. Service, Worker, D1, project and token
+names stay: they are configuration vocabulary, not endpoints. Redaction is part
+of the import transform, so `--check` verifies it with the rest of the file
+content, and the CSV `transforms` column records
+`redacted: <kind> -> <placeholder>` per row.
 
 ## Reproduce and verify
 

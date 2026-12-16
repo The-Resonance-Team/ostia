@@ -7,6 +7,11 @@
  * and writes docs/migration/wave1/provenance.csv. Rows with any other
  * disposition are recorded as not moved and are never copied.
  *
+ * Ported text gets only the documented adaptations: package/path renames and
+ * redaction of Hub-internal endpoints (hostnames, private addresses and the
+ * Control deployment domains) for the public snapshot. The provenance
+ * transforms column records every adaptation per path.
+ *
  * The Hub checkout is read-only: files are read with `git show` at the
  * baseline SHA and nothing is written there.
  *
@@ -41,6 +46,23 @@ const RENAMES = [
   ['/etc/control/', '/etc/ostia/', 'control/api/'],
   // Tooling scripts keep their Hub-relative import of the API sources.
   ['../api/src/', '../../apps/api/src/', 'control/scripts/'],
+];
+
+// Hub-internal endpoints are removed from the public snapshot: machine
+// hostnames, network addresses and the Control deployment domains. The
+// repository is public until Wave 10, so the port keeps the documents but not
+// the reachable infrastructure identities. Only documentation rows are
+// redacted; code and its fixtures keep the ported content. Service, Worker,
+// D1, project and token names stay: they are configuration vocabulary, not
+// endpoints.
+//
+// The rules are patterns, never the removed values, so this file does not
+// reintroduce what the redaction removes. `xiro` is the public maintainer
+// handle; a host name built on it is a Hub machine name.
+const REDACTIONS = [
+  [/\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})(?:\/\d{1,2})?\b/gu, '<private-address>', 'private address'],
+  [/\bxiro(?!thedev)[a-z0-9-]*\b/gu, 'hub-host', 'hub hostname'],
+  [/\b[a-z0-9-]+\.resonance\.io\.vn\b/gu, '<domain>', 'deployment domain'],
 ];
 
 // Upstream notices are kept together instead of looking like app licenses.
@@ -83,7 +105,7 @@ function hubFile(path) {
   return execFileSync('git', ['-C', HUB_DIR, 'show', BASELINE_SHA + ':' + path], { maxBuffer: 64 * 1024 * 1024 });
 }
 
-function transform(sourcePath, contents) {
+function transform(sourcePath, kind, contents) {
   let text = contents.toString('utf8');
   const applied = [];
   for (const [from, to, scope] of RENAMES) {
@@ -91,6 +113,11 @@ function transform(sourcePath, contents) {
     if (!text.includes(from)) continue;
     text = text.split(from).join(to);
     applied.push(from + ' -> ' + to);
+  }
+  for (const [rule, to, label] of kind === 'docs' ? REDACTIONS : []) {
+    if (!text.match(rule)) continue;
+    text = text.replace(rule, to);
+    applied.push('redacted: ' + label + ' -> ' + to);
   }
   return { contents: Buffer.from(text, 'utf8'), applied };
 }
@@ -113,7 +140,7 @@ for (const row of rows) {
     lines.push([row.path, row.kind, row.owner, row.disposition, '', 'not moved: ' + row.disposition, ''].map((v) => '"' + v + '"').join(','));
     continue;
   }
-  const { contents, applied } = transform(row.path, hubFile(row.path));
+  const { contents, applied } = transform(row.path, row.kind, hubFile(row.path));
   if (mode === 'write') {
     mkdirSync(dirname(dest), { recursive: true });
     writeFileSync(dest, contents);

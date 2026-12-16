@@ -60,7 +60,7 @@ on a missing or unknown previous commit, so a first deployment is never
 skipped by accident.
 
 Production promotion is explicit: the project does not auto-assign custom
-domains, so a new production deployment stays off `control.resonance.io.vn`
+domains, so a new production deployment stays off `<domain>`
 until it is promoted. Sign in on the candidate and check the dashboard,
 `/api/health`, providers and settings, then run:
 

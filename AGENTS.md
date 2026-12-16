@@ -28,7 +28,7 @@ second lockfile or a per-app toolchain pin.
 | `bun run check` | Lint and typecheck every workspace |
 | `bun run test` | Run wired tests |
 | `bun run check:access-flows` | Validate the Flow catalog |
-| `bun run format` / `format:check` | Format or verify formatting |
+| `bun run format` | Format Ostia-owned files; never run it over the ported snapshot (see below) |
 
 ## Working rules
 
@@ -55,8 +55,15 @@ Later waves move code into the provider-first module layout. Until then, treat
 `docs/migration/wave0/01-baseline-manifest.md` as the authoritative inventory of
 each path's disposition, owner and target consumer.
 
-The Hub Control docs are preserved under `docs/hub-control/`; the Ostia
-glossary and architecture notes supersede them for new work.
+Ported files stay byte-identical to the import transform: the import's
+`--check` mode fails if a ported file is formatted, edited or moved by hand.
+Run `bun run format` only on files Ostia owns, or record a new adaptation in
+the import script first.
+
+The Hub Control docs are preserved under `docs/hub-control/` with Hub-internal
+hostnames, addresses and deployment domains redacted (see
+`docs/migration/wave1/README.md`); the Ostia glossary and architecture notes
+supersede them for new work.
 
 ## Agent skills and subagents
 
