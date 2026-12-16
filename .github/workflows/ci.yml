@@ -118,18 +118,34 @@ jobs:
     name: ui-playwright
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ostia
+          POSTGRES_PASSWORD: ostia
+          POSTGRES_DB: ostia_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ostia -d ostia_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Note the parked feature specs
-        run: echo "::notice title=UI Playwright::Only the shell smoke spec runs; the ported feature specs are parked until Waves 2-5 wire their screens."
+        run: echo "::notice title=UI Playwright::The shell specs and the host-mapped login/onboarding spec run; the ported feature specs are parked until Waves 2-5 wire their screens."
       - name: Install Chromium
         working-directory: apps/web
         run: bunx playwright install --with-deps chromium
-      - name: Run the shell smoke spec
+      - name: Run the UI specs
         working-directory: apps/web
+        env:
+          DATABASE_URL: postgres://ostia:ostia@127.0.0.1:5432/ostia_test
         run: bun run test:e2e
 
   mcp-oauth:

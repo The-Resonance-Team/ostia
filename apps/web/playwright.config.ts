@@ -2,9 +2,27 @@ import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 3100;
 const BASE_URL = 'http://127.0.0.1:' + PORT;
+const API_PORT = 3001;
+const API_URL = 'http://127.0.0.1:' + API_PORT;
 
 /**
- * Wave 2.2 runs the shell smoke and shell contract specs.
+ * The test deployment's base domain. Browsers reach the apex and the two
+ * tenant hosts through --host-resolver-rules; nothing is looked up in DNS.
+ */
+const BASE_DOMAIN = 'ostia.test';
+const E2E_HOSTS = [BASE_DOMAIN, 'alice.' + BASE_DOMAIN, 'bob.' + BASE_DOMAIN] as const;
+const hostResolverRules = E2E_HOSTS.map((host) => 'MAP ' + host + ' 127.0.0.1').join(', ');
+
+/**
+ * The auth spec needs PostgreSQL (the API fixture onboards two users into a
+ * throwaway database). Without DATABASE_URL the shell specs still run, and
+ * the API server is not started at all.
+ */
+const DATABASE_URL = process.env.DATABASE_URL;
+
+/**
+ * Wave 2.4 runs the shell specs plus, when a database is available, the
+ * login/onboarding spec across the apex and two subdomains.
  *
  * The ported feature specs (overview, quotas, analytics, connections,
  * access-keys, oracle-cloud) stay in e2e/ but are parked: their screens are
@@ -12,7 +30,7 @@ const BASE_URL = 'http://127.0.0.1:' + PORT;
  */
 export default defineConfig({
   testDir: './e2e',
-  testMatch: ['smoke.spec.ts', 'shell.spec.ts'],
+  testMatch: ['smoke.spec.ts', 'shell.spec.ts', ...(DATABASE_URL ? ['auth-hosts.spec.ts'] : [])],
   timeout: 60_000,
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
@@ -23,11 +41,35 @@ export default defineConfig({
     baseURL: BASE_URL,
     trace: 'retain-on-failure',
   },
-  webServer: {
-    command: 'bunx next dev -p ' + PORT,
-    url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  webServer: [
+    {
+      command: 'bunx next dev -p ' + PORT,
+      url: BASE_URL,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: { OSTIA_BASE_DOMAIN: BASE_DOMAIN },
+    },
+    ...(DATABASE_URL
+      ? [
+          {
+            // The API fixture reads apps/api/tsconfig.json, so it runs from
+            // its own workspace; it drops and rebuilds its database first.
+            command: 'cd ../api && exec bun test/playwright/api-server.ts',
+            url: API_URL + '/health',
+            reuseExistingServer: false,
+            timeout: 120_000,
+            env: { DATABASE_URL, OSTIA_BASE_DOMAIN: BASE_DOMAIN },
+          },
+        ]
+      : []),
+  ],
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: { args: ['--host-resolver-rules=' + hostResolverRules] },
+      },
+    },
+  ],
 });

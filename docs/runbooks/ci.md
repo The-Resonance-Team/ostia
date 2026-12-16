@@ -16,20 +16,20 @@ A stub lane still runs and prints an explicit notice. Silence is never a pass.
 
 ## CI lanes
 
-| Lane                     | What it proves                                                                                                                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`                 | Prettier on the files changed since the base; ported files excluded.                                                                                    |
-| `lint`                   | oxlint over every workspace.                                                                                                                            |
-| `typecheck`              | Turbo typecheck plus the API scope guard.                                                                                                               |
-| `unit`                   | Every wired unit test in every workspace.                                                                                                               |
-| `provider-fixtures`      | Ported Provider contract fixtures. Providers without a fixture, or blocked by a replace-owned module, are listed by `scripts/ci/provider-fixtures.mjs`. |
-| `api-db-job-integration` | API integration over HTTP and the worker migration job against a throwaway PostgreSQL service.                                                          |
-| `ui-playwright`          | The web shell smoke spec. Feature specs stay parked until Waves 2-5.                                                                                    |
-| `mcp-oauth`              | Remote MCP OAuth consent and scoped token.                                                                                                              |
-| `proxy-tcp`              | TCP relay unit tests and the MySQL end-to-end test.                                                                                                     |
-| `build-deployables`      | Every app is a complete deployable and the whole workspace builds.                                                                                      |
-| `access-flows`           | The Flow catalog validates against its schema.                                                                                                          |
-| `environment-config`     | Staging and production values are separate and fake-only.                                                                                               |
+| Lane                     | What it proves                                                                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`                 | Prettier on the files changed since the base; ported files excluded.                                                                                            |
+| `lint`                   | oxlint over every workspace.                                                                                                                                    |
+| `typecheck`              | Turbo typecheck plus the API scope guard.                                                                                                                       |
+| `unit`                   | Every wired unit test in every workspace.                                                                                                                       |
+| `provider-fixtures`      | Ported Provider contract fixtures. Providers without a fixture, or blocked by a replace-owned module, are listed by `scripts/ci/provider-fixtures.mjs`.         |
+| `api-db-job-integration` | API integration over HTTP and the worker migration job against a throwaway PostgreSQL service.                                                                  |
+| `ui-playwright`          | The web shell specs and the host-mapped login/onboarding spec over the apex and two subdomains (PostgreSQL service). Feature specs stay parked until Waves 2-5. |
+| `mcp-oauth`              | Remote MCP OAuth consent and scoped token.                                                                                                                      |
+| `proxy-tcp`              | TCP relay unit tests and the MySQL end-to-end test.                                                                                                             |
+| `build-deployables`      | Every app is a complete deployable and the whole workspace builds.                                                                                              |
+| `access-flows`           | The Flow catalog validates against its schema.                                                                                                                  |
+| `environment-config`     | Staging and production values are separate and fake-only.                                                                                                       |
 
 ## Security lanes
 

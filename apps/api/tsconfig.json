@@ -165,6 +165,7 @@
     "test/integration/platform-workspaces.integration.spec.ts",
     "test/integration/provider-directory.integration.spec.ts",
     "test/integration/runtime-health.integration.spec.ts",
+    "test/playwright/api-server.ts",
     "test/support/credentials.ts",
     "test/support/emulate-server.ts",
     "test/support/fake-server.ts",

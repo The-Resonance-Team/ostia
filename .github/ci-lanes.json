@@ -16,7 +16,7 @@
   ],
   "stubs": {
     "provider-fixtures": "Runs the ported contract fixtures; providers with no fixture yet, or whose fixture waits on a replace-owned module, are listed explicitly by scripts/ci/provider-fixtures.mjs.",
-    "ui-playwright": "Runs the shell smoke spec only: the ported feature specs are parked until Waves 2-5 wire their screens.",
+    "ui-playwright": "Runs the shell specs plus the host-mapped login/onboarding spec against PostgreSQL; the ported feature specs are parked until Waves 2-5 wire their screens.",
     "api-db-job-integration": "API integration covers the health skeleton; the worker migration integration test and the migration CLI run against a throwaway PostgreSQL service."
   }
 }
