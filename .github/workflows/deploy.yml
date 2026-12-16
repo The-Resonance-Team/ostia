@@ -1,8 +1,19 @@
 name: deploy
 
 on:
+  # A successful release candidate on main deploys staging automatically.
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
+      environment:
+        description: Target environment
+        required: true
+        default: staging
+        type: choice
+        options: [staging, production]
       release-sha:
         description: Candidate SHA produced by release.yml
         required: true
@@ -12,23 +23,58 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-production
+  group: deploy-${{ github.event_name == 'workflow_run' && 'staging' || github.event.inputs.environment }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     name: deploy
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    # The GitHub environment owns this target's variables, secrets and approval
+    # rules. staging and production never share a credential.
     environment:
-      name: production
+      name: ${{ github.event_name == 'workflow_run' && 'staging' || github.event.inputs.environment }}
+    env:
+      OSTIA_ENVIRONMENT: ${{ github.event_name == 'workflow_run' && 'staging' || github.event.inputs.environment }}
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.event.inputs.release-sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.release-sha }}
+          ref: ${{ env.RELEASE_SHA }}
           persist-credentials: false
-      - name: Deploy gate
+      - uses: ./.github/actions/setup
+      - name: Validate environment separation
+        run: bun scripts/ci/check-environments.mjs
+      - name: Migration job
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          echo 'Deploy is scaffolded only: no production infrastructure exists yet.'
-          echo 'When it does: expand migration -> canary Workspace -> smoke/observe -> traffic,'
-          echo 'with release evidence and a rollback target recorded on the run.'
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice title=Migration skipped::DATABASE_URL is not configured for $OSTIA_ENVIRONMENT; hosted state arrives in Wave 2."
+            exit 0
+          fi
+          (cd apps/worker && bun run migrate)
+      - name: Deploy candidate
+        env:
+          OSTIA_DEPLOY_ENABLED: ${{ vars.OSTIA_DEPLOY_ENABLED }}
+        run: |
+          if [ "$OSTIA_DEPLOY_ENABLED" != "true" ]; then
+            echo "::notice title=Deploy pending Wave 1.3::Hosting platform and region are not decided; no deployment was performed."
+            {
+              echo "## Deploy pending"
+              echo
+              echo "- Environment: $OSTIA_ENVIRONMENT"
+              echo "- Commit: $RELEASE_SHA"
+              echo "- No deployment was performed: the Wave 1.3 ADR decides hosting."
+              echo "- Activation checklist and rollback: docs/runbooks/staging.md"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          bun scripts/deploy/deploy.mjs --environment "$OSTIA_ENVIRONMENT" --sha "$RELEASE_SHA"
+      - name: Smoke the environment
+        if: vars.OSTIA_DEPLOY_ENABLED == 'true'
+        env:
+          OSTIA_API_URL: ${{ vars.OSTIA_API_URL }}
+        run: bun scripts/deploy/smoke.mjs --base-url "$OSTIA_API_URL" --sha "$RELEASE_SHA"

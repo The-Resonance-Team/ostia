@@ -1,4 +1,6 @@
-# Format and lint staged files, then verify types and tests across the workspace.
+# Scan staged changes for credentials, format and lint them, then verify
+# types and tests across the workspace.
+bun scripts/ci/scan-staged-secrets.mjs
 bunx lint-staged
 bun run typecheck
 bun run test

@@ -1,0 +1,7 @@
+{
+  "$comment": "Required security lanes. security-success fails when one is missing or failed. A skipped optional lane passes only because its entry documents the reason.",
+  "required": ["secret-scan", "dependency-review", "dependency-audit", "action-pinning"],
+  "optional": {
+    "dependency-review": "Runs on pull requests only (skipped on push and schedule), and skips when the repository dependency graph is unavailable; a maintainer must enable it in repository settings."
+  }
+}

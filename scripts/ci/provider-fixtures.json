@@ -1,0 +1,33 @@
+{
+  "cloudflare": { "state": "active", "spec": "test/contract/cloudflare.contract.spec.ts" },
+  "oracle-cloud": { "state": "active", "spec": "test/contract/oracle-cloud.contract.spec.ts" },
+  "vercel": { "state": "active", "spec": "test/contract/vercel.contract.spec.ts" },
+  "firecrawl": { "state": "active", "spec": "test/contract/firecrawl.contract.spec.ts" },
+  "context7": { "state": "active", "spec": "test/contract/context7.contract.spec.ts" },
+  "neon": { "state": "active", "spec": "test/contract/neon.contract.spec.ts" },
+  "supabase": { "state": "active", "spec": "test/contract/supabase.contract.spec.ts" },
+  "turso": { "state": "active", "spec": "test/contract/turso.contract.spec.ts" },
+  "upstash": { "state": "active", "spec": "test/contract/upstash.contract.spec.ts" },
+  "resend": {
+    "state": "blocked",
+    "spec": "test/contract/resend.contract.spec.ts",
+    "blockedBy": "src/credentials/credential-adapters.ts",
+    "reason": "the contract imports credential-adapters, a replace-owned module the Wave 4 Resend slice brings"
+  },
+  "aws": {
+    "state": "stub",
+    "reason": "no contract fixture ported yet; Wave 5.2 owns the AWS adapter"
+  },
+  "google-cloud": {
+    "state": "stub",
+    "reason": "no contract fixture ported yet; Wave 5.2 owns the Google Cloud adapter"
+  },
+  "azure": {
+    "state": "stub",
+    "reason": "no contract fixture ported yet; Wave 5.2 owns the Azure adapter"
+  },
+  "github": { "state": "active", "spec": "test/contract/github.contract.spec.ts" },
+  "grafana-cloud": { "state": "active", "spec": "test/contract/grafana-cloud.contract.spec.ts" },
+  "mongodb-atlas": { "state": "active", "spec": "test/contract/mongodb-atlas.contract.spec.ts" },
+  "sentry": { "state": "active", "spec": "test/contract/sentry.contract.spec.ts" }
+}

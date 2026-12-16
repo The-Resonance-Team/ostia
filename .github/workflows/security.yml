@@ -24,10 +24,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Scan the checkout with gitleaks
+          fetch-depth: 0
+      - name: Scan the working tree and the full history with gitleaks
         run: |
           docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 \
-            detect --source /repo --config /repo/.gitleaks.toml --no-git --redact --exit-code 1
+            detect --source /repo --config /repo/.gitleaks.toml --redact --exit-code 1 --verbose
 
   dependency-review:
     name: dependency-review
@@ -36,7 +37,8 @@ jobs:
     timeout-minutes: 10
     steps:
       # The dependency review API needs the repository's Dependency graph,
-      # which a workflow cannot enable. Skip until a maintainer turns it on.
+      # which a workflow cannot enable. The lane is optional in
+      # .github/security-lanes.json until a maintainer turns it on.
       - name: Check whether the dependency graph is available
         id: graph
         env:
@@ -53,6 +55,18 @@ jobs:
         with:
           fail-on-severity: high
 
+  dependency-audit:
+    name: dependency-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Audit the installed dependency tree
+        run: bun audit --audit-level high
+
   action-pinning:
     name: action-pinning
     runs-on: ubuntu-latest
@@ -64,17 +78,22 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
-      - run: bun scripts/ci/check-action-pins.mjs
+      - name: Every action reference is a full commit SHA
+        run: bun scripts/ci/check-action-pins.mjs
 
   security-success:
     name: security-success
     if: always()
-    needs: [secret-scan, dependency-review, action-pinning]
+    needs: [secret-scan, dependency-review, dependency-audit, action-pinning]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
       - name: Require every security lane
         env:
           NEEDS: ${{ toJSON(needs) }}
-        run: |
-          echo "$NEEDS"
-          echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
+        run: bun scripts/ci/check-lanes.mjs --manifest .github/security-lanes.json
