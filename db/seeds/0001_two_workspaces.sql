@@ -17,10 +17,22 @@ INSERT INTO users (id, identity_issuer, identity_subject, email, display_name) V
   ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'https://idp.ostia.test', 'beta-user', 'seed-beta@example.test', 'Beta User')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO workspace_memberships (workspace_id, user_id, role) VALUES
-  ('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'owner'),
-  ('22222222-2222-4222-8222-222222222222', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'owner')
-ON CONFLICT DO NOTHING;
+-- Tenant tables force row-level security, so each membership is written in
+-- its Workspace's transaction exactly as the application does. The owner role
+-- of a deployment is subject to the same policy.
+BEGIN;
+SELECT set_config('app.workspace_id', '11111111-1111-4111-8111-111111111111', true);
+INSERT INTO workspace_memberships (workspace_id, user_id, role)
+  VALUES ('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'owner')
+  ON CONFLICT DO NOTHING;
+COMMIT;
+
+BEGIN;
+SELECT set_config('app.workspace_id', '22222222-2222-4222-8222-222222222222', true);
+INSERT INTO workspace_memberships (workspace_id, user_id, role)
+  VALUES ('22222222-2222-4222-8222-222222222222', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'owner')
+  ON CONFLICT DO NOTHING;
+COMMIT;
 
 INSERT INTO workspace_domains (host, workspace_id, kind) VALUES
   ('alpha.ostia.test', '11111111-1111-4111-8111-111111111111', 'subdomain'),

@@ -62,6 +62,7 @@
     "src/platform/database.ts",
     "src/platform/http/auth.controller.ts",
     "src/platform/http/credentials.controller.ts",
+    "src/platform/http/http-error.spec.ts",
     "src/platform/http/platform-error.filter.ts",
     "src/platform/http/platform.controller.ts",
     "src/platform/http/platform.module.ts",

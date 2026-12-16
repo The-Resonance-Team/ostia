@@ -109,11 +109,16 @@ rotated.
 
 Tenant tables (`workspace_memberships`, `sessions`, `auth_handoff_codes`,
 `gateway_keys`, `mcp_oauth_grants`, `audit_events`, `credentials`) have
-row-level security enabled. The app runs each tenant transaction with
-`SET LOCAL app.workspace_id` and connects as a non-owner role
-([ADR 0020](../adr/0020-postgresql-durable-state.md)); a transaction without
-context sees no tenant row. `workspace_domains` is the routing table and is
-deliberately global: it holds only host, Workspace id and kind.
+row-level security enabled **and forced**. The deploy runs the migration job
+and the API with the same `DATABASE_URL`, so the serving role may own these
+tables; forcing the policy keeps it subject to RLS instead of silently
+bypassing it. The app runs each tenant transaction with
+`SET LOCAL app.workspace_id` ([ADR 0020](../adr/0020-postgresql-durable-state.md));
+a transaction without context sees no tenant row, whatever role it uses. A
+non-owner serving role remains the deployment target, and a superuser or
+`BYPASSRLS` role always bypasses RLS by PostgreSQL's own rules.
+`workspace_domains` is the routing table and is deliberately global: it holds
+only host, Workspace id and kind.
 
 ## Configuration
 

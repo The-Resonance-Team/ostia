@@ -3,6 +3,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** The query surface available inside a Workspace transaction. */
+export type TenantSql = {
+  unsafe<T = Record<string, unknown>>(query: string, values?: unknown[]): Promise<T[]>;
+};
+
 /**
  * A throwaway PostgreSQL database for one integration spec.
  *
@@ -16,6 +21,12 @@ export type TestDatabase = {
   readonly sql: SQL;
   applyMigrations(): Promise<void>;
   seed(file: string): Promise<void>;
+  /**
+   * Runs work in a transaction with app.workspace_id set, which is the only
+   * way the application touches a tenant table (row-level security is forced
+   * on the owner as well).
+   */
+  withWorkspace<T>(workspaceId: string, run: (sql: TenantSql) => Promise<T>): Promise<T>;
   createAppRole(): Promise<void>;
   drop(): Promise<void>;
 };
@@ -46,6 +57,15 @@ export async function createTestDatabase(baseUrl: string): Promise<TestDatabase>
     },
     async seed(file: string): Promise<void> {
       await sql.unsafe(readFileSync(join(REPO_ROOT, 'db/seeds', file), 'utf8'));
+    },
+    async withWorkspace<T>(
+      workspaceId: string,
+      run: (tenant: TenantSql) => Promise<T>,
+    ): Promise<T> {
+      return await sql.begin(async (transaction) => {
+        await transaction.unsafe("SELECT set_config('app.workspace_id', $1, true)", [workspaceId]);
+        return await run(transaction as unknown as TenantSql);
+      });
     },
     /**
      * A non-owner role for the row-level-security proof (ADR 0020: the app

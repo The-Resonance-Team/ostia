@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
-import type { CredentialContext } from './envelope';
+import { canonicalContext, type CredentialContext } from './envelope';
 
 /** The key that wraps data keys. It never enters the database. */
 export type WrappedDek = { readonly keyVersion: string; readonly wrappedDek: Buffer };
@@ -32,19 +32,9 @@ const TAG_BYTES = 16;
 const KEY_BYTES = 32;
 
 function contextDigest(context: CredentialContext): string {
-  return createHash('sha256')
-    .update(
-      JSON.stringify({
-        workspaceId: context.workspaceId,
-        provider: context.provider,
-        account: context.account,
-        capability: context.capability,
-        field: context.field,
-        version: context.version,
-      }),
-      'utf8',
-    )
-    .digest('base64url');
+  // One canonical encoding for both layers: the wrap and the value can never
+  // disagree about what they authenticated.
+  return createHash('sha256').update(canonicalContext(context), 'utf8').digest('base64url');
 }
 
 function kekAad(keyVersion: string, context: CredentialContext): Buffer {

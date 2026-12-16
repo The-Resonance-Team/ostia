@@ -250,6 +250,68 @@ describe.skipIf(!url)('Ingress, sessions and principals over HTTP', () => {
       .expect(401);
   });
 
+  test('machine principals cannot use the operator-only surface', async () => {
+    const key = await principals.createGatewayKey({
+      workspaceId: alphaWorkspaceId,
+      label: 'kind-check',
+    });
+    const grant = await principals.createMcpGrant({
+      workspaceId: alphaWorkspaceId,
+      clientId: 'kind-check',
+      subject: 'alpha@example.test',
+      ttlSeconds: 60,
+    });
+    for (const token of [key.token, grant.token]) {
+      for (const route of ['/workspace/current', '/credentials']) {
+        await request(server())
+          .get(route)
+          .set('Host', ALPHA)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(401);
+      }
+    }
+    // An unknown bearer prefix is refused, never treated as anonymous.
+    await request(server())
+      .get('/workspace/current')
+      .set('Host', ALPHA)
+      .set('Authorization', 'Bearer ostia_unknown_token')
+      .expect(401);
+  });
+
+  test('an operator session resolves as its own principal kind', async () => {
+    const flow = await signIn('alpha@example.test');
+    const principal = await request(server())
+      .get('/workspace/principal')
+      .set('Host', ALPHA)
+      .set('Cookie', flow.sessionCookie!)
+      .expect(200);
+    expect(principal.body).toMatchObject({
+      kind: 'operator_user',
+      workspaceId: alphaWorkspaceId,
+      scopes: [],
+    });
+  });
+
+  test('a callback hands off to the Workspace named by returnTo', async () => {
+    const flow = await signIn('beta@example.test', 'https://beta.ostia.test/settings');
+    expect(flow.handoff.host).toBe(BETA);
+    expect(flow.exchange.headers.location).toBe('/settings');
+  });
+
+  test('a callback cannot hand off to a Workspace the user does not belong to', async () => {
+    const start = await request(server())
+      .get('/auth/sign-in')
+      .query({ email: 'alpha@example.test', returnTo: 'https://beta.ostia.test/' })
+      .set('Host', APEX)
+      .expect(302);
+    const identityCookie = cookie(start.headers as Headers, 'ostia_identity');
+    await request(server())
+      .get(start.headers.location!)
+      .set('Host', APEX)
+      .set('Cookie', identityCookie!)
+      .expect(403);
+  });
+
   test('rejects an open redirect target', async () => {
     await request(server())
       .get('/auth/sign-in')

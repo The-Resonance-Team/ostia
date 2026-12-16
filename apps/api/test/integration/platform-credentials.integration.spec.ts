@@ -80,16 +80,19 @@ describe.skipIf(!url)('Credential store against PostgreSQL', () => {
     expect(await storeV2.read(address(), ACTOR)).toBe('fake-second-secret');
     await expect(storeV1.read(address(), ACTOR)).rejects.toThrow(CredentialDecryptionError);
 
-    const events = await db.sql.unsafe(
-      `SELECT action, metadata FROM audit_events
-        WHERE workspace_id = $1 AND action = 'credential.rotate'
-        ORDER BY id DESC LIMIT 1`,
-      [WORKSPACE_A],
+    const events = await db.withWorkspace(WORKSPACE_A, (tenant) =>
+      tenant.unsafe(
+        `SELECT action, actor_kind, actor_id, metadata FROM audit_events
+          WHERE workspace_id = $1 AND action = 'credential.rotate'
+          ORDER BY id DESC LIMIT 1`,
+        [WORKSPACE_A],
+      ),
     );
     const metadata =
       typeof events[0].metadata === 'string' ? JSON.parse(events[0].metadata) : events[0].metadata;
     expect(metadata).toMatchObject({ fromKeyVersion: 'v1', toKeyVersion: 'v2' });
     expect(JSON.stringify(metadata)).not.toContain('fake-second-secret');
+    expect(events[0]).toMatchObject({ actor_kind: ACTOR.kind, actor_id: ACTOR.id });
   });
 
   test('a missing key version fails closed and is audited', async () => {
@@ -106,11 +109,13 @@ describe.skipIf(!url)('Credential store against PostgreSQL', () => {
     await expect(reader.read(address({ field: 'isolatedField' }), ACTOR)).rejects.toThrow(
       CredentialDecryptionError,
     );
-    const audited = await db.sql.unsafe(
-      `SELECT count(*)::int AS count FROM audit_events
-        WHERE workspace_id = $1 AND action = 'credential.read_failed'
-          AND subject LIKE '%isolatedField'`,
-      [WORKSPACE_A],
+    const audited = await db.withWorkspace(WORKSPACE_A, (tenant) =>
+      tenant.unsafe(
+        `SELECT count(*)::int AS count FROM audit_events
+          WHERE workspace_id = $1 AND action = 'credential.read_failed'
+            AND subject LIKE '%isolatedField'`,
+        [WORKSPACE_A],
+      ),
     );
     expect(audited[0].count).toBe(1);
   });
@@ -119,8 +124,10 @@ describe.skipIf(!url)('Credential store against PostgreSQL', () => {
     const ring = new EnvKeyring(new Map([['v9', randomBytes(32)]]), 'v9');
     const writer = new CredentialStore(database, ring);
     await writer.put(address({ field: 'tamperedField' }), 'fake-tamper-me', ACTOR);
-    await db.sql.unsafe(
-      `UPDATE credentials SET ciphertext = decode('00', 'hex') WHERE field = 'tamperedField'`,
+    await db.withWorkspace(WORKSPACE_A, (tenant) =>
+      tenant.unsafe(
+        `UPDATE credentials SET ciphertext = decode('00', 'hex') WHERE field = 'tamperedField'`,
+      ),
     );
     await expect(writer.read(address({ field: 'tamperedField' }), ACTOR)).rejects.toThrow(
       CredentialDecryptionError,
@@ -141,10 +148,12 @@ describe.skipIf(!url)('Credential store against PostgreSQL', () => {
     await expect(
       failingStore.put(address({ field: 'neverStored' }), 'fake-value', ACTOR),
     ).rejects.toThrow(KeyUnavailableError);
-    const rows = await db.sql.unsafe(
-      `SELECT count(*)::int AS count FROM credentials
-        WHERE workspace_id = $1 AND field = 'neverStored'`,
-      [WORKSPACE_A],
+    const rows = await db.withWorkspace(WORKSPACE_A, (tenant) =>
+      tenant.unsafe(
+        `SELECT count(*)::int AS count FROM credentials
+          WHERE workspace_id = $1 AND field = 'neverStored'`,
+        [WORKSPACE_A],
+      ),
     );
     expect(rows[0].count).toBe(0);
   });
@@ -159,6 +168,20 @@ describe.skipIf(!url)('Credential store against PostgreSQL', () => {
     const recovered = await storeV2.recover(backup!, ACTOR);
     expect(recovered.keyVersion).toBe('v2');
     expect(await storeV2.read(address(), ACTOR)).toBe('fake-second-secret');
+
+    const events = await db.withWorkspace(WORKSPACE_A, (tenant) =>
+      tenant.unsafe(
+        `SELECT actor_kind, actor_id, metadata FROM audit_events
+          WHERE workspace_id = $1 AND action = 'credential.recover'
+          ORDER BY id DESC LIMIT 1`,
+        [WORKSPACE_A],
+      ),
+    );
+    const metadata =
+      typeof events[0].metadata === 'string' ? JSON.parse(events[0].metadata) : events[0].metadata;
+    expect(events[0]).toMatchObject({ actor_kind: ACTOR.kind, actor_id: ACTOR.id });
+    expect(metadata).toMatchObject({ fromVersion: backup!.version, toKeyVersion: 'v2' });
+    expect(JSON.stringify(metadata)).not.toContain('fake-second-secret');
   });
 
   test('the same address in two Workspaces stays separate', async () => {
@@ -187,22 +210,38 @@ describe.skipIf(!url)('Credential store against PostgreSQL', () => {
   });
 
   test('a ciphertext moved to another Workspace fails authentication', async () => {
-    const [source] = await db.sql.unsafe(
-      `SELECT id FROM credentials WHERE workspace_id = $1 AND field = 'apiToken'`,
-      [WORKSPACE_A],
+    // The owner is subject to row-level security, so the copy is two
+    // Workspace-scoped reads/writes, exactly like a database-level move.
+    const [source] = await db.withWorkspace(WORKSPACE_A, (tenant) =>
+      tenant.unsafe<{
+        version: number;
+        key_version: string;
+        wrapped_dek: Uint8Array;
+        nonce: Uint8Array;
+        auth_tag: Uint8Array;
+        ciphertext: Uint8Array;
+      }>(
+        `SELECT version, key_version, wrapped_dek, nonce, auth_tag, ciphertext
+           FROM credentials WHERE workspace_id = $1 AND field = 'apiToken'`,
+        [WORKSPACE_A],
+      ),
     );
-    const [target] = await db.sql.unsafe(
-      `SELECT id FROM credentials WHERE workspace_id = $1 AND field = 'apiToken'`,
-      [WORKSPACE_B],
-    );
-    await db.sql.unsafe(
-      `UPDATE credentials AS target
-          SET version = source.version, key_version = source.key_version,
-              wrapped_dek = source.wrapped_dek, nonce = source.nonce,
-              auth_tag = source.auth_tag, ciphertext = source.ciphertext
-         FROM credentials AS source
-        WHERE target.id = $1 AND source.id = $2`,
-      [target.id, source.id],
+    await db.withWorkspace(WORKSPACE_B, (tenant) =>
+      tenant.unsafe(
+        `UPDATE credentials
+            SET version = $1, key_version = $2, wrapped_dek = $3, nonce = $4,
+                auth_tag = $5, ciphertext = $6
+          WHERE workspace_id = $7 AND field = 'apiToken'`,
+        [
+          source.version,
+          source.key_version,
+          source.wrapped_dek,
+          source.nonce,
+          source.auth_tag,
+          source.ciphertext,
+          WORKSPACE_B,
+        ],
+      ),
     );
     await expect(storeV2.read(address({ workspaceId: WORKSPACE_B }), ACTOR)).rejects.toThrow(
       CredentialDecryptionError,

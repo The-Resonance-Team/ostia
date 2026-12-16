@@ -58,13 +58,15 @@ describe.skipIf(!url)('Workspace onboarding against PostgreSQL', () => {
     expect(second.created).toBe(false);
     expect(second.workspaceId).toBe(first.workspaceId);
 
-    const [counts] = await db.sql.unsafe(
-      `SELECT
-         (SELECT count(*)::int FROM workspaces WHERE slug = 'alpha-workspace') AS workspaces,
-         (SELECT count(*)::int FROM users WHERE email = 'alpha@example.test') AS users,
-         (SELECT count(*)::int FROM workspace_memberships WHERE workspace_id = $1) AS memberships,
-         (SELECT count(*)::int FROM workspace_domains WHERE workspace_id = $1) AS domains`,
-      [first.workspaceId],
+    const [counts] = await db.withWorkspace(first.workspaceId, (tenant) =>
+      tenant.unsafe(
+        `SELECT
+           (SELECT count(*)::int FROM workspaces WHERE slug = 'alpha-workspace') AS workspaces,
+           (SELECT count(*)::int FROM users WHERE email = 'alpha@example.test') AS users,
+           (SELECT count(*)::int FROM workspace_memberships WHERE workspace_id = $1) AS memberships,
+           (SELECT count(*)::int FROM workspace_domains WHERE workspace_id = $1) AS domains`,
+        [first.workspaceId],
+      ),
     );
     expect(counts).toEqual({ workspaces: 1, users: 1, memberships: 1, domains: 1 });
   });
@@ -139,6 +141,18 @@ describe.skipIf(!url)('Workspace onboarding against PostgreSQL', () => {
     });
     const beta = await store.onboard({ identity: identity('beta'), workspaceName: 'Beta' });
 
+    // FORCE row-level security means a non-superuser owner is subject to the
+    // policy too: without a Workspace context even the owner sees no row.
+    // The CI database connects as the postgres superuser, which always
+    // bypasses RLS, so the denial is only asserted for a role that RLS can
+    // apply to.
+    const [role] = await db.sql.unsafe(
+      'SELECT rolsuper OR rolbypassrls AS bypasses FROM pg_roles WHERE rolname = current_user',
+    );
+    const ownerRows = await db.sql.unsafe('SELECT * FROM workspace_memberships');
+    if (role!.bypasses) expect(ownerRows.length).toBeGreaterThan(0);
+    else expect(ownerRows).toEqual([]);
+
     await db.sql.begin(async (tx) => {
       await tx.unsafe('SET LOCAL ROLE ostia_app');
       await tx.unsafe("SELECT set_config('app.workspace_id', $1, true)", [alpha.workspaceId]);
@@ -158,12 +172,16 @@ describe.skipIf(!url)('Workspace onboarding against PostgreSQL', () => {
       await tx.unsafe('SAVEPOINT cross_tenant');
       let denied = false;
       try {
+        // A real user of the other Workspace: the only reason this insert can
+        // fail is the row-level security WITH CHECK, not a foreign key.
         await tx.unsafe(
           "INSERT INTO workspace_memberships (workspace_id, user_id, role) VALUES ($1, $2, 'owner')",
-          [beta.workspaceId, '00000000-0000-4000-8000-000000000001'],
+          [beta.workspaceId, beta.userId],
         );
-      } catch {
+      } catch (error) {
         denied = true;
+        // Bun's SQL driver keeps the PostgreSQL SQLSTATE in errno.
+        expect((error as { errno?: string }).errno).toBe('42501');
         await tx.unsafe('ROLLBACK TO SAVEPOINT cross_tenant');
       }
       expect(denied).toBe(true);
