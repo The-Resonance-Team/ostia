@@ -36,6 +36,14 @@ describe('gateway operation contracts', () => {
     expect(policy.gateway('/gateway/unknown')).toBeUndefined();
   });
 
+  test('a balanced grant never spans the other gateway service', () => {
+    const search = policy.gateway('/gateway/search');
+    const documentation = policy.gateway('/gateway/documentation');
+    expect(firecrawlBalancedGrant(documentation)).toBeUndefined();
+    expect(context7BalancedGrant(search)).toBeUndefined();
+    expect(resendBalancedGrant(search)).toBeUndefined();
+  });
+
   test('the balanced email Flow has no gateway endpoint and stays disabled', () => {
     const gate = resendBalancedFlowGate(policy);
     expect(gate.status).toBe('disabled');

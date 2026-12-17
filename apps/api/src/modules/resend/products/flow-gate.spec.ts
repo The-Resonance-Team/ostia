@@ -12,6 +12,7 @@ describe('Resend balanced Flow gate', () => {
       reason: 'Requires verified independent quota pools and equivalent sender grants.',
     });
     expect(() => policy.requireEnabled(RESEND_BALANCED_FLOW)).toThrow(/independent quota pools/u);
+    expect(policy.gateway('/gateway/email')).toBeUndefined();
   });
 
   test('the grant keeps one Provider, service and operation', () => {
@@ -28,6 +29,24 @@ describe('Resend balanced Flow gate', () => {
         service: 'email',
         template: 'send-email',
         mode: 'single-account',
+      }),
+    ).toBeUndefined();
+    expect(
+      resendBalancedGrant({
+        id: RESEND_BALANCED_FLOW,
+        provider: 'resend',
+        service: 'email',
+        template: 'search-web',
+        mode: 'balanced',
+      }),
+    ).toBeUndefined();
+    expect(
+      resendBalancedGrant({
+        id: RESEND_BALANCED_FLOW,
+        provider: 'context7',
+        service: 'email',
+        template: 'send-email',
+        mode: 'balanced',
       }),
     ).toBeUndefined();
   });

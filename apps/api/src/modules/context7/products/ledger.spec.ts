@@ -34,6 +34,16 @@ describe('Context7 shared ledger', () => {
     expect(ledgers.reserve('team-work', 'attempt-b', 1, 1)).toBe('reserved');
   });
 
+  test('a credential that moves teamspaces leaves its old ledger', () => {
+    const ledgers = new Context7Ledgers();
+    ledgers.bind('default', 'team-personal');
+    ledgers.bind('default', 'team-work');
+    expect(ledgers.scopeOf('default')).toBe('context7:teamspace:team-work');
+    expect(ledgers.summaries()).toEqual([
+      { scope: 'context7:teamspace:team-work', teamspace: 'team-work', credentials: ['default'] },
+    ]);
+  });
+
   test('an unverified teamspace has no ledger and reserves nothing', () => {
     const ledgers = new Context7Ledgers();
     expect(ledgers.reserve('team-unverified', 'attempt', 1, 1_000)).toBe('unbound');

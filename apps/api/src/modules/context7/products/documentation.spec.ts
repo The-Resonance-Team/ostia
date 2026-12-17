@@ -58,6 +58,24 @@ describe('Context7 documentation contract', () => {
         mode: 'single-account',
       }),
     ).toBeUndefined();
+    expect(
+      context7BalancedGrant({
+        id: 'context7.documentation.balanced-control',
+        provider: 'firecrawl',
+        service: 'documentation',
+        template: 'search-documentation',
+        mode: 'balanced',
+      }),
+    ).toBeUndefined();
+    expect(
+      context7BalancedGrant({
+        id: 'context7.documentation.balanced-control',
+        provider: 'context7',
+        service: 'search',
+        template: 'search-documentation',
+        mode: 'balanced',
+      }),
+    ).toBeUndefined();
   });
 
   test('a no_documentation_found answer is empty, not a failure', async () => {

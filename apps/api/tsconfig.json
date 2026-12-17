@@ -179,6 +179,7 @@
     "src/modules/context7/products/usage.spec.ts",
     "src/modules/context7/products/usage.ts",
     "src/modules/gateway-operations.spec.ts",
+    "src/modules/resend/connection/account.spec.ts",
     "src/modules/resend/connection/account.ts",
     "src/modules/resend/connection/envelope.spec.ts",
     "src/modules/resend/connection/envelope.ts",

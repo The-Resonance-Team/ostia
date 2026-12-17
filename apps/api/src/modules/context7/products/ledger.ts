@@ -20,14 +20,24 @@ export type Context7ReserveOutcome =
  * teamspace has no ledger and reserves nothing (fail closed).
  *
  * This is the provider-owned policy; the durable counter is the platform
- * quota ledger, which keys on the same scope string.
+ * quota ledger, which scopes the same verified teamspace.
  */
 export class Context7Ledgers {
   private readonly entries = new Map<string, Entry>();
 
-  /** Bind one credential to its verified teamspace; the same teamspace is one ledger. */
+  /**
+   * Bind one credential to its verified teamspace; the same teamspace is one
+   * ledger. A credential that moves moves with it: it is removed from every
+   * other ledger, so a replaced key never keeps counting against two.
+   */
   bind(account: string, teamspace: string): Context7Ledger {
     const scope = context7LedgerScope(teamspace);
+    for (const [otherScope, other] of this.entries) {
+      if (otherScope === scope) continue;
+      other.credentials.delete(account);
+      if (other.credentials.size === 0 && other.reservations.size === 0 && other.settled === 0)
+        this.entries.delete(otherScope);
+    }
     const entry = this.entries.get(scope) ?? {
       teamspace,
       credentials: new Set<string>(),

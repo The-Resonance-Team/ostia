@@ -108,7 +108,7 @@ export function Context7WorkspaceLayout({
       <div className="min-w-0 space-y-4">
         {account !== undefined && account !== '' && <Context7TeamspacesPanel account={account} />}
         <Context7AllowancePanel quota={quota} />
-        <Context7LedgerPanel teamspaces={[]} />
+        <Context7LedgerPanel />
         <Context7GrantPanel flow={flow} />
       </div>
     </div>
@@ -179,10 +179,11 @@ export function Context7AllowancePanel({ quota }: { quota?: QuotaReport }) {
 /**
  * The ledger statement.
  *
- * Context7 scopes its allowance by teamspace, not by token; the platform
- * ledger keys on that verified scope so two credentials never hold it twice.
+ * Context7 scopes its allowance by teamspace, not by token. The teamspace
+ * list above names the verified entitlements, so this panel states the rule
+ * instead of guessing them from an empty prop.
  */
-export function Context7LedgerPanel({ teamspaces }: { teamspaces: readonly string[] }) {
+export function Context7LedgerPanel() {
   return (
     <Card>
       <CardHeader>
@@ -190,7 +191,10 @@ export function Context7LedgerPanel({ teamspaces }: { teamspaces: readonly strin
       </CardHeader>
       <CardContent className="space-y-1 text-sm">
         <Badge variant="outline">per teamspace</Badge>
-        <p className="text-muted-foreground text-xs">{ledgerNote(teamspaces)}</p>
+        <p className="text-muted-foreground text-xs">
+          A Context7 allowance belongs to the verified teamspace, so every credential that resolves
+          to one teamspace shares one allowance ledger.
+        </p>
       </CardContent>
     </Card>
   );

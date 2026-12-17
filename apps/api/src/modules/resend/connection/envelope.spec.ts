@@ -19,6 +19,15 @@ describe('Resend envelope', () => {
     ]);
   });
 
+  test('a stored recipient array is read like the form string', () => {
+    expect(readResendRecipients([' a@example.test ', 'b@example.test', 'a@example.test'])).toEqual([
+      'a@example.test',
+      'b@example.test',
+    ]);
+    expect(() => readResendRecipients([42])).toThrow(/recipient/u);
+    expect(() => readResendRecipients([])).toThrow(/recipient/u);
+  });
+
   test('a missing envelope names the fields and never invents them', () => {
     expect(() => resendEnvelope({})).toThrow(/missing resendFrom, resendTo/u);
     expect(() => resendEnvelope({ from: 'a@example.test' })).toThrow(/missing resendTo/u);

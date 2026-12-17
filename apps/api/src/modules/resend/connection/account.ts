@@ -31,14 +31,13 @@ export function parseResendAccountDocument(value: unknown): ResendAccountDocumen
   }
   if (!isRecord(parsed) || typeof parsed.account !== 'string' || parsed.account === '')
     throw new Error('Invalid shared Resend connection');
+  const subject = readResendSubject(parsed.subject);
   return {
     account: parsed.account,
     apiKey: readResendApiKey(parsed.apiKey),
     ...(parsed.from === undefined ? {} : { from: readResendAddress(parsed.from, 'sender') }),
     ...(parsed.to === undefined ? {} : { to: readResendRecipients(parsed.to) }),
-    ...(readResendSubject(parsed.subject) === undefined
-      ? {}
-      : { subject: readResendSubject(parsed.subject) }),
+    ...(subject === undefined ? {} : { subject }),
   };
 }
 

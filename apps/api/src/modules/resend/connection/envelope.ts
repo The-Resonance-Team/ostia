@@ -27,17 +27,27 @@ export function readResendAddress(value: unknown, field: string): string {
   return trimmed;
 }
 
-/** A recipient list: comma separated, trimmed, de-duplicated, at most 50. */
+/**
+ * A recipient list: comma separated from the form, or the stored array,
+ * trimmed, de-duplicated and at most 50.
+ */
 export function readResendRecipients(value: unknown): string[] {
-  if (typeof value !== 'string') throw new ResendConnectionError('Enter at least one recipient.');
-  const addresses = [
-    ...new Set(
-      value
-        .split(',')
-        .map((address) => address.trim())
-        .filter((address) => address !== ''),
-    ),
-  ];
+  const entries: readonly unknown[] =
+    typeof value === 'string'
+      ? value.split(',')
+      : Array.isArray(value)
+        ? value
+        : (() => {
+            throw new ResendConnectionError('Enter at least one recipient.');
+          })();
+  const raw: string[] = [];
+  for (const entry of entries) {
+    if (typeof entry !== 'string') throw new ResendConnectionError('Enter at least one recipient.');
+    raw.push(entry);
+  }
+  const addresses = [...new Set(raw.map((address) => address.trim()))].filter(
+    (address) => address !== '',
+  );
   if (addresses.length === 0) throw new ResendConnectionError('Enter at least one recipient.');
   if (addresses.length > RESEND_MAX_RECIPIENTS)
     throw new ResendConnectionError(`Use at most ${RESEND_MAX_RECIPIENTS} recipients.`);
