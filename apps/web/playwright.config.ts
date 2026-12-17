@@ -38,6 +38,7 @@ export default defineConfig({
     'cloudflare-products.spec.ts',
     'oracle-cloud.spec.ts',
     'upstash.spec.ts',
+    'wave4-2-providers.spec.ts',
     ...(DATABASE_URL ? ['auth-hosts.spec.ts'] : []),
   ],
   timeout: 60_000,
