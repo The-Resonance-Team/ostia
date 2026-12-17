@@ -150,7 +150,9 @@ The Provider directory search and filter controls were already inline in
   `e2e/cloudflare-connection.spec.ts`. The same consolidation moves the
   Cloudflare coverage badge, primary/linked Account grouping and token action
   from the shared directory into the Cloudflare workspace;
-  `components/cloudflare/` is now the one owner of those views.
+  `components/cloudflare/` is now the one owner of those views. The parked
+  `e2e/provider-services.spec.ts` still targets the old layout and is re-wired
+  with those screens, not kept as evidence.
 - `components/provider-screens.tsx` is the web composition root, the counterpart
   of the API's `registered-providers.ts`. It registers the Oracle Cloud connect
   form and Account defaults panel and the Cloudflare discovered Account title;
