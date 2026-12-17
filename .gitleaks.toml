@@ -33,3 +33,13 @@ paths = [
 regexes = [
   '''^R2BucketPolicy$''',
 ]
+
+[[allowlists]]
+description = "Fake Context7 API keys in the upstream fixture (no real secret)"
+condition = "AND"
+paths = [
+  '''apps/api/test/support/fixtures/context7-upstream\.ts$''',
+]
+regexes = [
+  '''^ctx7-fixture-(other-)?key$''',
+]
