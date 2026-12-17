@@ -813,5 +813,8 @@ export type McpAuthorization = {
 };
 
 export * from './cloudflare';
+export * from './context7';
+export * from './firecrawl';
 export * from './oracle-cloud';
+export * from './resend';
 export * from './upstash';
