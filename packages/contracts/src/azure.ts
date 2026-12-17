@@ -33,7 +33,7 @@ export type AzureConnectRequest = {
   readonly account: AccountName;
   readonly azureClientId: string;
   readonly azureClientSecret: string;
-  readonly scope: AzureScope;
+  readonly scope?: AzureScope;
 };
 
 /** The Azure capability groups the ARM resource list is filtered into. */

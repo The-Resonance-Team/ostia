@@ -33,7 +33,7 @@ export type GoogleCloudConnectionReport = {
 export type GoogleCloudConnectRequest = {
   readonly account: AccountName;
   readonly googleCloudServiceAccountKey: string;
-  readonly scope: GoogleCloudScope;
+  readonly scope?: GoogleCloudScope;
 };
 
 /** The capability groups Cloud Asset Inventory is read by. */
