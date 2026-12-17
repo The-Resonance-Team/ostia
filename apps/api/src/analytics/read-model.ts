@@ -9,7 +9,7 @@ import {
   type QuotaReport,
 } from '@ostia/contracts';
 import { asIso, asIsoOrNull, asJson, asNumber } from '../platform/database-values';
-import type { SqlDatabase } from '../platform/database';
+import { SqlDatabase } from '../platform/database';
 import { CredentialStore, type CredentialMetadata } from '../platform/credentials/credential-store';
 import type { QuotaWindow } from '../platform/quota/quota-contract';
 import { ANALYTICS_PROVIDERS } from './analytics.tokens';

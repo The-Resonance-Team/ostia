@@ -20,7 +20,7 @@ import {
 } from '@ostia/contracts';
 import { CONTROL_API_URL } from '../config';
 import { asIso, asJson, asNumber } from '../platform/database-values';
-import type { SqlDatabase } from '../platform/database';
+import { SqlDatabase } from '../platform/database';
 import {
   CredentialStore,
   type CredentialAddress,

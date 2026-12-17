@@ -35,7 +35,6 @@
     "src/analytics/analytics.controller.ts",
     "src/analytics/analytics.module.ts",
     "src/analytics/analytics.tokens.ts",
-    "src/analytics/analytics.tokens.ts",
     "src/analytics/control-read-model.ts",
     "src/analytics/coverage.spec.ts",
     "src/analytics/coverage.ts",
