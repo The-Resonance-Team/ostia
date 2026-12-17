@@ -3,6 +3,7 @@ import { CloudflareConnectionModule } from '../modules/cloudflare/connection/clo
 import { CloudflareProductsModule } from '../modules/cloudflare/products/cloudflare-products.module';
 import { Context7Module } from '../modules/context7/context7.module';
 import { FirecrawlModule } from '../modules/firecrawl/firecrawl.module';
+import { NeonModule } from '../modules/neon/neon.module';
 import { OracleCloudConnectionModule } from '../modules/oracle-cloud/connection/oracle-cloud-connection.module';
 import { ResendModule } from '../modules/resend/resend.module';
 import { OracleCloudProductsModule } from '../modules/oracle-cloud/products/oracle-cloud-products.module';
@@ -38,6 +39,9 @@ export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS
     }),
     ...(name === 'resend' && {
       modules: [ResendModule],
+    }),
+    ...(name === 'neon' && {
+      modules: [NeonModule],
     }),
   }),
 );

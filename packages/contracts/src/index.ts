@@ -815,6 +815,10 @@ export type McpAuthorization = {
 export * from './cloudflare';
 export * from './context7';
 export * from './firecrawl';
+export * from './mongodb-atlas';
+export * from './neon';
 export * from './oracle-cloud';
 export * from './resend';
+export * from './supabase';
+export * from './turso';
 export * from './upstash';
