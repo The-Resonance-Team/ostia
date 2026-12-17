@@ -1,6 +1,8 @@
 import { CLOUDFLARE_ONLY_QA } from '../config';
 import { CloudflareConnectionModule } from '../modules/cloudflare/connection/cloudflare-connection.module';
 import { CloudflareProductsModule } from '../modules/cloudflare/products/cloudflare-products.module';
+import { OracleCloudConnectionModule } from '../modules/oracle-cloud/connection/oracle-cloud-connection.module';
+import { OracleCloudProductsModule } from '../modules/oracle-cloud/products/oracle-cloud-products.module';
 import { defineProvider, type ProviderRegistration } from './provider-registration';
 import { PROVIDERS } from './provider-catalog';
 
@@ -16,6 +18,9 @@ export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS
     name,
     ...(name === 'cloudflare' && {
       modules: [CloudflareConnectionModule, CloudflareProductsModule],
+    }),
+    ...(name === 'oracle-cloud' && {
+      modules: [OracleCloudConnectionModule, OracleCloudProductsModule],
     }),
   }),
 );
