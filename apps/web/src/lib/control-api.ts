@@ -40,6 +40,20 @@ import type {
   OracleCloudConnectionReport,
   UpstashBandwidthReport,
   UpstashInventoryReport,
+  AtlasConnectionReport,
+  AtlasInventoryReport,
+  AtlasVerification,
+  NeonConnectionReport,
+  NeonInventoryReport,
+  NeonVerification,
+  SupabaseActionResult,
+  SupabaseActionRequest,
+  SupabaseConnectionReport,
+  SupabaseInventoryReport,
+  SupabaseVerification,
+  TursoConnectionReport,
+  TursoInventoryReport,
+  TursoVerification,
 } from '@ostia/contracts';
 export { CAPABILITIES } from '@ostia/contracts';
 export type {
@@ -376,4 +390,102 @@ export function fetchUpstashInventory(
   signal?: AbortSignal,
 ): Promise<UpstashInventoryReport> {
   return get<UpstashInventoryReport>('/upstash/products/inventory', { account }, signal);
+}
+
+/** `GET /settings/neon-connection/accounts`: the Neon Account scopes. */
+export function fetchNeonConnection(signal?: AbortSignal): Promise<NeonConnectionReport> {
+  return request<NeonConnectionReport>('/settings/neon-connection/accounts', { signal });
+}
+
+/** `GET /neon/products/inventory`: the projects of one Neon Account. */
+export function fetchNeonInventory(
+  account: string,
+  signal?: AbortSignal,
+): Promise<NeonInventoryReport> {
+  return get<NeonInventoryReport>('/neon/products/inventory', { account }, signal);
+}
+
+/** `GET /settings/neon-connection/verify`: a bounded read of the key and scope. */
+export function fetchNeonVerification(
+  account: string,
+  signal?: AbortSignal,
+): Promise<NeonVerification> {
+  return get<NeonVerification>('/settings/neon-connection/verify', { account }, signal);
+}
+
+/** `GET /settings/supabase-connection/accounts`: the Supabase Account scopes. */
+export function fetchSupabaseConnection(signal?: AbortSignal): Promise<SupabaseConnectionReport> {
+  return request<SupabaseConnectionReport>('/settings/supabase-connection/accounts', { signal });
+}
+
+/** `GET /supabase/products/inventory`: the project, buckets and functions. */
+export function fetchSupabaseInventory(
+  account: string,
+  signal?: AbortSignal,
+): Promise<SupabaseInventoryReport> {
+  return get<SupabaseInventoryReport>('/supabase/products/inventory', { account }, signal);
+}
+
+/** `GET /settings/supabase-connection/verify`: a bounded read of the token and scope. */
+export function fetchSupabaseVerification(
+  account: string,
+  signal?: AbortSignal,
+): Promise<SupabaseVerification> {
+  return get<SupabaseVerification>('/settings/supabase-connection/verify', { account }, signal);
+}
+
+/** `POST /supabase/products/actions`: one bucket action for an Account. */
+export function runSupabaseAction(
+  action: SupabaseActionRequest,
+  signal?: AbortSignal,
+): Promise<SupabaseActionResult> {
+  return request<SupabaseActionResult>('/supabase/products/actions', {
+    method: 'POST',
+    body: JSON.stringify(action),
+    signal,
+  });
+}
+
+/** `GET /settings/turso-connection/accounts`: the Turso Account scopes. */
+export function fetchTursoConnection(signal?: AbortSignal): Promise<TursoConnectionReport> {
+  return request<TursoConnectionReport>('/settings/turso-connection/accounts', { signal });
+}
+
+/** `GET /turso/products/inventory`: the organization databases of one Account. */
+export function fetchTursoInventory(
+  account: string,
+  signal?: AbortSignal,
+): Promise<TursoInventoryReport> {
+  return get<TursoInventoryReport>('/turso/products/inventory', { account }, signal);
+}
+
+/** `GET /settings/turso-connection/verify`: a bounded read of the token and scope. */
+export function fetchTursoVerification(
+  account: string,
+  signal?: AbortSignal,
+): Promise<TursoVerification> {
+  return get<TursoVerification>('/settings/turso-connection/verify', { account }, signal);
+}
+
+/** `GET /settings/mongodb-atlas-connection/accounts`: the Atlas Account scopes. */
+export function fetchAtlasConnection(signal?: AbortSignal): Promise<AtlasConnectionReport> {
+  return request<AtlasConnectionReport>('/settings/mongodb-atlas-connection/accounts', {
+    signal,
+  });
+}
+
+/** `GET /mongodb-atlas/products/inventory`: the clusters of one Atlas Account. */
+export function fetchAtlasInventory(
+  account: string,
+  signal?: AbortSignal,
+): Promise<AtlasInventoryReport> {
+  return get<AtlasInventoryReport>('/mongodb-atlas/products/inventory', { account }, signal);
+}
+
+/** `GET /settings/mongodb-atlas-connection/verify`: the Digest read of the key pair. */
+export function fetchAtlasVerification(
+  account: string,
+  signal?: AbortSignal,
+): Promise<AtlasVerification> {
+  return get<AtlasVerification>('/settings/mongodb-atlas-connection/verify', { account }, signal);
 }
