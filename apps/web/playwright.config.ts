@@ -39,6 +39,10 @@ export default defineConfig({
     'oracle-cloud.spec.ts',
     'upstash.spec.ts',
     'wave4-2-providers.spec.ts',
+    'overview.spec.ts',
+    'analytics.spec.ts',
+    'quotas.spec.ts',
+    'read-model-matrix.spec.ts',
     'neon.spec.ts',
     'supabase.spec.ts',
     'aws.spec.ts',
@@ -59,7 +63,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'bunx next dev -p ' + PORT,
+      command: 'node_modules/.bin/next dev -p ' + PORT,
       url: BASE_URL,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

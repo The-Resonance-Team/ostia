@@ -1,12 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import type {
-  AdapterSurface,
-  QuotaMeasurement,
-  QuotaReport,
-  QuotaWindow,
-} from '@ostia/contracts';
+import type { AdapterSurface, QuotaMeasurement, QuotaReport, QuotaWindow } from '@ostia/contracts';
 
 const CORS = { 'access-control-allow-origin': '*' };
 
@@ -19,7 +14,7 @@ function isApiRequest(request: import('@playwright/test').Request, pathname: str
   );
 }
 
-const SHOTS = path.resolve(process.cwd(), '../docs/qa/2026-12-15');
+const SHOTS = path.resolve(process.cwd(), '../../.scratch/qa/2026-12-15');
 
 async function shot(page: Page, name: string) {
   mkdirSync(SHOTS, { recursive: true });

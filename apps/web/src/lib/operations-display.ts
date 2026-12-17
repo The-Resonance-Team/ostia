@@ -103,6 +103,11 @@ export const scopeReasonInfo: Record<
     tone: 'warning',
     detail: 'No verified provider measurement.',
   },
+  'stale-allowance': {
+    label: 'Measurement stale',
+    tone: 'warning',
+    detail: 'The last Provider measurement expired or its window ended.',
+  },
   'allowance-exhausted': {
     label: 'Allowance exhausted',
     tone: 'danger',

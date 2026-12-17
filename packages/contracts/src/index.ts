@@ -726,6 +726,7 @@ export const SCOPE_REASONS = [
   'collector-not-run',
   'collector-error',
   'no-verified-allowance',
+  'stale-allowance',
   'allowance-exhausted',
   'outside-pin',
   'operation-unsupported',
@@ -764,6 +765,18 @@ export type AnalyticsCoverage = {
   readonly lastSampleAt: string | null;
   readonly samplesInRange: number;
   readonly eligibility: readonly RouteEligibility[];
+  /** Whether the allowance behind this row is fresh, stale or missing. */
+  readonly freshness?: 'fresh' | 'stale' | 'missing';
+  /** When the measured quota window resets, or null when there is none. */
+  readonly resetAt?: string | null;
+  /** The latest Provider/Control difference, when one was recorded. */
+  readonly drift?: {
+    readonly metric: string;
+    readonly expected: number;
+    readonly provider: number;
+    readonly delta: number;
+    readonly observedAt: string;
+  };
 };
 
 /** Counts for the summary line; measured counts scopes with a sample in range. */
