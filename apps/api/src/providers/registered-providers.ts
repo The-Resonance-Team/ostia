@@ -6,6 +6,7 @@ import { FirecrawlModule } from '../modules/firecrawl/firecrawl.module';
 import { NeonModule } from '../modules/neon/neon.module';
 import { OracleCloudConnectionModule } from '../modules/oracle-cloud/connection/oracle-cloud-connection.module';
 import { ResendModule } from '../modules/resend/resend.module';
+import { SupabaseModule } from '../modules/supabase/supabase.module';
 import { OracleCloudProductsModule } from '../modules/oracle-cloud/products/oracle-cloud-products.module';
 import { UpstashConnectionModule } from '../modules/upstash/connection/upstash-connection.module';
 import { UpstashProductsModule } from '../modules/upstash/products/upstash-products.module';
@@ -42,6 +43,9 @@ export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS
     }),
     ...(name === 'neon' && {
       modules: [NeonModule],
+    }),
+    ...(name === 'supabase' && {
+      modules: [SupabaseModule],
     }),
   }),
 );

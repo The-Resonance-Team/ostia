@@ -34,7 +34,8 @@ export type SupabaseConnectionReport = {
 export type SupabaseConnectRequest = {
   readonly account: AccountName;
   readonly supabaseAccessToken: string;
-  readonly supabaseProjectRef: string;
+  /** Required on a first connect; a reconnect keeps the stored project when omitted. */
+  readonly supabaseProjectRef?: string;
   readonly supabaseStorageServiceKey?: string;
   readonly scope?: Omit<SupabaseScope, 'projectRef'>;
 };
