@@ -232,7 +232,9 @@ export function headroomOf(
   counters: readonly StoredCounter[] = [],
 ): number | null {
   const values = snapshots.flatMap((snapshot) => {
-    if (snapshot.limit <= 0) return [];
+    // A zero or negative limit is no allowance at all. Skipping it would make
+    // the scope look unknown, and an unknown scope is judged ready.
+    if (snapshot.limit <= 0) return [0];
     const counter = counters.find(
       (row) => row.metric === snapshot.metric && row.windowKey === windowKey(snapshot.window),
     );

@@ -159,6 +159,17 @@ describe('scope judgement', () => {
       reason: 'low-allowance',
     });
   });
+
+  test('a zero or negative limit is exhausted, never ready', () => {
+    expect(judge({ latest: [snapshot({ limit: 0, used: 0 })] })).toEqual({
+      status: 'blocked',
+      reason: 'allowance-exhausted',
+    });
+    expect(judge({ latest: [snapshot({ limit: -5, used: 0 })] })).toEqual({
+      status: 'blocked',
+      reason: 'allowance-exhausted',
+    });
+  });
 });
 
 describe('derived usage', () => {
