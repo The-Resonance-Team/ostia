@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --max-warnings=0",
     "check": "bun run lint && bun run typecheck",
-    "test": "bun test test/remote-oauth.test.ts"
+    "test": "bun test test/remote-oauth.test.ts test/remote-oauth-acceptance.test.ts test/consent.test.ts test/stdio-client.test.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
