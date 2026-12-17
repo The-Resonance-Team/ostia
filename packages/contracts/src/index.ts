@@ -812,9 +812,12 @@ export type McpAuthorization = {
   revokedAt: string | null;
 };
 
+export * from './aws';
+export * from './azure';
 export * from './cloudflare';
 export * from './context7';
 export * from './firecrawl';
+export * from './google-cloud';
 export * from './mongodb-atlas';
 export * from './neon';
 export * from './oracle-cloud';

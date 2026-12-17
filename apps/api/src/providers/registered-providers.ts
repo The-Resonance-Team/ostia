@@ -9,6 +9,9 @@ import { ResendModule } from '../modules/resend/resend.module';
 import { SupabaseModule } from '../modules/supabase/supabase.module';
 import { TursoModule } from '../modules/turso/turso.module';
 import { AtlasModule } from '../modules/mongodb-atlas/mongodb-atlas.module';
+import { AwsModule } from '../modules/aws/aws.module';
+import { AzureModule } from '../modules/azure/azure.module';
+import { GoogleCloudModule } from '../modules/google-cloud/google-cloud.module';
 import { OracleCloudProductsModule } from '../modules/oracle-cloud/products/oracle-cloud-products.module';
 import { UpstashConnectionModule } from '../modules/upstash/connection/upstash-connection.module';
 import { UpstashProductsModule } from '../modules/upstash/products/upstash-products.module';
@@ -54,6 +57,15 @@ export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS
     }),
     ...(name === 'mongodb-atlas' && {
       modules: [AtlasModule],
+    }),
+    ...(name === 'aws' && {
+      modules: [AwsModule],
+    }),
+    ...(name === 'google-cloud' && {
+      modules: [GoogleCloudModule],
+    }),
+    ...(name === 'azure' && {
+      modules: [AzureModule],
     }),
   }),
 );
