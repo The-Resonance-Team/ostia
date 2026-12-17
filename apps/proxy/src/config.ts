@@ -6,27 +6,43 @@ export type ProxyConfig = {
   /** MySQL server the traffic is forwarded to. */
   targetHost: string;
   targetPort: number;
+  /** How long an upstream TCP connect may take; `0` waits forever. */
+  connectTimeoutMs: number;
   /** Port of the JSON status endpoint; `null` disables it. */
   metricsPort: number | null;
   metricsHostname: string;
-  /** Shared secret the status endpoint requires; `null` leaves it open. */
+  /** Shared secret the status endpoint requires; `null` leaves it open on loopback. */
   statusToken: string | null;
 };
 
 export const DEFAULT_PORT = 3307;
 export const DEFAULT_METRICS_PORT = 3308;
 export const DEFAULT_TARGET = '127.0.0.1:3306';
+export const DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
 
 export function parseConfig(env: Record<string, string | undefined>): ProxyConfig {
   const target = parseTarget(env.MYSQL_TARGET ?? DEFAULT_TARGET);
+  const metricsPort = parseOptionalPort(env.PROXY_METRICS_PORT, DEFAULT_METRICS_PORT);
+  const metricsHostname = env.PROXY_METRICS_HOST ?? '127.0.0.1';
+  const statusToken = env.PROXY_STATUS_TOKEN ? env.PROXY_STATUS_TOKEN : null;
+  // The status endpoint reports live tenant traffic. Off loopback it must be
+  // authenticated, never accidentally public.
+  if (metricsPort !== null && statusToken === null && !isLoopback(metricsHostname)) {
+    throw new Error('PROXY_STATUS_TOKEN is required when PROXY_METRICS_HOST is not loopback');
+  }
   return {
     port: parsePort('PROXY_PORT', env.PROXY_PORT, DEFAULT_PORT),
     hostname: env.PROXY_HOST ?? '127.0.0.1',
     targetHost: target.hostname,
     targetPort: target.port,
-    metricsPort: parseOptionalPort(env.PROXY_METRICS_PORT, DEFAULT_METRICS_PORT),
-    metricsHostname: env.PROXY_METRICS_HOST ?? '127.0.0.1',
-    statusToken: env.PROXY_STATUS_TOKEN ? env.PROXY_STATUS_TOKEN : null,
+    connectTimeoutMs: parseOptionalTimeout(
+      'PROXY_CONNECT_TIMEOUT_MS',
+      env.PROXY_CONNECT_TIMEOUT_MS,
+      DEFAULT_CONNECT_TIMEOUT_MS,
+    ),
+    metricsPort,
+    metricsHostname,
+    statusToken,
   };
 }
 
@@ -44,6 +60,11 @@ export function parseTarget(value: string): { hostname: string; port: number } {
   return { hostname, port };
 }
 
+/** Whether a bind address stays on this machine. */
+export function isLoopback(hostname: string): boolean {
+  return ['127.0.0.1', '::1', 'localhost', '0:0:0:0:0:0:0:1'].includes(hostname);
+}
+
 function parsePort(name: string, value: string | undefined, fallback: number): number {
   if (value === undefined || value === '') return fallback;
   const port = Number(value);
@@ -56,4 +77,16 @@ function parsePort(name: string, value: string | undefined, fallback: number): n
 function parseOptionalPort(value: string | undefined, fallback: number): number | null {
   if (value === 'off' || value === 'false') return null;
   return parsePort('PROXY_METRICS_PORT', value, fallback);
+}
+
+function parseOptionalTimeout(name: string, value: string | undefined, fallback: number): number {
+  if (value === undefined || value === '') return fallback;
+  if (value === 'off' || value === 'false') return 0;
+  const timeout = Number(value);
+  if (!Number.isInteger(timeout) || timeout < 0) {
+    throw new Error(
+      `${name} must be a non-negative number of milliseconds, got ${JSON.stringify(value)}`,
+    );
+  }
+  return timeout;
 }

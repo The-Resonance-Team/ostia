@@ -5,6 +5,9 @@ import type { Metrics } from './metrics';
 /** JSON status endpoint the control API reads through `GET /proxy/status`. */
 export type StatusServer = ReturnType<typeof Bun.serve>;
 
+export const STATUS_PATH = '/proxy/status';
+export const HEALTH_PATH = '/health';
+
 function authorized(request: Request, token: string | null): boolean {
   if (token === null) return true;
   const given =
@@ -36,11 +39,18 @@ export function serveStatus(
     hostname,
     port,
     routes: {
-      '/proxy/status': async (request: Request) => {
+      [STATUS_PATH]: async (request: Request) => {
         if (!authorized(request, token)) return new Response('Unauthorized', { status: 401 });
         const result =
           new URL(request.url).searchParams.get('probe') === '1' ? await upstream() : undefined;
         return Response.json({ ...metrics.snapshot(), ...(result ? { upstream: result } : {}) });
+      },
+      [HEALTH_PATH]: (request: Request) => {
+        if (!authorized(request, token)) return new Response('Unauthorized', { status: 401 });
+        return Response.json({
+          status: 'ok',
+          uptimeSeconds: metrics.snapshot().uptimeSeconds,
+        });
       },
     },
     fetch: () => new Response('Not found', { status: 404 }),
