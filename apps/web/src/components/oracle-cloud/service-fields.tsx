@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import type { OracleScope, OracleTopic } from '@ostia/contracts';
 import { ScopeSelect } from '@/components/scope-select';
 import { Button } from '@/components/ui/button';
-import { listOracleTopics } from '../api';
+import { listOracleTopics } from '@/features/connections/api';
 
 export function OracleScopeSummary({ scope, billing }: { scope: OracleScope; billing: boolean }) {
   return (

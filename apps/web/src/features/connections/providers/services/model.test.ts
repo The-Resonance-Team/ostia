@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { CredentialVerificationHistory, FlowDefinition } from '@ostia/contracts';
 import type { Connection, ConnectionDirectory } from '../../model';
-import { filterQuery, filterRows, parseFilters } from './filters';
+import { filterQuery, filterRows, parseFilters } from './model';
 import { actionFor, connectBanner, serviceRows, type ServiceRow } from './model';
 import { connectionGroupStatus, connectionReason } from '@/lib/connection-status';
 

@@ -47,7 +47,11 @@ export function CloudflareAccounts({
 }) {
   const [query, setQuery] = useState('');
   const [failedOnly, setFailedOnly] = useState(false);
-  const accounts = accountNames(directory, 'cloudflare');
+  const accounts = accountNames(
+    directory,
+    'cloudflare',
+    (directory.cloudflare?.accounts ?? []).map(({ account }) => account),
+  );
   const connections = providerConnections(directory, 'cloudflare');
   const status = directory.cloudflare;
   const details = cloudflareAccountDetails(status);
@@ -73,20 +77,30 @@ export function CloudflareAccounts({
     capabilities: [],
     configured: state.state === 'connected',
   };
-  const renderAccount = (entry: string) => (
-    <AccountCard
-      key={entry}
-      provider={providerEntry}
-      account={entry}
-      cloudflareAccount={details.get(entry)}
-      directory={directory}
-      quotas={quotas.filter(
-        (report) => report.provider === 'cloudflare' && report.account === entry,
-      )}
-      highlight={entry === account}
-      highlightCapability={entry === account ? capability : undefined}
-    />
-  );
+  const renderAccount = (entry: string) => {
+    const detail = details.get(entry);
+    return (
+      <AccountCard
+        key={entry}
+        provider={providerEntry}
+        account={entry}
+        accountLabel={detail?.name}
+        accountDetail={
+          detail && (
+            <>
+              {detail.id} · {detail.tokenCount} {detail.tokenCount === 1 ? 'token' : 'tokens'}
+            </>
+          )
+        }
+        directory={directory}
+        quotas={quotas.filter(
+          (report) => report.provider === 'cloudflare' && report.account === entry,
+        )}
+        highlight={entry === account}
+        highlightCapability={entry === account ? capability : undefined}
+      />
+    );
+  };
   return (
     <div className="space-y-4">
       <section

@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import type { CloudflareConnectionStatus } from '@ostia/contracts';
 import { ProviderLogo } from '@/components/provider-logo';
 import { StatusPill, statusText } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -14,11 +13,9 @@ import {
   statusSummary,
   worstConnectionStatus,
 } from '@/lib/connection-status';
-import { cloudflareConnectionHref } from '@/lib/control-links';
 import { providerLabel } from '@/lib/operations-display';
 import { cn } from '@/lib/utils';
 import type { providerConnections } from './data';
-import { cloudflarePrimaryCoverage } from './cloudflare-coverage';
 import { providerDetailHref } from './path';
 import { VerifyProviderAccess } from './verify-access';
 
@@ -28,7 +25,6 @@ export type ProviderTableRow = {
   ready: number;
   total: number;
   connections: ReturnType<typeof providerConnections>;
-  cloudflare?: CloudflareConnectionStatus;
 };
 
 /** The status pill's breakdown, one compact chip per state, worst first. */
@@ -87,20 +83,16 @@ export function providerColumns(
     {
       id: 'status',
       header: 'Status',
-      value: ({ connections, cloudflare }) => {
-        const coverage = cloudflarePrimaryCoverage(cloudflare, connections);
-        const worst = coverage
-          ? (coverage.worst ?? 'unverified')
-          : worstConnectionStatus(connections);
+      value: ({ connections }) => {
+        const worst = worstConnectionStatus(connections);
         return worst ? connectionStatusRank(worst) : Number.MAX_SAFE_INTEGER;
       },
       sortable: true,
       tdClassName: 'whitespace-normal',
-      cell: ({ connections, cloudflare }) => {
-        const coverage = cloudflarePrimaryCoverage(cloudflare, connections);
-        const info = coverage?.badge ?? connectionGroupStatus(connections);
+      cell: ({ connections }) => {
+        const info = connectionGroupStatus(connections);
         return (
-          <span title={coverage?.summary ?? statusSummary(connections)}>
+          <span title={statusSummary(connections)}>
             <StatusPill tone={info?.tone ?? 'neutral'}>{info?.label ?? 'No services'}</StatusPill>
           </span>
         );
@@ -110,16 +102,7 @@ export function providerColumns(
       id: 'access',
       header: 'Access',
       tdClassName: 'whitespace-normal',
-      cell: ({ connections, cloudflare }) => {
-        const coverage = cloudflarePrimaryCoverage(cloudflare, connections);
-        return coverage ? (
-          <span className="text-muted-foreground text-xs">
-            {coverage.primaryCount ? coverage.summary : 'Choose a primary account in API tokens'}
-          </span>
-        ) : (
-          <AccessBreakdown connections={connections} />
-        );
-      },
+      cell: ({ connections }) => <AccessBreakdown connections={connections} />,
     },
     {
       id: 'action',
@@ -135,15 +118,11 @@ export function providerColumns(
           </Button>
           <Button asChild size="sm">
             <Link
-              href={
-                provider.name === 'cloudflare'
-                  ? cloudflareConnectionHref
-                  : providerDetailHref(provider.name, {
-                      tab: 'accounts',
-                      add: '1',
-                      capability: capability === 'all' ? undefined : capability,
-                    })
-              }
+              href={providerDetailHref(provider.name, {
+                tab: 'accounts',
+                add: '1',
+                capability: capability === 'all' ? undefined : capability,
+              })}
             >
               Connect
             </Link>

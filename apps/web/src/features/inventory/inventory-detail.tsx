@@ -21,7 +21,7 @@ export function InventoryDetail({
   const address = { provider, account, capability };
   const product = serviceProduct(provider, capability);
   const jurisdiction = String(resource.metadata?.Jurisdiction ?? 'default');
-  const directKey = provider === 'cloudflare' && resource.kind === 'r2-bucket';
+  const directKey = resource.kind === 'r2-bucket';
   return (
     <>
       <SheetHeader className="border-b pe-12">

@@ -35,7 +35,7 @@ export function connectProviderHref(provider?: string | null, capability?: strin
     : scopedHref(providerDirectoryHref, { capability });
 }
 
-export const cloudflareConnectionHref = `${providerDetailHref('cloudflare', { tab: 'tokens' })}#cloudflare-connection`;
+export const cloudflareConnectionHref = `${scopedHref('/connections/cloudflare', { tab: 'tokens' })}#cloudflare-connection`;
 
 export function credentialsScopeHref(
   { provider, account, capability }: Partial<InventoryQuery>,

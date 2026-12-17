@@ -3,9 +3,10 @@
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Gauge, Search, SlidersHorizontal } from 'lucide-react';
+import { CircleHelp, Gauge, Layers3, Search, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import { ApiErrorState, ApiLoadingState, EmptyState } from '@/components/api-state';
 import { DataTable } from '@/components/data-table/data-table';
+import { statusText, type StatusTone } from '@/components/status-pill';
 import { ControlHeader, PageHeading } from '@/components/control-page';
 import { Main } from '@/components/layout/main';
 import { Button } from '@/components/ui/button';
@@ -33,12 +34,16 @@ import {
   quotaState,
   type QuotaState,
 } from '@/lib/operations-display';
-import { providerQuotaInventory } from '@/lib/provider-quotas';
+import {
+  providerQuotaInventory,
+  summarizeQuotas,
+  type ProviderQuotaInventory,
+} from '@/lib/provider-quotas';
 import { serviceProduct } from '@/lib/service-catalog';
+import { cn } from '@/lib/utils';
 import { loadConnections, type ConnectionDirectory } from '../model';
 import { accountNames, providerConnections, serviceCoverage } from './data';
 import { updateQuery } from './path';
-import { ProviderSummary } from './summary';
 import { providerColumns } from './provider-columns';
 
 type DirectoryData = {
@@ -152,7 +157,6 @@ function ProviderTable({
         const connections = providerConnections(directory, provider.name);
         return {
           provider,
-          cloudflare: provider.name === 'cloudflare' ? directory.cloudflare : undefined,
           accounts,
           ready,
           total,
@@ -174,7 +178,7 @@ function ProviderTable({
 
   return (
     <div className="space-y-4">
-      <ProviderSummary entries={entries} configured={withCredentials.size} />
+      <ProviderInventorySummary entries={entries} configured={withCredentials.size} />
       {providerFilter && (
         <Button asChild variant="outline">
           <Link href="/connections/providers">Show all providers</Link>
@@ -268,5 +272,70 @@ function ProviderTable({
         />
       )}
     </div>
+  );
+}
+
+function ProviderInventorySummary({
+  entries,
+  configured,
+}: {
+  entries: ProviderQuotaInventory[];
+  configured: number;
+}) {
+  const accounts = entries.flatMap((entry) => entry.accounts);
+  const quota = summarizeQuotas(
+    accounts.flatMap((account) => account.quotas.map(({ report }) => report)),
+  );
+  const metrics = [
+    {
+      title: 'Configured providers',
+      value: `${configured}/${entries.length}`,
+      hint: `${accounts.length} ${accounts.length === 1 ? 'account' : 'accounts'} in inventory`,
+      icon: Layers3,
+      tone: 'primary',
+    },
+    {
+      title: 'Measured quotas',
+      value: `${quota.measured}/${quota.total}`,
+      hint: `${quota.counts.available} available`,
+      icon: Gauge,
+      tone: 'good',
+    },
+    {
+      title: 'Quotas to review',
+      value: quota.counts.low + quota.counts.exhausted,
+      hint: `${quota.counts.low} low · ${quota.counts.exhausted} exhausted`,
+      icon: TriangleAlert,
+      tone: quota.counts.exhausted > 0 ? 'danger' : quota.counts.low > 0 ? 'warning' : 'neutral',
+    },
+    {
+      title: 'Without measurements',
+      value: quota.counts.unknown + quota.counts.missing,
+      hint: `${quota.counts.unknown} unknown · ${quota.counts.missing} missing`,
+      icon: CircleHelp,
+      tone: 'neutral',
+    },
+  ] satisfies {
+    title: string;
+    value: string | number;
+    hint: string;
+    icon: typeof Gauge;
+    tone: StatusTone;
+  }[];
+
+  return (
+    <dl className="grid grid-cols-2 gap-2.5 xl:grid-cols-4" aria-label="Provider inventory summary">
+      {metrics.map(({ title, value, hint, icon: Icon, tone }) => (
+        <div key={title} className="bg-card min-w-0 rounded-lg border p-3 sm:p-4">
+          <dt className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
+            <Icon aria-hidden className={cn('size-3.5 shrink-0', statusText[tone])} /> {title}
+          </dt>
+          <dd className="mt-2 text-xl leading-tight font-semibold tracking-tight tabular-nums sm:text-2xl">
+            {value}
+          </dd>
+          <dd className="text-muted-foreground mt-1 text-xs">{hint}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
