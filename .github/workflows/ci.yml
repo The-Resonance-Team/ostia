@@ -157,11 +157,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Note the parked stdio smoke
-        run: echo "::notice title=MCP OAuth::The stdio smoke spec still targets the Hub-era control runtime; only the remote OAuth consent and token test runs."
-      - name: Remote OAuth consent and scoped token
+      - name: Note the superseded Hub-era smoke
+        run: echo "::notice title=MCP OAuth::The ported smoke spec still targets the Hub-era control runtime; test/stdio-client.test.ts covers the stdio distribution in this repo."
+      - name: Remote OAuth discovery, consent, scope and token tests
         working-directory: apps/mcp
-        run: bun test test/remote-oauth.test.ts
+        run: bun test test/remote-oauth.test.ts test/remote-oauth-acceptance.test.ts test/consent.test.ts test/stdio-client.test.ts
 
   proxy-tcp:
     name: proxy-tcp
