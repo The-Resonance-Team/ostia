@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type { Provider, QuotaReport } from '@/lib/control-api';
 import { ProviderLogo } from '@/components/provider-logo';
@@ -11,14 +12,14 @@ import { providerDetailHref, scopedHref } from '@/lib/control-links';
 import { summarizeQuotas } from '@/lib/provider-quotas';
 import { accountHref, type ConnectionDirectory } from '../model';
 import { UnavailableServices } from '../unavailable-services';
-import { cloudflareReadCoverage, type CloudflareAccountDetails } from './cloudflare-coverage';
 import { providerConnections } from './data';
 import { QuotaSection } from './quota-section';
 
 export function AccountCard({
   provider,
   account,
-  cloudflareAccount,
+  accountLabel,
+  accountDetail,
   directory,
   quotas,
   highlight = false,
@@ -26,7 +27,10 @@ export function AccountCard({
 }: {
   provider: Provider;
   account: string;
-  cloudflareAccount?: CloudflareAccountDetails;
+  /** The Provider's own display name for the Account, when it discovered one. */
+  accountLabel?: string;
+  /** One extra non-secret line under the title, rendered by the Provider. */
+  accountDetail?: ReactNode;
   directory: ConnectionDirectory;
   quotas: QuotaReport[];
   highlight?: boolean;
@@ -38,8 +42,7 @@ export function AccountCard({
   const connections = providerConnections(directory, provider.name).filter(
     (entry) => entry.account === account,
   );
-  const coverage = provider.name === 'cloudflare' ? cloudflareReadCoverage(connections) : undefined;
-  const info = coverage?.badge ?? connectionGroupStatus(connections);
+  const info = connectionGroupStatus(connections);
   const summary = summarizeQuotas(
     provider.capabilities.map((capability) =>
       quotas.find((report) => report.capability === capability),
@@ -57,7 +60,7 @@ export function AccountCard({
           <CardTitle className="flex min-w-0 items-center gap-2 text-base">
             <ProviderLogo provider={provider.name} compact />
             <Link href={accountHref(address)} className="min-w-0 break-words hover:underline">
-              {cloudflareAccount?.name ?? account}
+              {accountLabel ?? account}
             </Link>
             {meta?.email && (
               <span className="text-muted-foreground truncate text-xs font-normal">
@@ -81,17 +84,12 @@ export function AccountCard({
           </div>
         </div>
         {meta?.note && <p className="text-muted-foreground text-xs">{meta.note}</p>}
-        {cloudflareAccount && (
-          <p className="text-muted-foreground break-all text-xs">
-            {cloudflareAccount.id} · {cloudflareAccount.tokenCount}{' '}
-            {cloudflareAccount.tokenCount === 1 ? 'token' : 'tokens'}
-          </p>
+        {accountDetail && (
+          <p className="text-muted-foreground break-all text-xs">{accountDetail}</p>
         )}
         <p className="text-muted-foreground text-xs">
-          {coverage
-            ? `${coverage.verified}/${coverage.total} service checks verified`
-            : `${configured}/${connections.length} service connections configured`}{' '}
-          · {statusSummary(connections)}
+          {configured}/{connections.length} service connections configured ·{' '}
+          {statusSummary(connections)}
         </p>
       </CardHeader>
       <CardContent className="space-y-3 px-4">

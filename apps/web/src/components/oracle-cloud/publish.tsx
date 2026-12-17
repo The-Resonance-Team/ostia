@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useApiResource } from '@/hooks/use-api-resource';
-import { fetchOraclePublishPreview, publishOracleNotification } from '../api';
+import { fetchOraclePublishPreview, publishOracleNotification } from '@/features/connections/api';
 
 export function OracleCloudPublish({ account, topicId }: { account: string; topicId: string }) {
   const id = useId();

@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useApiResource } from '@/hooks/use-api-resource';
-import { fetchOracleDefaults, updateOracleDefaults } from '../api';
+import { fetchOracleDefaults, updateOracleDefaults } from '@/features/connections/api';
 
 export function OracleCloudDefaults({
   account,

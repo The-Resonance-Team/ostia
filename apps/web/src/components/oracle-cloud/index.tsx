@@ -7,15 +7,15 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useApiResource } from '@/hooks/use-api-resource';
 import { fetchOracleCloudConnection } from '@/lib/control-api';
-import { OracleCloudConnect } from '@/features/connections/providers/oracle-cloud-connect';
-import { OracleCloudDefaults } from '@/features/connections/providers/oracle-cloud-defaults';
-import { OracleCloudPublish } from '@/features/connections/providers/oracle-cloud-publish';
-import { OracleScopeSummary } from '@/features/connections/providers/oracle-cloud-service-fields';
+import { OracleCloudConnect } from './connect';
+import { OracleCloudDefaults } from './defaults';
+import { OracleCloudPublish } from './publish';
+import { OracleScopeSummary } from './service-fields';
 import { principalLabel, scopeLabel, serviceRows } from './model';
 
 // The Hub Oracle Cloud components, owned by the provider and unchanged.
 export { OracleCloudConnect, OracleCloudDefaults, OracleCloudPublish, OracleScopeSummary };
-export { OracleTopicPicker } from '@/features/connections/providers/oracle-cloud-service-fields';
+export { OracleTopicPicker } from './service-fields';
 export { failureSummary, failureTone, principalLabel, scopeLabel, serviceRows } from './model';
 
 /**

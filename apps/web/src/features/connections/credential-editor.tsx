@@ -15,7 +15,7 @@ import { CredentialCheck } from './credential-check';
 import { CredentialFields } from './credential-fields';
 import { accountHref, connectionStatus, connectionStatuses, type Connection } from './model';
 import { detailProfiles } from './providers/detail-profile';
-import { OracleCloudPublish } from './providers/oracle-cloud-publish';
+import { OracleCloudPublish } from '@/components/oracle-cloud/publish';
 import { ServiceInventoryPreview } from './providers/service-inventory-preview';
 import { connectionTime } from './time';
 
@@ -99,10 +99,9 @@ export function CredentialEditor({
         {state === 'verified' && (
           <ServiceInventoryPreview key={`inventory-preview-${credentialRevision}`} {...address} />
         )}
-        {provider === 'oracle-cloud' &&
-          capability === 'notifications' &&
-          state === 'verified' &&
-          topicId && <OracleCloudPublish key={topicId} account={account} topicId={topicId} />}
+        {capability === 'notifications' && state === 'verified' && topicId && (
+          <OracleCloudPublish key={topicId} account={account} topicId={topicId} />
+        )}
         <Card>
           <CardHeader>
             <CardTitle>Access check history</CardTitle>

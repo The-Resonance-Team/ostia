@@ -122,10 +122,10 @@ function ConnectionLine({ entry, returnTo }: { entry: ServiceConnection; returnT
         )}
       </span>
       <span className="ms-auto flex flex-wrap gap-2">
-        {connection.provider === 'oracle-cloud' && action === 'open' && (
+        {scope && action === 'open' && (
           <Button size="sm" variant="ghost" asChild>
             <Link href={credentialsScopeHref(connection, returnTo)}>
-              {connection.capability === 'notifications' ? 'Manage topic' : 'Manage access'}
+              {scope.topicId ? 'Manage topic' : 'Manage access'}
             </Link>
           </Button>
         )}

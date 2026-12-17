@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { credentialsScopeHref, providerDetailHref } from '@/lib/control-links';
 import { serviceProduct } from '@/lib/service-catalog';
+import { providerAccountPanel, providerAccountTitle } from '@/components/provider-screens';
 import { AccountSection } from './account-section';
-import { OracleCloudDefaults } from './providers/oracle-cloud-defaults';
 import {
   accountHref,
   connectionStatus,
@@ -30,10 +30,8 @@ export function AccountDetail({
   const router = useRouter();
   const address = { provider: account.provider, account: account.account };
   const services = directory.connections.filter((entry) => sameAccount(entry, account));
-  const displayName =
-    account.provider === 'cloudflare'
-      ? directory.cloudflare?.accounts?.find((entry) => entry.account === account.account)?.name
-      : undefined;
+  const AccountPanel = providerAccountPanel(account.provider);
+  const displayName = providerAccountTitle(account.provider, directory, account.account);
   return (
     <div className="space-y-4">
       <AccountSection
@@ -49,8 +47,8 @@ export function AccountDetail({
           router.replace(providerDetailHref(account.provider));
         }}
       />
-      {account.provider === 'oracle-cloud' && (
-        <OracleCloudDefaults account={account.account} onChanged={reload} />
+      {AccountPanel && (
+        <AccountPanel directory={directory} account={account.account} onChanged={reload} />
       )}
       <Card>
         <CardHeader>

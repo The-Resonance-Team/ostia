@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { cloudflareConnectionHref } from '@/lib/control-links';
 import type { CredentialField } from '@ostia/contracts';
 import { saveServiceCredentials, shareAccountCredentials } from './api';
-import { OracleScopeSummary, OracleTopicPicker } from './providers/oracle-cloud-service-fields';
+import { OracleScopeSummary, OracleTopicPicker } from '@/components/oracle-cloud/service-fields';
 
 const names: Record<string, string> = {
   cloudflareAccountId: 'Cloudflare Account ID',

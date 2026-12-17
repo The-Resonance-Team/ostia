@@ -2,10 +2,12 @@ import type { Provider } from '@/lib/control-api';
 import type { ConnectionDirectory } from '../model';
 
 /** Every connected Account for a Provider: settings metadata plus configured surfaces. */
-export function accountNames(directory: ConnectionDirectory, provider: Provider['name']): string[] {
-  const names = new Set<string>();
-  if (provider === 'cloudflare')
-    for (const entry of directory.cloudflare?.accounts ?? []) names.add(entry.account);
+export function accountNames(
+  directory: ConnectionDirectory,
+  provider: Provider['name'],
+  extra: Iterable<string> = [],
+): string[] {
+  const names = new Set<string>(extra);
   for (const entry of directory.accounts)
     if (entry.provider === provider && (entry.account !== 'default' || entry.email || entry.note))
       names.add(entry.account);

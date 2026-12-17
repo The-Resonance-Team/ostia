@@ -57,7 +57,7 @@ export function ConnectionActivity({
                 (!scope.account &&
                   !scope.capability &&
                   (subject.startsWith(`${scope.provider} / `) ||
-                    (scope.provider === 'cloudflare' && subject === 'Cloudflare / API tokens')))
+                    (scope.provider && subject.startsWith(`${providerLabel(scope.provider)} / `))))
               : category === 'account' &&
                 (!scope.provider || scope.provider === subject) &&
                 (!scope.account ||

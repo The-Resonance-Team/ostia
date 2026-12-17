@@ -20,7 +20,6 @@ import { CredentialEditor } from '../credential-editor';
 import { accountHref, loadConnections, sameAccount, type ConnectionDirectory } from '../model';
 import { ProviderAccounts } from './accounts-tab';
 import { ProviderHeading } from './provider-heading';
-import { CloudflareConnection } from './cloudflare-connection';
 import { updateQuery } from './path';
 import { ProviderServices } from './services-tab';
 
@@ -30,7 +29,7 @@ type DetailData = {
   directory: ConnectionDirectory;
 };
 
-type ProviderTab = 'accounts' | 'services' | 'tokens';
+type ProviderTab = 'accounts' | 'services';
 
 /** Connections → Providers → one Provider, with its Accounts and Services tabs. */
 export function ProviderDetail({ providerName }: { providerName: ProviderName }) {
@@ -44,8 +43,7 @@ export function ProviderDetail({ providerName }: { providerName: ProviderName })
 function ProviderDetailParams({ providerName }: { providerName: ProviderName }) {
   const params = useSearchParams();
   const tab = params.get('tab');
-  const initialTab =
-    tab === 'services' || (tab === 'tokens' && providerName === 'cloudflare') ? tab : 'accounts';
+  const initialTab = tab === 'services' ? tab : 'accounts';
   const load = useCallback(async (signal: AbortSignal): Promise<DetailData> => {
     const [providers, quotas, directory] = await Promise.all([
       fetchProviders(signal),
@@ -184,7 +182,6 @@ function ProviderWorkspace({
           <TabsList aria-label="Provider workspace">
             <TabsTrigger value="accounts">Accounts</TabsTrigger>
             <TabsTrigger value="services">Services</TabsTrigger>
-            {provider.name === 'cloudflare' && <TabsTrigger value="tokens">API tokens</TabsTrigger>}
           </TabsList>
         </div>
         <TabsContent value="accounts" className="mt-4">
@@ -256,11 +253,6 @@ function ProviderWorkspace({
             </div>
           )}
         </TabsContent>
-        {provider.name === 'cloudflare' && (
-          <TabsContent value="tokens" className="mt-4">
-            <CloudflareConnection reload={reload} directory={directory} />
-          </TabsContent>
-        )}
       </Tabs>
     </>
   );

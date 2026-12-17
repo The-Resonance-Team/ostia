@@ -9,8 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { connectOracleAccount, discoverOracleScope } from '../api';
-import { accountHref } from '../model';
+import { connectOracleAccount, discoverOracleScope } from '@/features/connections/api';
+import { accountHref } from '@/features/connections/model';
 
 const inputs = [
   ['oracleOcid', 'Tenancy OCID', 'ocid1.tenancy…'],
