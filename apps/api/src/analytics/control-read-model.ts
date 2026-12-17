@@ -27,7 +27,7 @@ import {
   type CredentialMetadata,
 } from '../platform/credentials/credential-store';
 import type { AuditActor } from '../platform/identity/principal';
-import { publicProxyStatusUrl, proxyStatusUrl, type ProxyStatus } from '../proxy/proxy-status';
+import { publicProxyStatusUrl, proxyStatusRequest, type ProxyStatus } from '../proxy/proxy-status';
 import { AnalyticsReadModel } from './read-model';
 import { DEFAULT_ACCOUNT, isAccountLabel, parseScope } from './scope';
 
@@ -684,7 +684,9 @@ function currentMonth(): { startedAt: string; resetsAt: string } {
 async function checkProxy(): Promise<[HealthSignal, HealthSignal]> {
   const stamp = () => new Date().toISOString();
   try {
-    const response = await fetch(proxyStatusUrl(), {
+    const { url, headers } = proxyStatusRequest();
+    const response = await fetch(url, {
+      headers,
       signal: AbortSignal.timeout(4000),
       redirect: 'error',
     });
