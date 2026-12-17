@@ -41,6 +41,8 @@ export default defineConfig({
     'wave4-2-providers.spec.ts',
     'neon.spec.ts',
     'supabase.spec.ts',
+    'aws.spec.ts',
+    'google-cloud.spec.ts',
     ...(DATABASE_URL ? ['auth-hosts.spec.ts'] : []),
   ],
   timeout: 60_000,

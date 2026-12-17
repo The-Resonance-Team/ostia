@@ -43,6 +43,18 @@ import type {
   AtlasConnectionReport,
   AtlasInventoryReport,
   AtlasVerification,
+  AwsConnectionReport,
+  AwsInventoryReport,
+  AwsScope,
+  AwsVerification,
+  AzureConnectionReport,
+  AzureInventoryReport,
+  AzureScope,
+  AzureVerification,
+  GoogleCloudConnectionReport,
+  GoogleCloudInventoryReport,
+  GoogleCloudScope,
+  GoogleCloudVerification,
   NeonConnectionReport,
   NeonInventoryReport,
   NeonVerification,
@@ -390,6 +402,101 @@ export function fetchUpstashInventory(
   signal?: AbortSignal,
 ): Promise<UpstashInventoryReport> {
   return get<UpstashInventoryReport>('/upstash/products/inventory', { account }, signal);
+}
+
+/** `GET /settings/aws-connection/accounts`: the AWS Account scopes. */
+export function fetchAwsConnection(signal?: AbortSignal): Promise<AwsConnectionReport> {
+  return request<AwsConnectionReport>('/settings/aws-connection/accounts', { signal });
+}
+
+/** `GET /aws/products/inventory`: the Cloud Control resources of one AWS Account. */
+export function fetchAwsInventory(
+  account: string,
+  signal?: AbortSignal,
+): Promise<AwsInventoryReport> {
+  return get<AwsInventoryReport>('/aws/products/inventory', { account }, signal);
+}
+
+/** `GET /settings/aws-connection/verify`: a bounded read of the key pair and region. */
+export function fetchAwsVerification(
+  account: string,
+  signal?: AbortSignal,
+): Promise<AwsVerification> {
+  return get<AwsVerification>('/settings/aws-connection/verify', { account }, signal);
+}
+
+/** `PUT /settings/aws-connection/accounts/{account}/scope`: the region scope. */
+export function saveAwsScope(account: string, scope: AwsScope): Promise<unknown> {
+  return request(`/settings/aws-connection/accounts/${encodeURIComponent(account)}/scope`, {
+    method: 'PUT',
+    body: JSON.stringify(scope),
+  });
+}
+
+/** `GET /settings/google-cloud-connection/accounts`: the Google Cloud Account scopes. */
+export function fetchGoogleCloudConnection(
+  signal?: AbortSignal,
+): Promise<GoogleCloudConnectionReport> {
+  return request<GoogleCloudConnectionReport>('/settings/google-cloud-connection/accounts', {
+    signal,
+  });
+}
+
+/** `GET /google-cloud/products/inventory`: the Cloud Asset inventory of one Account. */
+export function fetchGoogleCloudInventory(
+  account: string,
+  signal?: AbortSignal,
+): Promise<GoogleCloudInventoryReport> {
+  return get<GoogleCloudInventoryReport>('/google-cloud/products/inventory', { account }, signal);
+}
+
+/** `GET /settings/google-cloud-connection/verify`: a bounded read of the key and scope. */
+export function fetchGoogleCloudVerification(
+  account: string,
+  signal?: AbortSignal,
+): Promise<GoogleCloudVerification> {
+  return get<GoogleCloudVerification>(
+    '/settings/google-cloud-connection/verify',
+    { account },
+    signal,
+  );
+}
+
+/** `PUT /settings/google-cloud-connection/accounts/{account}/scope`: the project/organization. */
+export function saveGoogleCloudScope(account: string, scope: GoogleCloudScope): Promise<unknown> {
+  return request(
+    `/settings/google-cloud-connection/accounts/${encodeURIComponent(account)}/scope`,
+    { method: 'PUT', body: JSON.stringify(scope) },
+  );
+}
+
+/** `GET /settings/azure-connection/accounts`: the Azure Account scopes. */
+export function fetchAzureConnection(signal?: AbortSignal): Promise<AzureConnectionReport> {
+  return request<AzureConnectionReport>('/settings/azure-connection/accounts', { signal });
+}
+
+/** `GET /azure/products/inventory`: the ARM resources of one Azure Account. */
+export function fetchAzureInventory(
+  account: string,
+  signal?: AbortSignal,
+): Promise<AzureInventoryReport> {
+  return get<AzureInventoryReport>('/azure/products/inventory', { account }, signal);
+}
+
+/** `GET /settings/azure-connection/verify`: a bounded read of the principal and scope. */
+export function fetchAzureVerification(
+  account: string,
+  signal?: AbortSignal,
+): Promise<AzureVerification> {
+  return get<AzureVerification>('/settings/azure-connection/verify', { account }, signal);
+}
+
+/** `PUT /settings/azure-connection/accounts/{account}/scope`: the tenant/subscription. */
+export function saveAzureScope(account: string, scope: AzureScope): Promise<unknown> {
+  return request(`/settings/azure-connection/accounts/${encodeURIComponent(account)}/scope`, {
+    method: 'PUT',
+    body: JSON.stringify(scope),
+  });
 }
 
 /** `GET /settings/neon-connection/accounts`: the Neon Account scopes. */
