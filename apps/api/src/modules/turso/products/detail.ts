@@ -66,7 +66,11 @@ export class TursoDetailService {
           url: `${TURSO_API_BASE}/v1/organizations/${encodeURIComponent(organization.slug)}/databases`,
           operation: 'Turso database list',
         });
-        const database = (value.databases ?? []).find((entry) => (entry.DbId ?? entry.Name) === id);
+        const database = (value.databases ?? []).find(
+          (entry) =>
+            (entry.DbId ?? entry.Name) === id &&
+            (document.scope.group === undefined || entry.group === document.scope.group),
+        );
         if (database !== undefined) {
           found = { organization, database };
           break;

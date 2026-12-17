@@ -90,6 +90,30 @@ describe('TursoInventoryService', () => {
     await expect(service.inventory(document)).rejects.toThrow(/401/u);
   });
 
+  test('a group scope narrows the resources but not the measured headroom', async () => {
+    const fetch = async (input: string): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith('/v1/organizations')) return json([{ name: 'personal', slug: 'xiro' }]);
+      if (url.endsWith('/databases'))
+        return json({
+          databases: [
+            { ...database('a'), group: 'g1' },
+            { ...database('b'), group: 'g2' },
+            { ...database('c'), group: 'g2' },
+          ],
+        });
+      if (url.endsWith('/usage')) return json({ organization: { usage: { databases: 100 } } });
+      return json({ error: 'not found' }, 404);
+    };
+    const report = await new TursoInventoryService({ fetch }).inventory({
+      ...document,
+      scope: { group: 'g1' },
+    });
+    expect(report.resources.map(({ name }) => name)).toEqual(['a']);
+    // 3 databases are really used of 100 allowed → 97% left, not 99%.
+    expect(report.headroomPercent).toBe(97);
+  });
+
   test('the scope narrows organizations and groups', async () => {
     const service = new TursoInventoryService({ fetch: upstream() });
     const orgScoped = await service.inventory({
@@ -120,6 +144,14 @@ describe('TursoDetailService', () => {
       { label: 'Database', status: 'available' },
       { label: 'Usage', status: 'unavailable' },
     ]);
+  });
+
+  test('a group scope hides a database of another group', async () => {
+    const detail = await new TursoDetailService({ fetch: upstream() }).detail(
+      { ...document, scope: { group: 'other' } },
+      'db-x-app',
+    );
+    expect(detail.sections[0]).toMatchObject({ label: 'Database', status: 'unavailable' });
   });
 
   test('an unknown database is unavailable, not invented', async () => {

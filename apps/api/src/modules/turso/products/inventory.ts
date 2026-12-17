@@ -130,10 +130,12 @@ export class TursoInventoryService {
         slug: organization.slug,
         name: organization.name,
         databases: inScope.length,
+        // The allowance belongs to the organization: a scope narrows what is
+        // shown, never how much of the plan is already used.
         headroomPercent:
           allowance.state === 'unavailable'
             ? null
-            : remainingPercent(inScope.length, allowance.allowed),
+            : remainingPercent(databases.length, allowance.allowed),
         ...(allowance.state === 'unavailable' ? { message: allowance.message } : {}),
       });
     }
