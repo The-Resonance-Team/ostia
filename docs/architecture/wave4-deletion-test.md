@@ -13,16 +13,16 @@ query, view or command, never in a shared module.
 
 ## Verdicts
 
-| Primitive              | Verdict | Evidence                                                                            |
-| ---------------------- | ------- | ----------------------------------------------------------------------------------- |
-| Inventory summary      | KEEP    | `ProviderInventoryEntry` + `ProviderRegistry`; directory, detail, integration tests |
-| Inventory summary (UI) | REMOVE  | `ProviderSummary` had one caller and no test; inlined into the directory page       |
-| Table primitives       | KEEP    | `DataTable` has 8 screens and a sorting test; `ui/table` underpins it               |
-| Cursor convention      | REMOVE  | No shared cursor code: Cloudflare, OCI and Upstash each page their own way          |
-| Quota admission        | KEEP    | `QuotaAdmission` is the only admission path; contract + integration tests           |
-| Quota collector port   | KEEP    | `ProviderCollector` has 4 provider implementations and unit tests                   |
-| Gateway                | KEEP    | `FlowPolicy.gateway` resolves every dispatch path; operation-contract tests         |
-| UI table/filter        | REMOVE  | Service filters and toolbar had one caller; folded into that screen                 |
+| Primitive              | Verdict | Evidence                                                                                                      |
+| ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| Inventory summary      | KEEP    | `ProviderInventoryEntry` + `ProviderRegistry`; directory, detail, integration tests                           |
+| Inventory summary (UI) | REMOVE  | `ProviderSummary` had one caller and no test; inlined into the directory page                                 |
+| Table primitives       | KEEP    | `DataTable` has 8 screens and a sorting test; `ui/table` underpins it                                         |
+| Cursor convention      | REMOVE  | No shared cursor code: Cloudflare, OCI and Upstash each page their own way                                    |
+| Quota admission        | KEEP    | `QuotaAdmission` is the one admission path; no HTTP consumer yet (open item); contract + 2 integration suites |
+| Quota collector port   | KEEP    | `ProviderCollector` has 4 provider implementations and unit tests                                             |
+| Gateway                | KEEP    | `FlowPolicy.gateway` resolves every dispatch path; operation-contract tests                                   |
+| UI table/filter        | REMOVE  | Service filters and toolbar had one caller; folded into that screen                                           |
 
 ## Inventory summary
 
@@ -80,13 +80,16 @@ detail; it is not promoted to shared code on one caller.
 place that validates evidence, reconciles, reserves under a guarded statement and
 writes the decision with its audit event.
 
-- Callers: the platform composition (`platform/http/platform.module.ts`) and
-  the migration and quota integration suites
+- Callers: none in production yet. `PlatformModule` provides and exports it
+  (`platform/http/platform.module.ts`); the migration and quota integration
+  suites instantiate it directly against PostgreSQL
   (`platform-quota.integration.spec.ts`, `platform-migration.integration.spec.ts`).
 - Tests: `platform/quota/quota-contract.spec.ts` plus those integration suites.
 - No Provider name appears anywhere under `platform/quota` (checked by grep).
 - Deletion test: every Provider would repeat freshness, unit/window and
-  reservation checks, and a pinned route could bypass them. **KEEP.**
+  reservation checks, and a pinned route could bypass them. **KEEP** as the
+  Wave 2.3 platform contract; it is not yet a shared primitive with two real
+  callers, because its HTTP consumer is still unrestored.
 
 `ProviderCollector` (`quotas/collectors/allowance.ts`) is the port a Provider
 implements to turn upstream evidence into one snapshot. Four real
@@ -174,6 +177,10 @@ Provider module is imported), not a shared-module branch.
   Oracle Cloud for account identity and R2 readiness. It is blocked by
   replace-owned composition modules and belongs to the Flow runtime work.
 - `apps/api/src/quotas/provider-allowances.ts` as above.
+- `QuotaAdmission` has no production caller yet: `PlatformModule` provides it,
+  but no controller or Flow injects it. Wire it (or retire it) when the platform
+  quota route is restored; its KEEP rests on the platform contract and the two
+  integration suites until then.
 - `apps/api/src/flows/flows.ts` still carries the Cloudflare R2 Flow commands
   (Account identity and credential lookup). It is replace-owned snapshot code
   like `resource-runs.ts`, and the branches move with the Flow runtime work.
