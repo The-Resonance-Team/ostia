@@ -1,0 +1,22 @@
+[Unit]
+Description=Ostia MySQL data-plane proxy
+Documentation=file:/opt/ostia/apps/proxy/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ostia
+Group=ostia
+WorkingDirectory=/opt/ostia/apps/proxy
+EnvironmentFile=-/etc/ostia/proxy.env
+ExecStart=/usr/local/bin/bun src/main.ts
+Restart=always
+RestartSec=3s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target
