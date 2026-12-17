@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { generateKeyPairSync } from 'node:crypto';
 import type { OracleAccountDocument } from './account';
-import { OracleCloudConnectionService } from './connection-service';
+import { OracleCloudConnectionService, readOracleSigningKey } from './connection-service';
 
 const { privateKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
@@ -35,6 +35,16 @@ function connected(): OracleAccountDocument {
 }
 
 describe('Oracle Cloud connection service', () => {
+  test('a discovery signing key is validated before any request is built', () => {
+    expect(() => readOracleSigningKey({ ...request, oracleRegion: 'evil.example.com/' })).toThrow(
+      /commercial OCI region/u,
+    );
+    expect(() => readOracleSigningKey({ ...request, oraclePrivateKey: 'not a key' })).toThrow(
+      /RSA private key/u,
+    );
+    expect(readOracleSigningKey(request)).toMatchObject({ region: REGION, user: USER });
+  });
+
   test('connect defaults the resource tenancy to the signing tenancy and the root explicitly', () => {
     const service = new OracleCloudConnectionService();
     const { document, status } = service.connect(undefined, request);

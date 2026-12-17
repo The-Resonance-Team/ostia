@@ -51,6 +51,25 @@ describe('Upstash inventory', () => {
     expect(report.warnings[0]).toMatch(/Could not read Upstash vector/u);
   });
 
+  test('a malformed product answer is unavailable, not a crashed report', async () => {
+    const malformed: UpstashFetch = async (input) => {
+      const path = new URL(input).pathname;
+      if (path === '/v2/redis/databases')
+        return new Response(
+          JSON.stringify([{ database_id: 'db-1', database_name: 'one', type: 'free' }]),
+        );
+      if (path === '/v2/qstash/users')
+        return new Response(JSON.stringify({ error: 'shape changed' }));
+      if (path === '/v2/vector/index') return new Response(JSON.stringify([]));
+      return new Response('{}', { status: 404 });
+    };
+    const report = await new UpstashInventoryService({ fetch: malformed }).inventory(document());
+    expect(report.partial).toBe(true);
+    expect(report.resources.map(({ service }) => service)).toEqual(['redis']);
+    expect(report.services.find(({ service }) => service === 'qstash')?.state).toBe('unavailable');
+    expect(report.warnings[0]).toMatch(/Could not read Upstash qstash/u);
+  });
+
   test('scope narrows the Redis resources', async () => {
     const report = await new UpstashInventoryService({ fetch: fetchImpl }).inventory(
       document({ scope: { databaseId: 'db-2' } }),

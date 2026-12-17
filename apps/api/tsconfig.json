@@ -130,6 +130,7 @@
     "src/modules/upstash/connection/http.spec.ts",
     "src/modules/upstash/connection/scope.spec.ts",
     "src/modules/upstash/connection/connection-service.spec.ts",
+    "src/modules/upstash/connection/upstash-connection.controller.spec.ts",
     "src/modules/upstash/products/bandwidth.spec.ts",
     "src/modules/upstash/products/inventory.spec.ts",
     "src/modules/upstash/products/redis-actions.spec.ts",

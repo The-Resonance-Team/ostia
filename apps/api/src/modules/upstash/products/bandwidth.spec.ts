@@ -61,6 +61,22 @@ describe('Upstash bandwidth', () => {
     expect(report.reason).toMatch(/unverified/u);
   });
 
+  test('a counter the answer omits is unmeasured, never zero', async () => {
+    const fetch: UpstashFetch = async (input) => {
+      const url = new URL(input);
+      if (url.pathname === '/v2/redis/databases') return new Response(JSON.stringify(databases));
+      if (url.pathname.startsWith('/v2/redis/stats/'))
+        return new Response(JSON.stringify({ redis_monthly_bandwidth: 1 }));
+      return new Response('{}', { status: 404 });
+    };
+    const report = await service(fetch).bandwidth(document());
+    expect(report.measured).toBe(false);
+    expect(report.usedBytes).toBeNull();
+    expect(report.limitBytes).toBeNull();
+    expect(report.headroomPercent).toBeNull();
+    expect(report.reason).toMatch(/unverified/u);
+  });
+
   test('a paid-only account has no verified free allowance', async () => {
     const report = await service(
       routed(

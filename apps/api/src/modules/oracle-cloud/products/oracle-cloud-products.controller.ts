@@ -29,6 +29,7 @@ import { resolveOracleServiceScope, type OracleAccountDocument } from '../connec
 import { OracleCloudConnectionStore } from '../connection/connection-store';
 import { discoverOracleTopics } from '../connection/discovery';
 import { connectionError } from '../connection/oracle-cloud-connection.controller';
+import { readOracleCompartmentScope } from '../connection/scope';
 import { OracleCloudBackupService } from './backup-restore';
 import { OracleCloudInventoryService } from './inventory';
 import { OracleCloudNotificationsService } from './notifications';
@@ -150,10 +151,11 @@ export class OracleCloudProductsController {
       throw new BadRequestException('Choose an Oracle Cloud account.');
     const document = await this.require(account);
     const signing = resolveOracleServiceScope(document, 'notifications');
-    return await discoverOracleTopics(
-      signing.signing,
+    const scope = readOracleCompartmentScope(
       compartment === undefined || compartment === '' ? signing.compartment : compartment,
+      signing.resourceTenancy,
     );
+    return await discoverOracleTopics(signing.signing, scope.compartment);
   }
 
   private async require(account: string): Promise<OracleAccountDocument> {

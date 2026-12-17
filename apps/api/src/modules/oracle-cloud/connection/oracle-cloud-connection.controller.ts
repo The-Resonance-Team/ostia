@@ -27,7 +27,6 @@ import type {
   OracleScope,
   OracleScopeDiscovery,
   OracleServiceConnectionRequest,
-  OracleSigningKey,
   OracleTopic,
 } from '@ostia/contracts';
 import { OperatorGuard, TenantGuard } from '../../../platform/identity/guards';
@@ -38,10 +37,11 @@ import {
 } from '../../../platform/identity/request-context';
 import { isRecord } from '../../../record';
 import { resolveOracleServiceScope } from './account';
-import { OracleCloudConnectionService } from './connection-service';
+import { OracleCloudConnectionService, readOracleSigningKey } from './connection-service';
 import { OracleCloudConnectionStore } from './connection-store';
 import { discoverOracleScope, discoverOracleTopics } from './discovery';
 import { OracleCloudApiError, OracleCloudConnectionError } from './errors';
+import { isOracleRegion, readOracleCompartmentScope } from './scope';
 
 /**
  * `/settings/oracle-cloud-connection`: the Oracle Cloud Account surface of the
@@ -137,15 +137,8 @@ export class OracleCloudConnectionController {
       throw new BadRequestException(
         'Enter a commercial OCI tenancy, user, fingerprint, private key and region.',
       );
-    const key = input as unknown as OracleSigningKey;
     try {
-      return await discoverOracleScope({
-        tenancy: key.oracleOcid,
-        user: key.oracleUserOcid,
-        fingerprint: key.oracleFingerprint,
-        privateKey: key.oraclePrivateKey,
-        region: key.oracleRegion,
-      });
+      return await discoverOracleScope(readOracleSigningKey(input));
     } catch (error) {
       throw connectionError(error);
     }
@@ -163,10 +156,13 @@ export class OracleCloudConnectionController {
       typeof input.oracleRegion === 'string' && input.oracleRegion !== ''
         ? input.oracleRegion
         : signing.region;
-    const compartment =
+    if (!isOracleRegion(region)) throw new BadRequestException('Enter a commercial OCI region.');
+    const compartment = readOracleCompartmentScope(
       typeof input.oracleCompartmentId === 'string' && input.oracleCompartmentId !== ''
         ? input.oracleCompartmentId
-        : signing.compartment;
+        : signing.compartment,
+      signing.resourceTenancy,
+    ).compartment;
     const discovery = await discoverOracleTopics({ ...signing.signing, region }, compartment);
     if (discovery.topics.length === 0 && discovery.warnings.length > 0)
       throw new BadRequestException(discovery.warnings.join(' '));

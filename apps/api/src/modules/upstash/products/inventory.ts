@@ -44,20 +44,18 @@ export class UpstashInventoryService {
       apiKey: document.management.apiKey,
       timeoutMs: this.timeoutMs,
     };
+    // A 200 whose body is not a list is a malformed answer for that product,
+    // not a reason to sink the other products' inventory.
+    const managementRows = async (service: UpstashService, url: string, operation: string) => {
+      const { value } = await upstashManagementJson<unknown>({ ...base, url, operation, service });
+      if (!Array.isArray(value))
+        throw new UpstashApiError('malformed', `${operation} returned no list`, { service });
+      return value as readonly Record<string, unknown>[];
+    };
     const reads = await Promise.allSettled([
       listUpstashDatabases(base),
-      upstashManagementJson<readonly Record<string, unknown>[]>({
-        ...base,
-        url: `${UPSTASH_API_BASE}/qstash/users`,
-        operation: 'Upstash QStash user list',
-        service: 'qstash',
-      }).then(({ value }) => value),
-      upstashManagementJson<readonly Record<string, unknown>[]>({
-        ...base,
-        url: `${UPSTASH_API_BASE}/vector/index`,
-        operation: 'Upstash Vector index list',
-        service: 'vector',
-      }).then(({ value }) => value),
+      managementRows('qstash', `${UPSTASH_API_BASE}/qstash/users`, 'Upstash QStash user list'),
+      managementRows('vector', `${UPSTASH_API_BASE}/vector/index`, 'Upstash Vector index list'),
     ]);
     const services: UpstashService[] = ['redis', 'qstash', 'vector'];
     const resources: UpstashInventoryResource[] = [];
@@ -92,11 +90,14 @@ export class UpstashInventoryService {
 
 function rowsOf(
   service: UpstashService,
-  rows: readonly Record<string, unknown>[],
+  rows: readonly unknown[],
   document: UpstashAccountDocument,
 ): UpstashInventoryResource[] {
+  const records = rows.filter(
+    (row): row is Record<string, unknown> => typeof row === 'object' && row !== null,
+  );
   if (service === 'redis') {
-    return rows.flatMap((row) => {
+    return records.flatMap((row) => {
       const id = typeof row.database_id === 'string' ? row.database_id : undefined;
       if (id === undefined) return [];
       // Scope narrows the Redis view to the selected database or region.
@@ -125,7 +126,7 @@ function rowsOf(
     });
   }
   if (service === 'qstash') {
-    return rows.flatMap((row) => {
+    return records.flatMap((row) => {
       const id = typeof row.id === 'string' ? row.id : undefined;
       if (id === undefined) return [];
       return [
@@ -144,7 +145,7 @@ function rowsOf(
       ];
     });
   }
-  return rows.flatMap((row) => {
+  return records.flatMap((row) => {
     const id = typeof row.id === 'string' ? row.id : undefined;
     if (id === undefined) return [];
     return [

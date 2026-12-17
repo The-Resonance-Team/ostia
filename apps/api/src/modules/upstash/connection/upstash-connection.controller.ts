@@ -1,10 +1,13 @@
 import {
+  BadGatewayException,
   BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
   Header,
+  HttpException,
+  HttpStatus,
   Param,
   Post,
   Put,
@@ -161,9 +164,20 @@ export class UpstashConnectionController {
 export function connectionError(error: unknown): Error {
   if (error instanceof UpstashConnectionError) return new BadRequestException(error.message);
   if (error instanceof UpstashApiError) {
-    if (error.kind === 'unauthorized')
-      return new BadRequestException(`Upstash rejected the credentials: ${error.message}`);
-    if (error.kind === 'forbidden') return new BadRequestException(error.message);
+    switch (error.kind) {
+      case 'unauthorized':
+        return new BadRequestException(`Upstash rejected the credentials: ${error.message}`);
+      case 'forbidden':
+        return new BadRequestException(error.message);
+      case 'rate-limited':
+        return new HttpException(error.message, HttpStatus.TOO_MANY_REQUESTS);
+      case 'timeout':
+        return new HttpException(error.message, HttpStatus.GATEWAY_TIMEOUT);
+      case 'malformed':
+      case 'upstream':
+      case 'network':
+        return new BadGatewayException(error.message);
+    }
   }
   return error instanceof Error ? error : new Error(String(error));
 }

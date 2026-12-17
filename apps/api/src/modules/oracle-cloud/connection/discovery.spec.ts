@@ -54,6 +54,21 @@ describe('Oracle Cloud discovery', () => {
     expect(result.warnings.join(' ')).toMatch(/forbidden|denied/u);
   });
 
+  test('a denied region list keeps the compartments and warns', async () => {
+    const result = await discoverOracleScope(signing, {
+      fetch: routed({
+        regionSubscriptions: () =>
+          new Response(JSON.stringify({ message: 'denied' }), { status: 401 }),
+        compartments: () =>
+          new Response(JSON.stringify({ items: [{ id: COMPARTMENT, name: 'Apps' }] })),
+      }),
+    });
+    expect(result.regions).toEqual([]);
+    expect(result.compartments).toEqual([{ id: COMPARTMENT, name: 'Apps' }]);
+    expect(result.warnings.join(' ')).toMatch(/subscribed regions/u);
+    expect(result.warnings.join(' ')).toMatch(/unauthorized|denied/u);
+  });
+
   test('a malformed region entry is dropped, not invented', async () => {
     const result = await discoverOracleScope(signing, {
       fetch: routed({

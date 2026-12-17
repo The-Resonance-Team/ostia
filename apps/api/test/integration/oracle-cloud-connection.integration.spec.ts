@@ -126,6 +126,38 @@ describe('OCI upstream replay', () => {
     expect(usersFor('/20160918/volumes')).toEqual([overrideUser]);
     expect(usersFor('/20160918/instances')).toEqual([ORACLE_FIXTURE.user]);
   });
+
+  test('two Accounts of one tenancy each read with their own principal', async () => {
+    const users: string[] = [];
+    const fetch = (input: string, init?: RequestInit) => {
+      const authorization = new Headers(init?.headers).get('authorization') ?? '';
+      users.push(/keyId="[^/]+\/([^/]+)\//u.exec(authorization)?.[1] ?? '');
+      return oracleUpstream('ok')(input, init);
+    };
+    const base = document();
+    const first: OracleAccountDocument = {
+      ...base,
+      account: 'first',
+      signing: {
+        ...base.signing,
+        user: 'ocid1.user.oc1..first',
+        fingerprint: `${'11:'.repeat(15)}11`,
+      },
+    };
+    const second: OracleAccountDocument = {
+      ...base,
+      account: 'second',
+      signing: {
+        ...base.signing,
+        user: 'ocid1.user.oc1..second',
+        fingerprint: `${'22:'.repeat(15)}22`,
+      },
+    };
+    const service = new OracleCloudInventoryService({ fetch });
+    expect((await service.inventory(first, { capability: 'compute' })).account).toBe('first');
+    expect((await service.inventory(second, { capability: 'compute' })).account).toBe('second');
+    expect(users).toEqual(['ocid1.user.oc1..first', 'ocid1.user.oc1..second']);
+  });
 });
 
 /** Rebuild the classified error the report summarized, to test the classifier. */

@@ -315,14 +315,30 @@ export class OracleCloudConnectionService {
   }
 }
 
-function readSigning(request: OracleCloudConnectRequest): OracleSigningMaterial {
+/**
+ * Validate the OCI signing fields of a connect or discovery request.
+ *
+ * The region becomes part of the endpoint host, so it is checked before any
+ * request is built; an invalid key is refused rather than signed with.
+ */
+export function readOracleSigningKey(value: {
+  readonly oracleOcid?: unknown;
+  readonly oracleUserOcid?: unknown;
+  readonly oracleFingerprint?: unknown;
+  readonly oraclePrivateKey?: unknown;
+  readonly oracleRegion?: unknown;
+}): OracleSigningMaterial {
   return {
-    tenancy: readTenancy(request.oracleOcid),
-    user: readUser(request.oracleUserOcid),
-    fingerprint: readFingerprint(request.oracleFingerprint),
-    privateKey: readOraclePrivateKey(request.oraclePrivateKey),
-    region: readRegion(request.oracleRegion),
+    tenancy: readTenancy(value.oracleOcid),
+    user: readUser(value.oracleUserOcid),
+    fingerprint: readFingerprint(value.oracleFingerprint),
+    privateKey: readOraclePrivateKey(value.oraclePrivateKey),
+    region: readRegion(value.oracleRegion),
   };
+}
+
+function readSigning(request: OracleCloudConnectRequest): OracleSigningMaterial {
+  return readOracleSigningKey(request);
 }
 
 function readTenancy(value: unknown): string {

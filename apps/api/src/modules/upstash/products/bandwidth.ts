@@ -97,13 +97,22 @@ export class UpstashBandwidthService {
             operation: 'Upstash Redis database stats',
             service: 'redis',
           });
-          return { database, value };
+          // A counter that is absent or not a number is unreadable, not zero:
+          // an answer we cannot read must never look like a full allowance.
+          const counter = value?.total_monthly_bandwidth;
+          return {
+            database,
+            counter:
+              typeof counter === 'number' && Number.isFinite(counter) && counter >= 0
+                ? counter
+                : undefined,
+          };
         } catch {
-          return { database, value: undefined };
+          return { database, counter: undefined };
         }
       }),
     );
-    const unreadable = stats.filter(({ value }) => value === undefined);
+    const unreadable = stats.filter(({ counter }) => counter === undefined);
     if (unreadable.length > 0)
       return {
         ...empty,
@@ -113,17 +122,18 @@ export class UpstashBandwidthService {
         headroomPercent: null,
         reason: `Upstash did not return the bandwidth counter for ${unreadable.length} database(s); the allowance is unverified.`,
       };
-    const metrics: UpstashBandwidthMetric[] = stats.map(({ database, value }) => {
-      const used =
-        typeof value?.total_monthly_bandwidth === 'number' ? value.total_monthly_bandwidth : 0;
-      return {
-        databaseId: database.database_id,
-        databaseName: database.database_name,
-        usedBytes: used,
-        limitBytes: FREE_BANDWIDTH_BYTES,
-        headroomPercent: headroom(used, FREE_BANDWIDTH_BYTES),
-        paid: false,
-      };
+    const metrics: UpstashBandwidthMetric[] = stats.flatMap(({ database, counter }) => {
+      if (counter === undefined) return [];
+      return [
+        {
+          databaseId: database.database_id,
+          databaseName: database.database_name,
+          usedBytes: counter,
+          limitBytes: FREE_BANDWIDTH_BYTES,
+          headroomPercent: headroom(counter, FREE_BANDWIDTH_BYTES),
+          paid: false,
+        },
+      ];
     });
     const usedBytes = metrics.reduce((sum, metric) => sum + metric.usedBytes, 0);
     const limitBytes = FREE_BANDWIDTH_BYTES * metrics.length;
