@@ -66,6 +66,22 @@ import type {
   TursoConnectionReport,
   TursoInventoryReport,
   TursoVerification,
+  GithubConnectionReport,
+  GithubInventoryReport,
+  GithubScope,
+  GithubVerification,
+  GrafanaCloudConnectionReport,
+  GrafanaCloudInventoryReport,
+  GrafanaCloudScope,
+  GrafanaCloudVerification,
+  SentryConnectionReport,
+  SentryInventoryReport,
+  SentryScope,
+  SentryVerification,
+  VercelConnectionReport,
+  VercelInventoryReport,
+  VercelScope,
+  VercelVerification,
 } from '@ostia/contracts';
 export { CAPABILITIES } from '@ostia/contracts';
 export type {
@@ -595,4 +611,128 @@ export function fetchAtlasVerification(
   signal?: AbortSignal,
 ): Promise<AtlasVerification> {
   return get<AtlasVerification>('/settings/mongodb-atlas-connection/verify', { account }, signal);
+}
+
+/** `GET /settings/vercel-connection/accounts`: the Vercel Account scopes. */
+export function fetchVercelConnection(signal?: AbortSignal): Promise<VercelConnectionReport> {
+  return request<VercelConnectionReport>('/settings/vercel-connection/accounts', { signal });
+}
+
+/** `GET /vercel/products/inventory`: the deployments of one Vercel Account. */
+export function fetchVercelInventory(
+  account: string,
+  signal?: AbortSignal,
+): Promise<VercelInventoryReport> {
+  return get<VercelInventoryReport>('/vercel/products/inventory', { account }, signal);
+}
+
+/** `GET /settings/vercel-connection/verify`: a bounded read of the token and scope. */
+export function fetchVercelVerification(
+  account: string,
+  signal?: AbortSignal,
+): Promise<VercelVerification> {
+  return get<VercelVerification>('/settings/vercel-connection/verify', { account }, signal);
+}
+
+/** `PUT /settings/vercel-connection/accounts/{account}/scope`: the team/project scope. */
+export function saveVercelScope(account: string, scope: VercelScope): Promise<unknown> {
+  return request(`/settings/vercel-connection/accounts/${encodeURIComponent(account)}/scope`, {
+    method: 'PUT',
+    body: JSON.stringify(scope),
+  });
+}
+
+/** `GET /settings/github-connection/accounts`: the GitHub Account scopes. */
+export function fetchGithubConnection(signal?: AbortSignal): Promise<GithubConnectionReport> {
+  return request<GithubConnectionReport>('/settings/github-connection/accounts', { signal });
+}
+
+/** `GET /github/products/inventory`: the Actions workflows of one GitHub Account. */
+export function fetchGithubInventory(
+  account: string,
+  signal?: AbortSignal,
+): Promise<GithubInventoryReport> {
+  return get<GithubInventoryReport>('/github/products/inventory', { account }, signal);
+}
+
+/** `GET /settings/github-connection/verify`: a bounded read of the token and Actions access. */
+export function fetchGithubVerification(
+  account: string,
+  signal?: AbortSignal,
+): Promise<GithubVerification> {
+  return get<GithubVerification>('/settings/github-connection/verify', { account }, signal);
+}
+
+/** `PUT /settings/github-connection/accounts/{account}/scope`: the organization/repository. */
+export function saveGithubScope(account: string, scope: GithubScope): Promise<unknown> {
+  return request(`/settings/github-connection/accounts/${encodeURIComponent(account)}/scope`, {
+    method: 'PUT',
+    body: JSON.stringify(scope),
+  });
+}
+
+/** `GET /settings/grafana-cloud-connection/accounts`: the Grafana Cloud Account scopes. */
+export function fetchGrafanaCloudConnection(
+  signal?: AbortSignal,
+): Promise<GrafanaCloudConnectionReport> {
+  return request<GrafanaCloudConnectionReport>('/settings/grafana-cloud-connection/accounts', {
+    signal,
+  });
+}
+
+/** `GET /grafana-cloud/products/inventory`: the stacks of one Grafana Cloud Account. */
+export function fetchGrafanaCloudInventory(
+  account: string,
+  signal?: AbortSignal,
+): Promise<GrafanaCloudInventoryReport> {
+  return get<GrafanaCloudInventoryReport>('/grafana-cloud/products/inventory', { account }, signal);
+}
+
+/** `GET /settings/grafana-cloud-connection/verify`: a bounded read of the token and organization. */
+export function fetchGrafanaCloudVerification(
+  account: string,
+  signal?: AbortSignal,
+): Promise<GrafanaCloudVerification> {
+  return get<GrafanaCloudVerification>(
+    '/settings/grafana-cloud-connection/verify',
+    { account },
+    signal,
+  );
+}
+
+/** `PUT /settings/grafana-cloud-connection/accounts/{account}/scope`: the organization. */
+export function saveGrafanaCloudScope(account: string, scope: GrafanaCloudScope): Promise<unknown> {
+  return request(
+    `/settings/grafana-cloud-connection/accounts/${encodeURIComponent(account)}/scope`,
+    { method: 'PUT', body: JSON.stringify(scope) },
+  );
+}
+
+/** `GET /settings/sentry-connection/accounts`: the Sentry Account scopes. */
+export function fetchSentryConnection(signal?: AbortSignal): Promise<SentryConnectionReport> {
+  return request<SentryConnectionReport>('/settings/sentry-connection/accounts', { signal });
+}
+
+/** `GET /sentry/products/inventory`: the projects of one Sentry Account. */
+export function fetchSentryInventory(
+  account: string,
+  signal?: AbortSignal,
+): Promise<SentryInventoryReport> {
+  return get<SentryInventoryReport>('/sentry/products/inventory', { account }, signal);
+}
+
+/** `GET /settings/sentry-connection/verify`: a bounded read of the token and scope. */
+export function fetchSentryVerification(
+  account: string,
+  signal?: AbortSignal,
+): Promise<SentryVerification> {
+  return get<SentryVerification>('/settings/sentry-connection/verify', { account }, signal);
+}
+
+/** `PUT /settings/sentry-connection/accounts/{account}/scope`: the organization. */
+export function saveSentryScope(account: string, scope: SentryScope): Promise<unknown> {
+  return request(`/settings/sentry-connection/accounts/${encodeURIComponent(account)}/scope`, {
+    method: 'PUT',
+    body: JSON.stringify(scope),
+  });
 }

@@ -11,7 +11,11 @@ import { TursoModule } from '../modules/turso/turso.module';
 import { AtlasModule } from '../modules/mongodb-atlas/mongodb-atlas.module';
 import { AwsModule } from '../modules/aws/aws.module';
 import { AzureModule } from '../modules/azure/azure.module';
+import { GithubModule } from '../modules/github/github.module';
 import { GoogleCloudModule } from '../modules/google-cloud/google-cloud.module';
+import { GrafanaCloudModule } from '../modules/grafana-cloud/grafana-cloud.module';
+import { SentryModule } from '../modules/sentry/sentry.module';
+import { VercelModule } from '../modules/vercel/vercel.module';
 import { OracleCloudProductsModule } from '../modules/oracle-cloud/products/oracle-cloud-products.module';
 import { UpstashConnectionModule } from '../modules/upstash/connection/upstash-connection.module';
 import { UpstashProductsModule } from '../modules/upstash/products/upstash-products.module';
@@ -66,6 +70,18 @@ export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS
     }),
     ...(name === 'azure' && {
       modules: [AzureModule],
+    }),
+    ...(name === 'vercel' && {
+      modules: [VercelModule],
+    }),
+    ...(name === 'github' && {
+      modules: [GithubModule],
+    }),
+    ...(name === 'grafana-cloud' && {
+      modules: [GrafanaCloudModule],
+    }),
+    ...(name === 'sentry' && {
+      modules: [SentryModule],
     }),
   }),
 );

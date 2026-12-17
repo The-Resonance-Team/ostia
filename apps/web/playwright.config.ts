@@ -43,6 +43,8 @@ export default defineConfig({
     'supabase.spec.ts',
     'aws.spec.ts',
     'google-cloud.spec.ts',
+    'vercel.spec.ts',
+    'github.spec.ts',
     ...(DATABASE_URL ? ['auth-hosts.spec.ts'] : []),
   ],
   timeout: 60_000,
