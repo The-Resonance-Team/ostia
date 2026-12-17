@@ -1,6 +1,7 @@
 import { CLOUDFLARE_ONLY_QA } from '../config';
 import { CloudflareConnectionModule } from '../modules/cloudflare/connection/cloudflare-connection.module';
 import { CloudflareProductsModule } from '../modules/cloudflare/products/cloudflare-products.module';
+import { Context7Module } from '../modules/context7/context7.module';
 import { FirecrawlModule } from '../modules/firecrawl/firecrawl.module';
 import { OracleCloudConnectionModule } from '../modules/oracle-cloud/connection/oracle-cloud-connection.module';
 import { OracleCloudProductsModule } from '../modules/oracle-cloud/products/oracle-cloud-products.module';
@@ -30,6 +31,9 @@ export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS
     }),
     ...(name === 'firecrawl' && {
       modules: [FirecrawlModule],
+    }),
+    ...(name === 'context7' && {
+      modules: [Context7Module],
     }),
   }),
 );
