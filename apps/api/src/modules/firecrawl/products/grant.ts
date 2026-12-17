@@ -29,7 +29,9 @@ export function firecrawlBalancedGrant(
     !definition ||
     definition.provider !== 'firecrawl' ||
     definition.service !== 'search' ||
-    definition.template !== 'search-web' ||
+    (definition.template !== undefined &&
+      definition.template !== 'search' &&
+      definition.template !== 'search-web') ||
     definition.mode !== 'balanced' ||
     typeof definition.id !== 'string'
   )

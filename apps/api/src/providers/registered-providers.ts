@@ -4,6 +4,7 @@ import { CloudflareProductsModule } from '../modules/cloudflare/products/cloudfl
 import { Context7Module } from '../modules/context7/context7.module';
 import { FirecrawlModule } from '../modules/firecrawl/firecrawl.module';
 import { OracleCloudConnectionModule } from '../modules/oracle-cloud/connection/oracle-cloud-connection.module';
+import { ResendModule } from '../modules/resend/resend.module';
 import { OracleCloudProductsModule } from '../modules/oracle-cloud/products/oracle-cloud-products.module';
 import { UpstashConnectionModule } from '../modules/upstash/connection/upstash-connection.module';
 import { UpstashProductsModule } from '../modules/upstash/products/upstash-products.module';
@@ -34,6 +35,9 @@ export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS
     }),
     ...(name === 'context7' && {
       modules: [Context7Module],
+    }),
+    ...(name === 'resend' && {
+      modules: [ResendModule],
     }),
   }),
 );

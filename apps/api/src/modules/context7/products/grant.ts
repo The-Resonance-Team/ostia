@@ -29,7 +29,9 @@ export function context7BalancedGrant(
     !definition ||
     definition.provider !== 'context7' ||
     definition.service !== 'documentation' ||
-    definition.template !== 'search-documentation' ||
+    (definition.template !== undefined &&
+      definition.template !== 'documentation' &&
+      definition.template !== 'search-documentation') ||
     definition.mode !== 'balanced' ||
     typeof definition.id !== 'string'
   )
