@@ -81,21 +81,3 @@ CREATE INDEX quota_admissions_request
   ON quota_admissions (workspace_id, request_id)
   WHERE request_id IS NOT NULL;
 
-
--- Account metadata the Credentials store does not keep: a display note and a
--- contact address per Provider Account. Credentials stay in their own table;
--- this is the label layer the settings screen edits.
-CREATE TABLE account_metadata (
-  workspace_id uuid NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
-  provider text NOT NULL,
-  account text NOT NULL,
-  note text,
-  email text,
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (workspace_id, provider, account)
-);
-ALTER TABLE account_metadata ENABLE ROW LEVEL SECURITY;
-ALTER TABLE account_metadata FORCE ROW LEVEL SECURITY;
-CREATE POLICY workspace_isolation ON account_metadata
-  USING (workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)
-  WITH CHECK (workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid);

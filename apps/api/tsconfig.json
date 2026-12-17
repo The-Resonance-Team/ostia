@@ -474,6 +474,7 @@
     "test/integration/platform-flow-lifecycle.integration.spec.ts",
     "test/integration/platform-jobs.integration.spec.ts",
     "test/integration/platform-migration.integration.spec.ts",
+    "test/integration/analytics-read-model.integration.spec.ts",
     "test/integration/platform-quota.integration.spec.ts",
     "test/support/postgres-platform.ts",
     "test/temp-data-dir.ts",

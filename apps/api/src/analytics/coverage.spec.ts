@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { ScopeEvidence, StoredSnapshot } from './coverage';
+import type { QuotaWindow } from '../platform/quota/quota-contract';
 import {
   buildReport,
   buildScope,
@@ -8,244 +8,319 @@ import {
   derivedUsed,
   freshAt,
   scopeJudgement,
-  wireWindow,
+  summarize,
+  type CollectorRun,
+  type ScopeEvidence,
+  type StoredCounter,
+  type StoredSnapshot,
 } from './coverage';
 
-const NOW = Date.parse('2026-12-17T12:00:00.000Z');
-const identity = {
-  provider: 'resend' as const,
-  capability: 'notifications' as const,
-  account: 'default',
-};
-const month = {
-  kind: 'fixed' as const,
+const NOW = Date.parse('2026-12-16T08:00:00.000Z');
+const MONTH: QuotaWindow = {
+  kind: 'fixed',
   startsAt: '2026-12-01T00:00:00.000Z',
   endsAt: '2027-01-01T00:00:00.000Z',
-};
-const collector = {
-  lastAttemptAt: '2026-12-17T11:00:00.000Z',
-  lastSuccessAt: '2026-12-17T11:00:00.000Z',
-  lastErrorAt: null,
-  lastError: null,
 };
 
 function snapshot(overrides: Partial<StoredSnapshot> = {}): StoredSnapshot {
   return {
     scope: 'resend:notifications:default',
-    metric: 'email-daily',
+    metric: 'emails',
     unit: 'emails',
-    window: month,
+    window: MONTH,
     limit: 100,
     used: 20,
-    observedAt: '2026-12-17T11:00:00.000Z',
-    receivedAt: '2026-12-17T11:00:01.000Z',
-    expiresAt: '2026-12-17T13:00:00.000Z',
-    source: 'provider-api',
-    revision: 'r1',
+    observedAt: '2026-12-16T07:00:00.000Z',
+    receivedAt: '2026-12-16T07:00:05.000Z',
+    expiresAt: '2026-12-16T09:00:00.000Z',
+    source: 'collector:resend',
+    revision: 'rev-1',
+    ...overrides,
+  };
+}
+
+function counter(overrides: Partial<StoredCounter> = {}): StoredCounter {
+  return {
+    scope: 'resend:notifications:default',
+    metric: 'emails',
+    windowKey: 'fixed:2026-12-01T00:00:00.000Z..2027-01-01T00:00:00.000Z',
+    capacity: 100,
+    used: 20,
+    reserved: 0,
     ...overrides,
   };
 }
 
 function evidence(overrides: Partial<ScopeEvidence> = {}): ScopeEvidence {
   return {
-    identity,
+    identity: { provider: 'resend', capability: 'notifications', account: 'default' },
     configured: true,
     latest: [snapshot()],
     samples: [snapshot()],
-    counters: [],
-    collector,
+    counters: [counter()],
+    collector: {
+      lastAttemptAt: '2026-12-16T07:00:05.000Z',
+      lastSuccessAt: '2026-12-16T07:00:05.000Z',
+      lastErrorAt: null,
+      lastError: null,
+    },
     ...overrides,
   };
 }
 
-describe('coverage semantics', () => {
-  test('a fresh measurement is a real allowance, not a guess', () => {
-    const { scope, coverage } = buildScope(evidence(), NOW);
-    expect(scope.headroomPercent).toBe(80);
-    expect(scope.unknown).toBe(false);
-    expect(scope.usage).toEqual({ limit: 100, used: 20, remaining: 80 });
-    expect(coverage.freshness).toBe('fresh');
-    expect(coverage.reason).toBe('ready');
-    expect(coverage.resetAt).toBe('2027-01-01T00:00:00.000Z');
+describe('freshness', () => {
+  test('a fresh measurement is fresh until its expiry', () => {
+    expect(freshAt('2026-12-16T07:00:00.000Z', '2026-12-16T09:00:00.000Z', NOW)).toBe(true);
+    expect(freshAt('2026-12-16T07:00:00.000Z', '2026-12-16T08:00:00.000Z', NOW)).toBe(false);
   });
 
-  test('an expired measurement is stale, never zero', () => {
-    const { scope, coverage } = buildScope(
-      evidence({ latest: [snapshot({ expiresAt: '2026-12-17T11:30:00.000Z' })] }),
+  test('a future observation is only trusted inside the clock skew', () => {
+    expect(freshAt('2026-12-16T08:00:30.000Z', '2026-12-16T09:00:00.000Z', NOW)).toBe(true);
+    expect(freshAt('2026-12-16T09:00:00.000Z', '2026-12-16T10:00:00.000Z', NOW)).toBe(false);
+  });
+
+  test('unparsable timestamps are stale, never fresh', () => {
+    expect(freshAt('not-a-date', '2026-12-16T09:00:00.000Z', NOW)).toBe(false);
+  });
+});
+
+describe('scope judgement', () => {
+  const judge = (overrides: Partial<Parameters<typeof scopeJudgement>[0]> = {}) =>
+    scopeJudgement({
+      configured: true,
+      latest: [snapshot()],
+      collector: null,
+      provider: 'resend',
+      now: NOW,
+      ...overrides,
+    });
+
+  test('a fresh measurement is ready', () => {
+    expect(judge()).toEqual({ status: 'ready', reason: 'ready' });
+  });
+
+  test('missing credentials are blocked, not unmeasured', () => {
+    expect(judge({ configured: false, latest: [] })).toEqual({
+      status: 'blocked',
+      reason: 'no-credentials',
+    });
+  });
+
+  test('no measurement distinguishes never ran from ran and failed', () => {
+    expect(judge({ latest: [] })).toEqual({ status: 'unmeasured', reason: 'collector-not-run' });
+    expect(
+      judge({
+        latest: [],
+        collector: {
+          lastAttemptAt: '2026-12-16T07:00:00.000Z',
+          lastSuccessAt: null,
+          lastErrorAt: '2026-12-16T07:00:00.000Z',
+          lastError: 'upstream 500',
+        },
+      }),
+    ).toEqual({ status: 'unmeasured', reason: 'collector-error' });
+  });
+
+  test('an expired measurement is stale, not unmeasured', () => {
+    expect(judge({ latest: [snapshot({ expiresAt: '2026-12-16T07:30:00.000Z' })] })).toEqual({
+      status: 'unmeasured',
+      reason: 'stale-allowance',
+    });
+  });
+
+  test('a measurement whose window ended is stale', () => {
+    expect(
+      judge({
+        latest: [
+          snapshot({
+            window: {
+              kind: 'fixed',
+              startsAt: '2026-12-01T00:00:00.000Z',
+              endsAt: '2026-12-16T07:00:00.000Z',
+            },
+          }),
+        ],
+      }),
+    ).toEqual({ status: 'unmeasured', reason: 'stale-allowance' });
+  });
+
+  test('a pin to another Provider blocks an otherwise ready scope', () => {
+    expect(judge({ pinnedTo: 'cloudflare' })).toEqual({ status: 'blocked', reason: 'outside-pin' });
+    expect(judge({ pinnedTo: 'resend' })).toEqual({ status: 'ready', reason: 'ready' });
+  });
+
+  test('exhausted and low allowances are told apart', () => {
+    expect(judge({ latest: [snapshot({ used: 100 })] })).toEqual({
+      status: 'blocked',
+      reason: 'allowance-exhausted',
+    });
+    expect(judge({ latest: [snapshot({ used: 90 })] })).toEqual({
+      status: 'ready',
+      reason: 'low-allowance',
+    });
+  });
+});
+
+describe('derived usage', () => {
+  test('the counter adds this Control use to the Provider baseline', () => {
+    expect(derivedUsed(counter({ used: 30, reserved: 5 }), 20)).toBe(35);
+  });
+
+  test('without a counter the Provider number is the only evidence', () => {
+    expect(derivedUsed(undefined, 42)).toBe(42);
+  });
+
+  test('a lagging Provider read never lowers confirmed Control use', () => {
+    expect(derivedUsed(counter({ used: 60 }), 20)).toBe(60);
+  });
+});
+
+describe('collector state', () => {
+  const run = (overrides: Partial<CollectorRun>): CollectorRun => ({
+    provider: 'resend',
+    capability: 'notifications',
+    account: 'default',
+    status: 'succeeded',
+    startedAt: '2026-12-16T06:00:00.000Z',
+    finishedAt: '2026-12-16T06:00:05.000Z',
+    error: null,
+    ...overrides,
+  });
+
+  test('no run is null: never ran is not the same as zero', () => {
+    expect(collectorState([])).toBeNull();
+  });
+
+  test('the newest attempt, success and error are kept separately', () => {
+    const state = collectorState([
+      run({
+        startedAt: '2026-12-16T07:00:00.000Z',
+        finishedAt: '2026-12-16T07:00:05.000Z',
+        status: 'failed',
+        error: 'upstream 429',
+      }),
+      run({ startedAt: '2026-12-16T06:00:00.000Z', finishedAt: '2026-12-16T06:00:05.000Z' }),
+    ]);
+    expect(state?.lastAttemptAt).toBe('2026-12-16T07:00:00.000Z');
+    expect(state?.lastSuccessAt).toBe('2026-12-16T06:00:05.000Z');
+    expect(state?.lastErrorAt).toBe('2026-12-16T07:00:05.000Z');
+    expect(state?.lastError).toBe('upstream 429');
+  });
+});
+
+describe('one scope', () => {
+  test('the table, the chart and the coverage share one judgement', () => {
+    const built = buildScope(evidence(), NOW);
+    expect(built.scope.reason).toBe('ready');
+    expect(built.scope.headroomPercent).toBe(80);
+    expect(built.coverage.status).toBe('ready');
+    expect(built.coverage.freshness).toBe('fresh');
+    expect(built.coverage.samplesInRange).toBe(1);
+    expect(built.samples[0]?.headroomPercent).toBe(80);
+  });
+
+  test('a stale scope keeps its number out of the dashboard and says why', () => {
+    const built = buildScope(
+      evidence({ latest: [snapshot({ expiresAt: '2026-12-16T07:30:00.000Z' })] }),
       NOW,
     );
-    expect(scope.headroomPercent).toBeNull();
-    expect(scope.unknown).toBe(true);
-    expect(scope.headroom).toBe(0);
-    expect(scope.usage).toBeNull();
-    expect(coverage.status).toBe('unmeasured');
-    expect(coverage.reason).toBe('stale-allowance');
-    expect(coverage.freshness).toBe('stale');
-    expect(coverage.lastMeasuredAt).toBe('2026-12-17T11:00:00.000Z');
+    expect(built.scope.headroomPercent).toBeNull();
+    expect(built.scope.unknown).toBe(true);
+    expect(built.scope.reason).toBe('stale-allowance');
+    expect(built.coverage.freshness).toBe('stale');
   });
 
-  test('a window that already ended is stale even before it expires', () => {
-    const ended = {
-      kind: 'fixed' as const,
-      startsAt: '2026-11-01T00:00:00.000Z',
-      endsAt: '2026-12-01T00:00:00.000Z',
-    };
-    const { scope } = buildScope(evidence({ latest: [snapshot({ window: ended })] }), NOW);
-    expect(scope.unknown).toBe(true);
-  });
-
-  test('no measurement separates never-ran, failed and unknown', () => {
-    const base = { configured: true, latest: [], provider: 'resend' };
-    expect(scopeJudgement({ ...base, collector: null }).reason).toBe('collector-not-run');
-    expect(
-      scopeJudgement({ ...base, collector: { ...collector, lastError: 'HTTP 500' } }).reason,
-    ).toBe('collector-error');
-    expect(scopeJudgement({ ...base, collector }).reason).toBe('no-verified-allowance');
-  });
-
-  test('a missing credential is blocked, not unmeasured', () => {
-    expect(
-      scopeJudgement({ configured: false, latest: [], collector, provider: 'resend' }),
-    ).toEqual({ status: 'blocked', reason: 'no-credentials' });
-  });
-
-  test('the routing pin explains an excluded provider', () => {
-    expect(
-      scopeJudgement({
-        configured: true,
-        latest: [snapshot()],
-        collector,
-        provider: 'resend',
-        pinnedTo: 'neon',
-      }),
-    ).toEqual({ status: 'blocked', reason: 'outside-pin' });
-  });
-
-  test('derived usage adds confirmed and in-flight Control use to the provider baseline', () => {
-    const counter = {
-      scope: 'resend:notifications:default',
-      metric: 'email-daily',
-      windowKey: 'fixed:2026-12-01T00:00:00.000Z..2027-01-01T00:00:00.000Z',
-      capacity: 100,
-      used: 30,
-      reserved: 5,
-    };
-    expect(derivedUsed(counter, 20)).toBe(35);
-    expect(derivedUsed(undefined, 20)).toBe(20);
-    const { scope } = buildScope(evidence({ counters: [counter] }), NOW);
-    expect(scope.usage).toEqual({ limit: 100, used: 35, remaining: 65 });
-  });
-
-  test('a different unit is a different metric on the same scope', () => {
-    const { scope } = buildScope(
+  test('different units stay separate metrics, each with its own window', () => {
+    const built = buildScope(
       evidence({
         latest: [
           snapshot(),
-          snapshot({ metric: 'email-monthly', unit: 'emails', limit: 3000, used: 300 }),
-          snapshot({ metric: 'credits', unit: 'credits', limit: 10, used: 1 }),
+          snapshot({
+            metric: 'requests',
+            unit: 'requests',
+            limit: 10,
+            used: 9,
+            window: { kind: 'rolling', durationSeconds: 3600 },
+            revision: 'rev-2',
+          }),
+        ],
+        counters: [
+          counter(),
+          counter({ metric: 'requests', windowKey: 'rolling:3600', capacity: 10, used: 9 }),
         ],
       }),
       NOW,
     );
-    expect(scope.measurement?.metrics.map((row) => row.unit)).toEqual([
+    expect(built.scope.measurement?.metrics.map(({ unit }) => unit)).toEqual([
       'emails',
-      'emails',
-      'credits',
+      'requests',
     ]);
-    expect(scope.measurement?.metrics.map((row) => row.metric)).toContain('credits');
+    const windows = built.scope.measurement?.metrics.map(({ window }) => window.kind);
+    expect(windows).toEqual(['month', 'rolling']);
+    // The binding metric is the one with the least headroom.
+    expect(built.scope.headroomPercent).toBe(10);
   });
 
-  test('the collector aggregates the newest attempt, success and error', () => {
-    const state = collectorState([
-      {
-        provider: 'resend',
-        capability: 'notifications',
-        account: 'default',
-        status: 'failed',
-        startedAt: '2026-12-17T09:00:00.000Z',
-        finishedAt: '2026-12-17T09:00:05.000Z',
-        error: 'HTTP 500',
-      },
-      {
-        provider: 'resend',
-        capability: 'notifications',
-        account: 'default',
-        status: 'succeeded',
-        startedAt: '2026-12-17T10:00:00.000Z',
-        finishedAt: '2026-12-17T10:00:05.000Z',
-        error: null,
-      },
-    ]);
-    expect(state).toEqual({
-      lastAttemptAt: '2026-12-17T10:00:00.000Z',
-      lastSuccessAt: '2026-12-17T10:00:05.000Z',
-      lastErrorAt: '2026-12-17T09:00:05.000Z',
-      lastError: 'HTTP 500',
-    });
-    expect(collectorState([])).toBeNull();
-  });
-
-  test('drift is carried next to the allowance it explains', () => {
-    const { coverage } = buildScope(
+  test('drift and the reset window are carried into coverage', () => {
+    const built = buildScope(
       evidence({
         drift: {
           scope: 'resend:notifications:default',
-          metric: 'email-daily',
-          expected: 40,
-          providerUsed: 35,
-          delta: -5,
-          observedAt: '2026-12-17T10:30:00.000Z',
+          metric: 'emails',
+          expected: 30,
+          providerUsed: 20,
+          delta: 10,
+          observedAt: '2026-12-16T07:30:00.000Z',
         },
       }),
       NOW,
     );
-    expect(coverage.drift).toEqual({
-      metric: 'email-daily',
-      expected: 40,
-      provider: 35,
-      delta: -5,
-      observedAt: '2026-12-17T10:30:00.000Z',
-    });
+    expect(built.coverage.drift?.delta).toBe(10);
+    expect(built.coverage.resetAt).toBe('2027-01-01T00:00:00.000Z');
   });
+});
 
-  test('the report counts every status and names why a chart is empty', () => {
-    const measured = buildScope(evidence(), NOW);
+describe('summary and chart reason', () => {
+  test('counts each status and the scopes with a sample in range', () => {
+    const ready = buildScope(evidence(), NOW);
     const stale = buildScope(
-      evidence({
-        identity: { provider: 'neon', capability: 'database', account: 'default' },
-        latest: [
-          snapshot({ scope: 'neon:database:default', expiresAt: '2026-12-17T11:30:00.000Z' }),
-        ],
-        samples: [],
-      }),
+      evidence({ latest: [snapshot({ expiresAt: '2026-12-16T07:00:00.000Z' })] }),
       NOW,
     );
+    const missing = buildScope(evidence({ configured: false, latest: [], samples: [] }), NOW);
+    expect(summarize([ready, stale, missing])).toEqual({
+      ready: 1,
+      blocked: 1,
+      unmeasured: 1,
+      measured: 2,
+      total: 3,
+    });
+  });
+
+  test('a failing collector is named before a missing one', () => {
+    const stale = buildScope(
+      evidence({ latest: [snapshot({ expiresAt: '2026-12-16T07:00:00.000Z' })], samples: [] }),
+      NOW,
+    );
+    expect(
+      chartReasonFor([stale], {
+        lastAttemptAt: '2026-12-16T07:00:00.000Z',
+        lastSuccessAt: null,
+        lastErrorAt: '2026-12-16T07:00:00.000Z',
+        lastError: 'upstream 500',
+      }),
+    ).toBe('collector-error');
+    expect(chartReasonFor([stale], null)).toBe('collector-not-run');
+  });
+
+  test('a report with no scopes has no chart reason to invent', () => {
     const report = buildReport({
-      from: '2026-12-10T00:00:00.000Z',
-      to: '2026-12-17T00:00:00.000Z',
-      collector,
-      series: [measured, stale],
+      from: '2026-12-08T00:00:00.000Z',
+      to: '2026-12-15T00:00:00.000Z',
+      collector: null,
+      series: [],
     });
-    expect(report.summary).toEqual({ ready: 1, blocked: 0, unmeasured: 1, measured: 1, total: 2 });
     expect(report.chartReason).toBeNull();
-    expect(chartReasonFor([stale], collector)).toBe('no-data-in-range');
-  });
-
-  test('freshness needs both a live expiry and a bounded observation', () => {
-    expect(freshAt('2026-12-17T11:00:00.000Z', '2026-12-17T13:00:00.000Z', NOW)).toBe(true);
-    expect(freshAt('2026-12-17T11:00:00.000Z', '2026-12-17T11:30:00.000Z', NOW)).toBe(false);
-    expect(freshAt('2026-12-17T14:00:00.000Z', '2026-12-17T15:00:00.000Z', NOW)).toBe(false);
-  });
-
-  test('a wire window keeps exact bounds and names its display bucket', () => {
-    expect(wireWindow(month, '2026-12-17T11:00:00.000Z')).toEqual({
-      kind: 'month',
-      startsAt: '2026-12-01T00:00:00.000Z',
-      endsAt: '2027-01-01T00:00:00.000Z',
-    });
-    expect(wireWindow({ kind: 'lifetime' }, '2026-12-17T11:00:00.000Z')).toEqual({
-      kind: 'lifetime',
-      endsAt: null,
-    });
+    expect(report.summary.total).toBe(0);
   });
 });

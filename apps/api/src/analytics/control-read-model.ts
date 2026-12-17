@@ -273,6 +273,7 @@ export class ControlReadModel {
       this.db.withWorkspace(workspaceId, (db) =>
         db.query<AccountMetadataRow>(
           'SELECT provider, account, note, email FROM account_metadata WHERE workspace_id = $1',
+          [workspaceId],
         ),
       ),
     ]);

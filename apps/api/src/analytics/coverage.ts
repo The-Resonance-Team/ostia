@@ -155,6 +155,7 @@ export type Judgement = { readonly status: ScopeStatus; readonly reason: ScopeRe
 export function scopeJudgement({
   configured,
   latest,
+  counters = [],
   collector,
   pinnedTo,
   provider,
@@ -162,6 +163,7 @@ export function scopeJudgement({
 }: {
   configured: boolean;
   latest: readonly StoredSnapshot[];
+  counters?: readonly StoredCounter[];
   collector: AnalyticsCollector | null;
   pinnedTo?: string;
   provider: string;
@@ -176,7 +178,7 @@ export function scopeJudgement({
       reason:
         collector === null
           ? 'collector-not-run'
-          : collector.lastError !== null
+          : collectorFailing(collector)
             ? 'collector-error'
             : 'no-verified-allowance',
     };
@@ -185,7 +187,7 @@ export function scopeJudgement({
       freshAt(snapshot.observedAt, snapshot.expiresAt, now) && windowOpen(snapshot.window, now),
   );
   if (fresh.length === 0) return { status: 'unmeasured', reason: 'stale-allowance' };
-  const headroom = headroomOf(fresh);
+  const headroom = headroomOf(fresh, counters);
   if (headroom !== null && headroom <= 0)
     return { status: 'blocked', reason: 'allowance-exhausted' };
   if (headroom !== null && headroom < LOW_HEADROOM_PERCENT)
@@ -211,11 +213,31 @@ function windowOpen(window: QuotaWindow, now: number): boolean {
   return Date.parse(window.endsAt) > now;
 }
 
-/** The lowest remaining fraction across fresh snapshots, or null when none. */
-export function headroomOf(snapshots: readonly StoredSnapshot[]): number | null {
+/** True when the newest collector answer is an error, not an old one. */
+export function collectorFailing(collector: AnalyticsCollector): boolean {
+  return (
+    collector.lastErrorAt !== null &&
+    (collector.lastSuccessAt === null ||
+      Date.parse(collector.lastErrorAt) > Date.parse(collector.lastSuccessAt))
+  );
+}
+
+/**
+ * The lowest remaining fraction across fresh snapshots, or null when none.
+ * A counter adds this Control's confirmed and in-flight use to the Provider
+ * baseline, so headroom never overstates what is left.
+ */
+export function headroomOf(
+  snapshots: readonly StoredSnapshot[],
+  counters: readonly StoredCounter[] = [],
+): number | null {
   const values = snapshots.flatMap((snapshot) => {
     if (snapshot.limit <= 0) return [];
-    return [Math.min(Math.max((snapshot.limit - snapshot.used) / snapshot.limit, 0), 1) * 100];
+    const counter = counters.find(
+      (row) => row.metric === snapshot.metric && row.windowKey === windowKey(snapshot.window),
+    );
+    const used = derivedUsed(counter, snapshot.used);
+    return [Math.min(Math.max((snapshot.limit - used) / snapshot.limit, 0), 1) * 100];
   });
   return values.length === 0 ? null : Math.min(...values);
 }
@@ -230,6 +252,7 @@ export function buildScope(evidence: ScopeEvidence, now = Date.now()): BuiltScop
   const judgement = scopeJudgement({
     configured: evidence.configured,
     latest,
+    counters,
     collector: evidence.collector,
     pinnedTo: evidence.pinnedTo,
     provider: identity.provider,

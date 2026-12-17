@@ -19,7 +19,7 @@ function isApiRequest(request: import('@playwright/test').Request, pathname: str
     request.resourceType() !== 'document'
   );
 }
-const SHOTS = path.resolve(process.cwd(), '../docs/qa/2026-12-15');
+const SHOTS = path.resolve(process.cwd(), '../../.scratch/qa/2026-12-15');
 
 async function mock(page: Page, report: unknown, failure?: { status: number; message: string }) {
   await page.route('**/adapter-surfaces*', (route) =>
@@ -162,8 +162,11 @@ test.describe('analytics', () => {
     await page.reload();
     await expect(page.getByRole('button', { name: '24h' })).toHaveAttribute('aria-pressed', 'true');
 
-    await page.getByRole('button', { name: '30d' }).click();
-    await expect(page).toHaveURL(/range=30d/);
+    // A click before hydration has no handler; retry until the URL changes.
+    await expect(async () => {
+      await page.getByRole('button', { name: '30d' }).click();
+      expect(page.url()).toContain('range=30d');
+    }).toPass();
     await page.reload();
     await expect(page.getByRole('button', { name: '30d' })).toHaveAttribute('aria-pressed', 'true');
 
