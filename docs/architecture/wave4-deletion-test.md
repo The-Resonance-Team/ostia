@@ -106,8 +106,9 @@ follow-up, not claimed here.
 gateway lookup: `gateway(path)` returns the one Flow whose endpoint matches,
 with its Provider, Capability, service and operation.
 
-- Callers: flows controller and service, routing module, access keys, MCP
-  access, resource runs and the R2 catalog.
+- Callers: `FlowPolicy` is injected into the Flow controller and service,
+  routing, access keys, MCP access, resource runs and the R2 catalog; `gateway()`
+  itself is called by the access ingress and the access-key gateway controller.
 - Tests: `modules/gateway-operations.spec.ts` (one balanced grant per
   endpoint, unknown path resolves to nothing, no grant spans another service),
   `modules/resend/products/flow-gate.spec.ts` and
@@ -144,7 +145,17 @@ The Provider directory search and filter controls were already inline in
   passes its discovered accounts.
 - The generic Provider detail screen no longer has a Cloudflare-only API
   tokens tab; the Cloudflare workspace owns it, and
-  `cloudflareConnectionHref` points there.
+  `cloudflareConnectionHref` points at
+  `/connections/cloudflare?tab=tokens#cloudflare-connection`, covered by
+  `e2e/cloudflare-connection.spec.ts`. The same consolidation moves the
+  Cloudflare coverage badge, primary/linked Account grouping and token action
+  from the shared directory into the Cloudflare workspace;
+  `components/cloudflare/` is now the one owner of those views.
+- `components/provider-screens.tsx` is the web composition root, the counterpart
+  of the API's `registered-providers.ts`. It registers the Oracle Cloud connect
+  form and Account defaults panel and the Cloudflare discovered Account title;
+  the shared workspace and Account detail look a Provider up instead of
+  comparing its name.
 - The service detail "manage" link keys on the connection's OCI scope and
   topic evidence instead of the Provider name; the inventory direct-key action
   keys on the resource kind; the activity subject match uses the Provider
@@ -161,6 +172,9 @@ Provider module is imported), not a shared-module branch.
   Oracle Cloud for account identity and R2 readiness. It is blocked by
   replace-owned composition modules and belongs to the Flow runtime work.
 - `apps/api/src/quotas/provider-allowances.ts` as above.
+- `apps/api/src/flows/flows.ts` still carries the Cloudflare R2 Flow commands
+  (Account identity and credential lookup). It is replace-owned snapshot code
+  like `resource-runs.ts`, and the branches move with the Flow runtime work.
 - `CLOUDFLARE_ONLY_QA` remains a deployment switch in `providers/provider.ts`
   and `flows/flow-policy.ts`. It narrows a QA deployment, it does not encode
   Provider behaviour, so it is accepted rather than counted as a branch.

@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/api-state';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { hasUnavailableRead } from '@/lib/connection-status';
+import { providerConnectForm } from '@/components/provider-screens';
 import type { ConnectionDirectory } from '../model';
 import { ConnectAccount } from './connect-account';
 import { AccountCard } from './account-card';
@@ -49,6 +50,7 @@ export function ProviderAccounts({
   const [adding, setAdding] = useState(
     initiallyAdding || accounts.length === 0 || Boolean(capability && !account),
   );
+  const ConnectForm = providerConnectForm(provider.name);
   const renderAccount = (entry: string) => (
     <AccountCard
       key={entry}
@@ -110,14 +112,22 @@ export function ProviderAccounts({
           </Button>
         </div>
       </div>
-      {adding && (
-        <ConnectAccount
-          directory={directory}
-          provider={provider.name}
-          initialCapability={capability}
-          reload={reload}
-        />
-      )}
+      {adding &&
+        (ConnectForm ? (
+          <ConnectForm
+            directory={directory}
+            provider={provider.name}
+            initialCapability={capability}
+            reload={reload}
+          />
+        ) : (
+          <ConnectAccount
+            directory={directory}
+            provider={provider.name}
+            initialCapability={capability}
+            reload={reload}
+          />
+        ))}
       {accounts.length === 0 ? (
         !adding && (
           <EmptyState

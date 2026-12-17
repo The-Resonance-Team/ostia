@@ -241,3 +241,13 @@ test('connect wizard discovers accounts from a pasted token', async ({ page }) =
   await expect(page.getByText('2 accounts linked')).toBeVisible();
   await expect(page.getByLabel('User API token')).toHaveCount(0);
 });
+
+test('the shared connection deep link opens the API tokens tab', async ({ page }) => {
+  await mock(page);
+  await page.goto('/connections/cloudflare?tab=tokens#cloudflare-connection');
+  await expect(page.getByRole('tab', { name: 'API tokens' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.locator('#cloudflare-connection')).toBeVisible();
+});

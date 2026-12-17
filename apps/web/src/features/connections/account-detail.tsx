@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { credentialsScopeHref, providerDetailHref } from '@/lib/control-links';
 import { serviceProduct } from '@/lib/service-catalog';
+import { providerAccountPanel, providerAccountTitle } from '@/components/provider-screens';
 import { AccountSection } from './account-section';
 import {
   accountHref,
@@ -29,10 +30,13 @@ export function AccountDetail({
   const router = useRouter();
   const address = { provider: account.provider, account: account.account };
   const services = directory.connections.filter((entry) => sameAccount(entry, account));
+  const AccountPanel = providerAccountPanel(account.provider);
+  const displayName = providerAccountTitle(account.provider, directory, account.account);
   return (
     <div className="space-y-4">
       <AccountSection
         account={account}
+        displayName={displayName}
         onRename={(name) => {
           reload();
           if (name !== account.account)
@@ -43,6 +47,9 @@ export function AccountDetail({
           router.replace(providerDetailHref(account.provider));
         }}
       />
+      {AccountPanel && (
+        <AccountPanel directory={directory} account={account.account} onChanged={reload} />
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Service connections</CardTitle>
