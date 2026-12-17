@@ -153,7 +153,8 @@ export async function upstashDataCommand<T>({
   const host = readUpstashEndpoint(endpoint);
   const response = await classified({ operation, service, timeoutMs }, (signal) =>
     fetchImpl(`https://${host}/${path}`, {
-      method: command === 'GET' || command === 'DEL' ? 'GET' : 'POST',
+      // Only a read travels as a GET; a write or delete is a POST, as Hub sent it.
+      method: command === 'GET' ? 'GET' : 'POST',
       headers: {
         authorization: `Bearer ${token}`,
         ...(body === undefined ? {} : { 'content-type': 'application/octet-stream' }),

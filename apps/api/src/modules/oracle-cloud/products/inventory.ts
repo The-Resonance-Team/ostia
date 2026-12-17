@@ -97,13 +97,16 @@ export class OracleCloudInventoryService {
     const capability = query.capability;
     if (capability !== undefined && !ORACLE_INVENTORY_CAPABILITIES.includes(capability))
       throw new OracleCloudConnectionError(`Oracle Cloud does not serve "${capability}".`);
+    // A requested region overrides every Service; otherwise each Service
+    // keeps its own region (an override may differ from the Account default).
+    const requestedRegion = query.region;
+    if (requestedRegion !== undefined && !isOracleRegion(requestedRegion))
+      throw new OracleCloudConnectionError('Enter a commercial OCI region.');
     const region =
-      query.region ??
+      requestedRegion ??
       (capability === undefined
         ? document.signing.region
         : resolveOracleServiceScope(document, capability).region);
-    if (!isOracleRegion(region))
-      throw new OracleCloudConnectionError('Enter a commercial OCI region.');
     const defaultScope =
       capability === undefined
         ? readOracleCompartmentScope(document.compartment, document.resourceTenancy)
@@ -111,12 +114,19 @@ export class OracleCloudInventoryService {
             const resolved = resolveOracleServiceScope(document, capability);
             return readOracleCompartmentScope(resolved.compartment, resolved.resourceTenancy);
           })();
-    const compartment = readOracleCompartmentScope(
-      query.compartment ?? defaultScope.compartment,
-      defaultScope.tenancy,
-    );
+    // A requested compartment overrides every Service; otherwise each Service
+    // keeps its own compartment (an override may differ from the Account).
+    const requestedCompartment = query.compartment;
+    const compartment =
+      requestedCompartment === undefined
+        ? defaultScope
+        : readOracleCompartmentScope(requestedCompartment, defaultScope.tenancy);
     const reads = (capability === undefined ? ORACLE_INVENTORY_CAPABILITIES : [capability]).flatMap(
-      (item) => this.readsFor(document, item, { region, compartment: compartment.compartment }),
+      (item) =>
+        this.readsFor(document, item, {
+          ...(requestedRegion === undefined ? {} : { region: requestedRegion }),
+          ...(requestedCompartment === undefined ? {} : { compartment: compartment.compartment }),
+        }),
     );
     const partial = await settleOracleReads(reads);
     const page = clientPage(partial.items, query.page);
@@ -137,15 +147,17 @@ export class OracleCloudInventoryService {
   private readsFor(
     document: OracleAccountDocument,
     capability: Capability,
-    request: { region: string; compartment: string },
+    request: { region?: string; compartment?: string },
   ): OracleRead<OracleCloudInventoryResource>[] {
     const resolved = resolveOracleServiceScope(document, capability);
+    // The Service connection's own region applies unless the request names one.
+    const serviceRegion = request.region ?? resolved.region;
     const credentials = {
       oracleOcid: resolved.signing.tenancy,
       oracleUserOcid: resolved.signing.user,
       oracleFingerprint: resolved.signing.fingerprint,
       oraclePrivateKey: resolved.signing.privateKey,
-      oracleRegion: request.region,
+      oracleRegion: serviceRegion,
     };
     const service = capability;
     const common = {
@@ -155,8 +167,8 @@ export class OracleCloudInventoryService {
       ...(this.date === undefined ? {} : { date: this.date }),
       timeoutMs: this.timeoutMs,
     };
-    const region = request.region;
-    const compartment = request.compartment;
+    const region = serviceRegion;
+    const compartment = request.compartment ?? resolved.compartment;
     const list = async (
       label: string,
       url: string,

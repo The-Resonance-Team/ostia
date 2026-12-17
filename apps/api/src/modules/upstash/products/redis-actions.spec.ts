@@ -68,13 +68,19 @@ describe('Upstash Redis actions', () => {
     });
   });
 
-  test('delete uses the del path and a get returns its value', async () => {
-    const fetch: UpstashFetch = async (input) => {
+  test('delete is a POST on the del path and a get is a GET returning its value', async () => {
+    const seen: { path: string; method?: string }[] = [];
+    const fetch: UpstashFetch = async (input, init) => {
       const path = new URL(input).pathname;
+      seen.push({ path, method: init?.method });
       return new Response(JSON.stringify({ result: path.startsWith('/del/') ? 1 : 'value' }));
     };
     const actions = new UpstashRedisActions({ fetch });
     expect((await actions.act(document(), { action: 'delete', key: 'k' })).result).toBe(1);
     expect((await actions.act(document(), { action: 'get', key: 'k' })).result).toBe('value');
+    expect(seen).toEqual([
+      { path: '/del/k', method: 'POST' },
+      { path: '/get/k', method: 'GET' },
+    ]);
   });
 });

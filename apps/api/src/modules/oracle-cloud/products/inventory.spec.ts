@@ -97,6 +97,44 @@ describe('OCI inventory', () => {
     expect(seen).toContain('volumes:' + OVERRIDE_USER);
   });
 
+  test('a Service region override applies to its reads in a whole inventory', async () => {
+    const account: OracleAccountDocument = {
+      ...document(),
+      overrides: { notifications: { signing: { region: 'us-ashburn-1' } } },
+    };
+    const seen: { path: string; host: string }[] = [];
+    const fetch: OracleCloudFetch = async (input) => {
+      const url = new URL(input);
+      seen.push({ path: url.pathname, host: url.hostname });
+      if (url.pathname === '/n') return new Response(JSON.stringify('namespace'));
+      return new Response(JSON.stringify([]));
+    };
+    await service(fetch).inventory(account);
+    expect(seen.find(({ path }) => path === '/20181201/topics')?.host).toBe(
+      'notification.us-ashburn-1.oci.oraclecloud.com',
+    );
+    expect(seen.find(({ path }) => path === '/20160918/instances')?.host).toBe(
+      'iaas.ap-singapore-1.oraclecloud.com',
+    );
+  });
+
+  test('a Service compartment override applies to its reads in a whole inventory', async () => {
+    const account: OracleAccountDocument = {
+      ...document(),
+      overrides: { storage: { compartment: CHILD } },
+    };
+    const seen: { path: string; compartment: string | null }[] = [];
+    const fetch: OracleCloudFetch = async (input) => {
+      const url = new URL(input);
+      seen.push({ path: url.pathname, compartment: url.searchParams.get('compartmentId') });
+      if (url.pathname === '/n') return new Response(JSON.stringify('namespace'));
+      return new Response(JSON.stringify([]));
+    };
+    await service(fetch).inventory(account);
+    expect(seen.find(({ path }) => path === '/20160918/volumes')?.compartment).toBe(CHILD);
+    expect(seen.find(({ path }) => path === '/20160918/instances')?.compartment).toBe(TENANCY);
+  });
+
   test('a failed bucket read keeps the volumes and warns', async () => {
     const fetch = routed((url) => {
       if (url.pathname === '/n') return new Response('{}', { status: 500 });

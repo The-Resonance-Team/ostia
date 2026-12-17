@@ -102,12 +102,9 @@ function rowsOf(
       if (id === undefined) return [];
       // Scope narrows the Redis view to the selected database or region.
       if (document.scope.databaseId !== undefined && document.scope.databaseId !== id) return [];
-      if (
-        document.scope.region !== undefined &&
-        row.region !== undefined &&
-        row.region !== document.scope.region
-      )
-        return [];
+      // A region scope keeps only a database proven to be in that region; an
+      // unknown region is not proof (the bandwidth read filters the same way).
+      if (document.scope.region !== undefined && row.region !== document.scope.region) return [];
       return [
         {
           id,

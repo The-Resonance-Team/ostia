@@ -70,6 +70,29 @@ describe('Upstash inventory', () => {
     expect(report.warnings[0]).toMatch(/Could not read Upstash qstash/u);
   });
 
+  test('region scope keeps only databases proven to be in that region', async () => {
+    const regional: UpstashFetch = async (input) => {
+      const path = new URL(input).pathname;
+      if (path === '/v2/redis/databases')
+        return new Response(
+          JSON.stringify([
+            { database_id: 'east', database_name: 'east', type: 'free', region: 'us-east-1' },
+            { database_id: 'west', database_name: 'west', type: 'free', region: 'eu-west-1' },
+            { database_id: 'unknown', database_name: 'unknown', type: 'free' },
+          ]),
+        );
+      if (path === '/v2/qstash/users') return new Response(JSON.stringify([]));
+      if (path === '/v2/vector/index') return new Response(JSON.stringify([]));
+      return new Response('{}', { status: 404 });
+    };
+    const report = await new UpstashInventoryService({ fetch: regional }).inventory(
+      document({ scope: { region: 'us-east-1' } }),
+    );
+    expect(
+      report.resources.filter(({ service }) => service === 'redis').map(({ id }) => id),
+    ).toEqual(['east']);
+  });
+
   test('scope narrows the Redis resources', async () => {
     const report = await new UpstashInventoryService({ fetch: fetchImpl }).inventory(
       document({ scope: { databaseId: 'db-2' } }),
