@@ -3,7 +3,15 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { empty, many, mixed, single, type OverviewFixture } from './overview.fixtures';
 
-const CORS = { 'access-control-allow-origin': '*' };
+/**
+ * The proxy status fetch sends the session cookie, so a browser accepts its
+ * response only with a concrete origin and credentials allowed - never a
+ * wildcard.
+ */
+const cors = (request: import('@playwright/test').Request) => ({
+  'access-control-allow-origin': request.headers()['origin'] ?? '*',
+  'access-control-allow-credentials': 'true',
+});
 const SHOTS = path.resolve(process.cwd(), '../../.scratch/qa/2026-12-15');
 
 /**
@@ -21,13 +29,13 @@ function isApiRequest(request: import('@playwright/test').Request, pathname: str
 }
 
 const json = (route: import('@playwright/test').Route, body: unknown) =>
-  route.fulfill({ json: body, headers: CORS });
+  route.fulfill({ json: body, headers: cors(route.request()) });
 
 const failure = (route: import('@playwright/test').Route, message: string) =>
   route.fulfill({
     status: 500,
     contentType: 'application/json',
-    headers: CORS,
+    headers: cors(route.request()),
     body: JSON.stringify({ message }),
   });
 
@@ -61,7 +69,7 @@ async function mock(page: Page, fixture: OverviewFixture, options: { fail?: bool
         : route.fulfill({
             status: 503,
             contentType: 'application/json',
-            headers: CORS,
+            headers: cors(route.request()),
             body: JSON.stringify({ message: 'The MySQL proxy is unreachable' }),
           })
       : route.continue(),
