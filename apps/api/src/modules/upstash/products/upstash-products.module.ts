@@ -5,10 +5,18 @@ import { UpstashBandwidthService } from './bandwidth';
 import { UpstashInventoryService } from './inventory';
 import { UpstashRedisActions } from './redis-actions';
 
-/** The Upstash product surface: inventory, bandwidth and Redis commands. */
+/**
+ * The Upstash product surface: inventory, bandwidth and Redis commands.
+ * The services' constructor options are test seams, not injected
+ * dependencies; factories keep Nest from trying to resolve them.
+ */
 @Module({
   imports: [UpstashConnectionModule],
   controllers: [UpstashProductsController],
-  providers: [UpstashInventoryService, UpstashBandwidthService, UpstashRedisActions],
+  providers: [
+    { provide: UpstashInventoryService, useFactory: () => new UpstashInventoryService() },
+    { provide: UpstashBandwidthService, useFactory: () => new UpstashBandwidthService() },
+    { provide: UpstashRedisActions, useFactory: () => new UpstashRedisActions() },
+  ],
 })
 export class UpstashProductsModule {}

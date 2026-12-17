@@ -9,7 +9,13 @@ import { OracleCloudConnectionStore } from './connection-store';
  */
 @Module({
   controllers: [OracleCloudConnectionController],
-  providers: [OracleCloudConnectionService, OracleCloudConnectionStore],
+  providers: [
+    {
+      provide: OracleCloudConnectionService,
+      useFactory: () => new OracleCloudConnectionService(),
+    },
+    OracleCloudConnectionStore,
+  ],
   exports: [OracleCloudConnectionService, OracleCloudConnectionStore],
 })
 export class OracleCloudConnectionModule {}
