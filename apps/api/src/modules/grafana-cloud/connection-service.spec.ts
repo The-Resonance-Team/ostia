@@ -45,7 +45,7 @@ describe('GrafanaCloudConnectionService', () => {
 
   test('verify accepts a working token and counts the visible stacks', async () => {
     const service = new GrafanaCloudConnectionService({
-      fetch: async () => json({ items: [{ id: 1, slug: 'xiro' }] }),
+      fetch: async () => json({ items: [{ id: 1, slug: 'fixture-org' }] }),
       now: () => new Date('2026-12-17T00:00:00Z'),
     });
     expect(await service.verify(document)).toMatchObject({

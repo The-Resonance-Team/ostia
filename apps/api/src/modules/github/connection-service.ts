@@ -142,6 +142,14 @@ export class GithubConnectionService {
             (failure) => failure instanceof GithubApiError && failure.kind === 'unauthorized',
           );
           if (auth) throw auth;
+          // A rate limit, timeout or upstream fault stays ambiguous even when
+          // another candidate answered 403/404: never call it a rejection.
+          const ambiguous = failures.find(
+            (failure) =>
+              failure instanceof GithubApiError &&
+              !(failure.status !== undefined && [403, 404].includes(failure.status)),
+          );
+          if (ambiguous) throw ambiguous;
           if (
             failures.every(
               (failure) =>

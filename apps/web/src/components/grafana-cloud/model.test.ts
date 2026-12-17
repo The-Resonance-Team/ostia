@@ -52,7 +52,7 @@ describe('Grafana Cloud workspace model', () => {
   });
 
   test('the scope and the verification tone are explicit', () => {
-    expect(scopeLabel({ organization: 'xiro' })).toBe('organization xiro');
+    expect(scopeLabel({ organization: 'fixture-org' })).toBe('organization fixture-org');
     expect(verificationTone(undefined)).toBe('unknown');
     expect(verificationTone({ state: 'verified', message: '', checkedAt: '' })).toBe('ok');
     expect(verificationTone({ state: 'rejected', message: '', checkedAt: '' })).toBe('rejected');

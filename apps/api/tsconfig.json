@@ -497,27 +497,11 @@
     "src/modules/sentry/scope.ts",
     "src/modules/sentry/sentry.controller.ts",
     "src/modules/sentry/sentry.module.ts",
-    "src/modules/vercel/account.ts",
-    "src/modules/vercel/connection-service.spec.ts",
-    "src/modules/vercel/connection-service.ts",
-    "src/modules/vercel/connection-store.ts",
-    "src/modules/vercel/errors.ts",
-    "src/modules/vercel/http.ts",
-    "src/modules/vercel/index.ts",
-    "src/modules/vercel/products/actions.ts",
-    "src/modules/vercel/products/detail.ts",
-    "src/modules/vercel/products/inventory.spec.ts",
-    "src/modules/vercel/products/inventory.ts",
-    "src/modules/vercel/scope.ts",
-    "src/modules/vercel/vercel.controller.ts",
-    "src/modules/vercel/vercel.module.ts",
     "test/integration/github-products.integration.spec.ts",
     "test/integration/grafana-cloud-products.integration.spec.ts",
     "test/integration/sentry-products.integration.spec.ts",
-    "test/integration/vercel-products.integration.spec.ts",
     "test/support/fixtures/github-upstream.ts",
     "test/support/fixtures/grafana-cloud-upstream.ts",
-    "test/support/fixtures/sentry-upstream.ts",
-    "test/support/fixtures/vercel-upstream.ts"
+    "test/support/fixtures/sentry-upstream.ts"
   ]
 }

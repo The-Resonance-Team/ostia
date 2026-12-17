@@ -107,4 +107,21 @@ describe('GithubConnectionService', () => {
       message: 'GitHub denied Actions read access for the repositories checked.',
     });
   });
+
+  test('a rate limit beside a denial stays unavailable, never a rejection', async () => {
+    const service = new GithubConnectionService({
+      fetch: async (input) => {
+        const url = String(input);
+        if (!url.includes('/actions/workflows'))
+          return json([
+            { full_name: 'octo-org/first', private: true },
+            { full_name: 'octo-org/second', private: true },
+          ]);
+        return url.includes('octo-org/first')
+          ? json({ message: 'Forbidden' }, 403)
+          : json({ message: 'slow down' }, 429);
+      },
+    });
+    expect(await service.verify(document)).toMatchObject({ state: 'unavailable' });
+  });
 });

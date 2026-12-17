@@ -2,7 +2,7 @@ import type { GrafanaCloudScope } from '@ostia/contracts';
 import { isRecord } from '../../record';
 import { GrafanaCloudConnectionError } from './errors';
 
-/** A Grafana Cloud organization slug, e.g. xiro. */
+/** A Grafana Cloud organization slug, e.g. fixture-org. */
 const ORGANIZATION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/u;
 
 /** The Cloud Access Policy token; never echoed by a summary. */

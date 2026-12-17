@@ -28,8 +28,8 @@ describe('Grafana Cloud upstream replay', () => {
     expect(report.resources.map(({ id }) => id)).toEqual(['703303', '812214']);
     expect(report.resources[0]).toMatchObject({
       kind: 'grafana-stack',
-      name: 'xiro',
-      consoleUrl: 'https://xiro.grafana.net',
+      name: 'fixture-org',
+      consoleUrl: 'https://fixture-org.grafana.net',
       metadata: { Organization: 'fixture-org', Region: 'us', Status: 'active' },
     });
     expect(report.pages).toBe(1);
@@ -66,7 +66,7 @@ describe('Grafana Cloud detail and actions', () => {
     );
     const found = await detail.detail(document, '703303');
     expect(found.sections[0]).toMatchObject({ label: 'Resource', status: 'available' });
-    expect(found.consoleUrl).toBe('https://xiro.grafana.net');
+    expect(found.consoleUrl).toBe('https://fixture-org.grafana.net');
     const missing = await detail.detail(document, '0');
     expect(missing.sections[0]).toMatchObject({ label: 'Resource', status: 'unavailable' });
   });
