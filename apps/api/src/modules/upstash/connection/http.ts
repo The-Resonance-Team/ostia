@@ -99,7 +99,6 @@ export async function upstashManagementJson<T>({
         ...(init?.headers as Record<string, string> | undefined),
       },
       signal,
-      redirect: 'error',
     }),
   );
   if (!response.ok) {

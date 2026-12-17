@@ -5,7 +5,7 @@ import { ApiErrorState, ApiLoadingState } from '@/components/api-state';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useApiResource } from '@/hooks/use-api-resource';
-import { fetchUpstashBandwidth, fetchUpstashInventory } from '@/lib/control-api';
+import { fetchSettings, fetchUpstashBandwidth, fetchUpstashInventory } from '@/lib/control-api';
 import type { CredentialField } from '@ostia/contracts';
 import { CredentialFields } from '@/features/connections/credential-fields';
 import { bandwidthLabel, bandwidthState, bandwidthTone, unavailableServices } from './model';
@@ -19,6 +19,34 @@ export {
   formatBytes,
   unavailableServices,
 } from './model';
+
+/**
+ * The Upstash workspace for one Account: its Credential fields plus the two
+ * provider-first panels. The fields come from the same settings read the
+ * Hub credential editor uses, so its behavior is unchanged.
+ */
+export function UpstashWorkspace({ account }: { account?: string }) {
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      const settings = await fetchSettings(signal);
+      return {
+        fields: settings.credentials.fields.filter(
+          (field) =>
+            field.provider === 'upstash' && (account === undefined || field.account === account),
+        ),
+      };
+    },
+    [account],
+  );
+  const { resource, reload } = useApiResource(load);
+  if (resource.status === 'loading')
+    return <ApiLoadingState rows={4} label="Loading Upstash credentials" />;
+  if (resource.status === 'error')
+    return <ApiErrorState message={resource.message} onRetry={reload} />;
+  return (
+    <UpstashWorkspaceLayout account={account} fields={resource.data.fields} onChanged={reload} />
+  );
+}
 
 const toneClass = {
   ok: 'border-emerald-500/40 text-emerald-600',
