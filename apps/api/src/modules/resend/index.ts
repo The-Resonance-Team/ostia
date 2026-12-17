@@ -9,5 +9,6 @@ export * from './connection/account';
 export * from './connection/envelope';
 export * from './connection/errors';
 export * from './products/email';
+export * from './products/eligibility';
 export * from './products/flow-gate';
 export * from './products/usage';

@@ -9,6 +9,7 @@ export * from './connection/account';
 export * from './connection/errors';
 export * from './connection/teamspace';
 export * from './products/documentation';
+export * from './products/eligibility';
 export * from './products/grant';
 export * from './products/ledger';
 export * from './products/usage';
