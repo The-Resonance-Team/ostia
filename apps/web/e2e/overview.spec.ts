@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { empty, many, mixed, single, type OverviewFixture } from './overview.fixtures';
 
 const CORS = { 'access-control-allow-origin': '*' };
-const SHOTS = path.resolve(process.cwd(), '../docs/qa/2026-12-15');
+const SHOTS = path.resolve(process.cwd(), '../../.scratch/qa/2026-12-15');
 
 /**
  * The dashboard's API origin comes from NEXT_PUBLIC_CONTROL_API_URL at dev
