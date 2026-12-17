@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { TursoAccountDocument } from '../account';
+import { TursoDetailService } from './detail';
 import { TursoInventoryService } from './inventory';
 
 const document: TursoAccountDocument = {
@@ -98,5 +99,31 @@ describe('TursoInventoryService', () => {
     expect(orgScoped.resources.map(({ name }) => name)).toEqual(['control']);
     const groupScoped = await service.inventory({ ...document, scope: { group: 'other' } });
     expect(groupScoped.resources).toEqual([]);
+  });
+});
+
+describe('TursoDetailService', () => {
+  test('locates a database across organizations and reads its usage', async () => {
+    const detail = await new TursoDetailService({ fetch: upstream() }).detail(document, 'db-x-app');
+    expect(detail.name).toBe('app');
+    expect(detail.sections.map(({ label, status }) => [label, status])).toEqual([
+      ['Database', 'available'],
+      ['Usage', 'available'],
+    ]);
+  });
+
+  test('a forbidden usage keeps the database section', async () => {
+    const detail = await new TursoDetailService({
+      fetch: upstream({ usage: json({ error: 'forbidden' }, 403) }),
+    }).detail(document, 'db-x-app');
+    expect(detail.sections).toMatchObject([
+      { label: 'Database', status: 'available' },
+      { label: 'Usage', status: 'unavailable' },
+    ]);
+  });
+
+  test('an unknown database is unavailable, not invented', async () => {
+    const detail = await new TursoDetailService({ fetch: upstream() }).detail(document, 'nope');
+    expect(detail.sections[0]).toMatchObject({ label: 'Database', status: 'unavailable' });
   });
 });

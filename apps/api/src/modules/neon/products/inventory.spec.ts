@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { NeonAccountDocument } from '../account';
+import { NeonDetailService } from './detail';
 import { NeonInventoryService } from './inventory';
 
 const document: NeonAccountDocument = { account: 'apps', apiKey: 'napi_fixture_key', scope: {} };
@@ -93,5 +94,34 @@ describe('NeonInventoryService', () => {
         ({ id }) => id,
       ),
     ).toEqual(['p3']);
+  });
+});
+
+describe('NeonDetailService', () => {
+  test('reads the project and its branches as separate sections', async () => {
+    const detail = await new NeonDetailService({
+      fetch: async (input) =>
+        String(input).endsWith('/branches')
+          ? json({ branches: [{ id: 'br-1', name: 'main', primary: true }] })
+          : json({ id: 'p1', name: 'app', region_id: 'aws-us-east-2' }),
+    }).detail(document, 'p1');
+    expect(detail.name).toBe('app');
+    expect(detail.sections.map(({ label, status }) => [label, status])).toEqual([
+      ['Project', 'available'],
+      ['Branches', 'available'],
+    ]);
+  });
+
+  test('a denied branch read keeps the project section', async () => {
+    const detail = await new NeonDetailService({
+      fetch: async (input) =>
+        String(input).endsWith('/branches')
+          ? json({ message: 'forbidden' }, 403)
+          : json({ id: 'p1', name: 'app' }),
+    }).detail(document, 'p1');
+    expect(detail.sections).toMatchObject([
+      { label: 'Project', status: 'available' },
+      { label: 'Branches', status: 'unavailable' },
+    ]);
   });
 });

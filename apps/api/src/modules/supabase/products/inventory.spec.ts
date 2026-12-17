@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { SupabaseAccountDocument } from '../account';
+import { SupabaseDetailService } from './detail';
 import { SupabaseInventoryService } from './inventory';
 
 const document: SupabaseAccountDocument = {
@@ -79,5 +80,39 @@ describe('SupabaseInventoryService', () => {
       fetch: async () => json({ message: 'slow down' }, 429),
     });
     await expect(service.inventory(document)).rejects.toThrow(/429/u);
+  });
+});
+
+describe('SupabaseDetailService', () => {
+  test('reads the project, the buckets and the functions as sections', async () => {
+    const detail = await new SupabaseDetailService({ fetch: upstream() }).detail(
+      document,
+      'abcdefghijklmnopqrst',
+    );
+    expect(detail.name).toBe('app');
+    expect(detail.sections.map(({ label }) => label)).toEqual([
+      'Project',
+      'Storage buckets',
+      'Edge functions',
+    ]);
+  });
+
+  test('a denied surface is an unavailable section, not a hidden project', async () => {
+    const detail = await new SupabaseDetailService({
+      fetch: upstream({ functions: json({ message: 'Forbidden' }, 403) }),
+    }).detail(document, 'abcdefghijklmnopqrst');
+    expect(detail.sections).toMatchObject([
+      { label: 'Project', status: 'available' },
+      { label: 'Storage buckets', status: 'available' },
+      { label: 'Edge functions', status: 'unavailable' },
+    ]);
+  });
+
+  test('another project than the Account scope is refused in the section', async () => {
+    const detail = await new SupabaseDetailService({ fetch: upstream() }).detail(
+      document,
+      'zyxwvutsrqponmlkjihg',
+    );
+    expect(detail.sections[0]).toMatchObject({ label: 'Project', status: 'unavailable' });
   });
 });

@@ -57,6 +57,7 @@ export class AtlasDetailService {
     let group: AtlasGroup | undefined;
     let cluster: AtlasCluster | undefined;
     let failure: unknown;
+    let visibleProjects = 0;
     try {
       const { value } = await atlasJson<AtlasPage<AtlasGroup>>({
         ...base,
@@ -67,6 +68,7 @@ export class AtlasDetailService {
       const groups = (value.results ?? []).filter(
         (entry) => document.scope.projectId === undefined || entry.id === document.scope.projectId,
       );
+      visibleProjects = groups.length;
       for (const entry of groups) {
         if (entry.id === undefined) continue;
         try {
@@ -103,9 +105,11 @@ export class AtlasDetailService {
         label: 'Project',
         status: 'unavailable',
         data:
-          failure === undefined
-            ? 'No project is visible to this key.'
-            : atlasFailureMessage(failure),
+          failure !== undefined
+            ? atlasFailureMessage(failure)
+            : visibleProjects === 0
+              ? 'No project is visible to this key.'
+              : `Cluster ${id} was not found in ${visibleProjects} visible project(s).`,
       });
 
     if (cluster === undefined)

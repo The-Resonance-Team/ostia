@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { AtlasAccountDocument } from '../account';
+import { AtlasDetailService } from './detail';
 import { AtlasInventoryService } from './inventory';
 
 const document: AtlasAccountDocument = {
@@ -119,5 +120,35 @@ describe('AtlasInventoryService', () => {
       fetch: async () => json({ error: 401, detail: 'bad key' }, 401),
     });
     await expect(service.inventory(document)).rejects.toThrow(/401/u);
+  });
+});
+
+describe('AtlasDetailService', () => {
+  test('finds a cluster and reports its project and cluster sections', async () => {
+    const atlas = atlasFetch();
+    const detail = await new AtlasDetailService({ fetch: atlas.fetch }).detail(
+      document,
+      'cluster-5e2211c17a3e5a48f5497de3',
+    );
+    expect(detail.name).toBe('Cluster-5e2211c17a3e5a48f5497de3');
+    expect(detail.sections.map(({ label, status }) => [label, status])).toEqual([
+      ['Project', 'available'],
+      ['Cluster', 'available'],
+    ]);
+  });
+
+  test('an unknown cluster stays unavailable instead of invented', async () => {
+    const detail = await new AtlasDetailService({ fetch: atlasFetch().fetch }).detail(
+      document,
+      'not-a-cluster',
+    );
+    expect(detail.sections).toMatchObject([
+      {
+        label: 'Project',
+        status: 'unavailable',
+        data: 'Cluster not-a-cluster was not found in 2 visible project(s).',
+      },
+      { label: 'Cluster', status: 'unavailable' },
+    ]);
   });
 });
