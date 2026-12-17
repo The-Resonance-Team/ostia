@@ -25,8 +25,9 @@ const DATABASE_URL = process.env.DATABASE_URL;
  * login/onboarding spec across the apex and two subdomains.
  *
  * The ported feature specs (overview, quotas, analytics, connections,
- * access-keys, oracle-cloud) stay in e2e/ but are parked: their screens are
- * wired in Waves 2-5. Add each one to testMatch when its screen lands.
+ * access-keys) stay in e2e/ but are parked: their screens are wired in
+ * Waves 2-5. Add each one to testMatch when its screen lands. The Oracle
+ * Cloud and Upstash specs run with the Wave 4 provider work.
  */
 export default defineConfig({
   testDir: './e2e',
@@ -35,6 +36,8 @@ export default defineConfig({
     'shell.spec.ts',
     'cloudflare-connection.spec.ts',
     'cloudflare-products.spec.ts',
+    'oracle-cloud.spec.ts',
+    'upstash.spec.ts',
     ...(DATABASE_URL ? ['auth-hosts.spec.ts'] : []),
   ],
   timeout: 60_000,

@@ -37,6 +37,9 @@ import type {
   R2Jurisdiction,
   R2KeyRotationRequest,
   RoutingDecision,
+  OracleCloudConnectionReport,
+  UpstashBandwidthReport,
+  UpstashInventoryReport,
 } from '@ostia/contracts';
 export { CAPABILITIES } from '@ostia/contracts';
 export type {
@@ -348,4 +351,29 @@ export function reconcileR2BucketRun(id: string, signal?: AbortSignal): Promise<
     `/cloudflare/products/r2/bucket-runs/${encodeURIComponent(id)}/reconcile`,
     { method: 'POST', signal },
   );
+}
+
+/** `GET /settings/oracle-cloud-connection/accounts`: the OCI connection state. */
+export function fetchOracleCloudConnection(
+  signal?: AbortSignal,
+): Promise<OracleCloudConnectionReport> {
+  return request<OracleCloudConnectionReport>('/settings/oracle-cloud-connection/accounts', {
+    signal,
+  });
+}
+
+/** `GET /upstash/products/bandwidth`: the measured free bandwidth of one Account. */
+export function fetchUpstashBandwidth(
+  account: string,
+  signal?: AbortSignal,
+): Promise<UpstashBandwidthReport> {
+  return get<UpstashBandwidthReport>('/upstash/products/bandwidth', { account }, signal);
+}
+
+/** `GET /upstash/products/inventory`: Redis, QStash and Vector resources. */
+export function fetchUpstashInventory(
+  account: string,
+  signal?: AbortSignal,
+): Promise<UpstashInventoryReport> {
+  return get<UpstashInventoryReport>('/upstash/products/inventory', { account }, signal);
 }
