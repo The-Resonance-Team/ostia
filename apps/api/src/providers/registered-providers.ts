@@ -3,6 +3,8 @@ import { CloudflareConnectionModule } from '../modules/cloudflare/connection/clo
 import { CloudflareProductsModule } from '../modules/cloudflare/products/cloudflare-products.module';
 import { OracleCloudConnectionModule } from '../modules/oracle-cloud/connection/oracle-cloud-connection.module';
 import { OracleCloudProductsModule } from '../modules/oracle-cloud/products/oracle-cloud-products.module';
+import { UpstashConnectionModule } from '../modules/upstash/connection/upstash-connection.module';
+import { UpstashProductsModule } from '../modules/upstash/products/upstash-products.module';
 import { defineProvider, type ProviderRegistration } from './provider-registration';
 import { PROVIDERS } from './provider-catalog';
 
@@ -21,6 +23,9 @@ export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS
     }),
     ...(name === 'oracle-cloud' && {
       modules: [OracleCloudConnectionModule, OracleCloudProductsModule],
+    }),
+    ...(name === 'upstash' && {
+      modules: [UpstashConnectionModule, UpstashProductsModule],
     }),
   }),
 );

@@ -132,7 +132,8 @@ export type UpstashBandwidthReport = {
 /** One Redis command on a database's REST endpoint. */
 export type UpstashRedisActionRequest = {
   readonly account?: AccountName;
-  readonly endpoint: string;
+  /** Defaults to the Account's stored REST host; another host is refused. */
+  readonly endpoint?: string;
   readonly action: 'get' | 'set' | 'delete';
   readonly key: string;
   readonly value?: string;
