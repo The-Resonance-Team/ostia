@@ -1,0 +1,102 @@
+import { describe, expect, test } from 'bun:test';
+import type { TursoAccountDocument } from '../account';
+import { TursoInventoryService } from './inventory';
+
+const document: TursoAccountDocument = {
+  account: 'apps',
+  apiToken: 'turso_fixture_platform_token',
+  scope: {},
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+const organizations = [
+  { name: 'personal', slug: 'xiro', type: 'personal' },
+  { name: 'team', slug: 'hub', type: 'team' },
+];
+
+const database = (name: string) => ({
+  Name: name,
+  DbId: `db-x-${name}`,
+  Hostname: `${name}-x.turso.io`,
+  group: 'default',
+  primaryRegion: 'aws-us-east-1',
+});
+
+function upstream(overrides: { usage?: Response; hubDatabases?: Response } = {}) {
+  return async (input: string): Promise<Response> => {
+    const url = String(input);
+    if (url.endsWith('/v1/organizations')) return json(organizations);
+    if (url.includes('/hub/databases'))
+      return overrides.hubDatabases ?? json({ databases: [database('control')] });
+    if (url.includes('/xiro/databases')) return json({ databases: [database('app')] });
+    if (url.includes('/usage'))
+      return overrides.usage ?? json({ organization: { usage: { databases: 500 } } });
+    return json({ error: 'not found' }, 404);
+  };
+}
+
+describe('TursoInventoryService', () => {
+  test('lists every organization database with real headroom', async () => {
+    const report = await new TursoInventoryService({ fetch: upstream() }).inventory(document);
+    expect(report.resources.map(({ name }) => name).sort()).toEqual(['app', 'control']);
+    // 1 of 500 databases used in each organization → 99% left.
+    expect(report.headroomPercent).toBe(99);
+    expect(report.partial).toBe(false);
+    expect(report.organizations.map(({ slug }) => slug)).toEqual(['xiro', 'hub']);
+  });
+
+  test('a forbidden usage read leaves headroom unknown, never zero', async () => {
+    const report = await new TursoInventoryService({
+      fetch: upstream({ usage: json({ error: 'forbidden' }, 403) }),
+    }).inventory(document);
+    expect(report.resources).toHaveLength(2);
+    expect(report.headroomPercent).toBeNull();
+    expect(report.organizations.every(({ headroomPercent }) => headroomPercent === null)).toBe(
+      true,
+    );
+    expect(report.partial).toBe(false);
+  });
+
+  test('one denied organization keeps the other as partial', async () => {
+    const report = await new TursoInventoryService({
+      fetch: upstream({ hubDatabases: json({ error: 'forbidden' }, 403) }),
+    }).inventory(document);
+    expect(report.resources.map(({ name }) => name)).toEqual(['app']);
+    expect(report.partial).toBe(true);
+    expect(report.warnings[0]).toMatch(/hub/u);
+  });
+
+  test('no organization answering is an error, not an empty success', async () => {
+    const service = new TursoInventoryService({
+      fetch: async (input) =>
+        String(input).endsWith('/v1/organizations')
+          ? json([organizations[0]])
+          : json({ error: 'unauthorized' }, 401),
+    });
+    await expect(service.inventory(document)).rejects.toThrow(/401/u);
+  });
+
+  test('401 on the organization list is an error', async () => {
+    const service = new TursoInventoryService({
+      fetch: async () => json({ error: 'unauthorized' }, 401),
+    });
+    await expect(service.inventory(document)).rejects.toThrow(/401/u);
+  });
+
+  test('the scope narrows organizations and groups', async () => {
+    const service = new TursoInventoryService({ fetch: upstream() });
+    const orgScoped = await service.inventory({
+      ...document,
+      scope: { organizationSlug: 'hub' },
+    });
+    expect(orgScoped.resources.map(({ name }) => name)).toEqual(['control']);
+    const groupScoped = await service.inventory({ ...document, scope: { group: 'other' } });
+    expect(groupScoped.resources).toEqual([]);
+  });
+});

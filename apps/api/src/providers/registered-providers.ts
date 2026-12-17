@@ -7,6 +7,7 @@ import { NeonModule } from '../modules/neon/neon.module';
 import { OracleCloudConnectionModule } from '../modules/oracle-cloud/connection/oracle-cloud-connection.module';
 import { ResendModule } from '../modules/resend/resend.module';
 import { SupabaseModule } from '../modules/supabase/supabase.module';
+import { TursoModule } from '../modules/turso/turso.module';
 import { OracleCloudProductsModule } from '../modules/oracle-cloud/products/oracle-cloud-products.module';
 import { UpstashConnectionModule } from '../modules/upstash/connection/upstash-connection.module';
 import { UpstashProductsModule } from '../modules/upstash/products/upstash-products.module';
@@ -46,6 +47,9 @@ export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS
     }),
     ...(name === 'supabase' && {
       modules: [SupabaseModule],
+    }),
+    ...(name === 'turso' && {
+      modules: [TursoModule],
     }),
   }),
 );
