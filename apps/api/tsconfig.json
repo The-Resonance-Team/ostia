@@ -73,6 +73,7 @@
     "src/flows/flow-config.spec.ts",
     "src/flows/flow-config.ts",
     "src/flows/flow-policy.spec.ts",
+    "src/flows/flows.spec.ts",
     "src/flows/flow-policy.ts",
     "src/flows/yaml.d.ts",
     "src/health/health.controller.spec.ts",
