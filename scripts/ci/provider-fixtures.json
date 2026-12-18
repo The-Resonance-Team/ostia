@@ -8,12 +8,7 @@
   "supabase": { "state": "active", "spec": "test/contract/supabase.contract.spec.ts" },
   "turso": { "state": "active", "spec": "test/contract/turso.contract.spec.ts" },
   "upstash": { "state": "active", "spec": "test/contract/upstash.contract.spec.ts" },
-  "resend": {
-    "state": "blocked",
-    "spec": "test/contract/resend.contract.spec.ts",
-    "blockedBy": "src/credentials/credential-adapters.ts",
-    "reason": "the contract imports credential-adapters, a replace-owned module the Wave 4 Resend slice brings"
-  },
+  "resend": { "state": "active", "spec": "test/contract/resend.contract.spec.ts" },
   "aws": {
     "state": "stub",
     "reason": "no contract fixture ported yet; Wave 5.2 owns the AWS adapter"
