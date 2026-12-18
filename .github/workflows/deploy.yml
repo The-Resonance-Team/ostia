@@ -18,11 +18,19 @@ on:
         description: Candidate SHA produced by release.yml
         required: true
         type: string
+      staging-run-id:
+        description: Successful staging deploy run for this candidate (required for production)
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
+  # One deploy per environment. A queued deploy waits; a running one is never
+  # cancelled, so two releases cannot interleave writes.
   group: deploy-${{ github.event_name == 'workflow_run' && 'staging' || github.event.inputs.environment }}
   cancel-in-progress: false
 
@@ -33,7 +41,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The GitHub environment owns this target's variables, secrets and approval
-    # rules. staging and production never share a credential.
+    # rules. Production requires reviewers; staging and production never share
+    # a credential.
     environment:
       name: ${{ github.event_name == 'workflow_run' && 'staging' || github.event.inputs.environment }}
     env:
@@ -47,21 +56,51 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Validate environment separation
         run: bun scripts/ci/check-environments.mjs
+      - name: Release manifest
+        # Binds the checked-out tree to the SHA: SBOM, provenance, contract
+        # checksum, policy revision and schema versions.
+        run: bun scripts/release/manifest.mjs --out .scratch/release --sha "$RELEASE_SHA"
+      - name: Access-flows policy gate
+        run: bun scripts/release/policy-gate.mjs --manifest .scratch/release/manifest.json
+      - name: Download staging evidence
+        if: env.OSTIA_ENVIRONMENT == 'production'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_RUN_ID: ${{ github.event.inputs.staging-run-id }}
+        run: |
+          if [ -z "$STAGING_RUN_ID" ]; then
+            echo "::error title=Staging evidence required::Dispatch production with staging-run-id from a successful staging deploy of this candidate."
+            exit 1
+          fi
+          gh run download "$STAGING_RUN_ID" --name staging-evidence --dir .scratch/staging-evidence
+      - name: Production deploy guard
+        # Production promotes only a candidate staging deployed and smoked for
+        # the same commit and source digest; the manual dispatch is the approval.
+        if: env.OSTIA_ENVIRONMENT == 'production'
+        run: >-
+          bun scripts/deploy/guard.mjs
+          --environment production
+          --sha "$RELEASE_SHA"
+          --event "${{ github.event_name }}"
+          --staging-evidence .scratch/staging-evidence/evidence.json
+          --manifest .scratch/release/manifest.json
       - name: Migration job
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
-            echo "::notice title=Migration skipped::DATABASE_URL is not configured for $OSTIA_ENVIRONMENT; hosted state arrives in Wave 2."
+            echo "::notice title=Migration skipped::DATABASE_URL is not configured for $OSTIA_ENVIRONMENT."
             exit 0
           fi
           (cd apps/worker && bun run migrate)
       - name: Deploy candidate
+        id: deploy
         env:
           OSTIA_DEPLOY_ENABLED: ${{ vars.OSTIA_DEPLOY_ENABLED }}
         run: |
+          echo "deployed=false" >> "$GITHUB_OUTPUT"
           if [ "$OSTIA_DEPLOY_ENABLED" != "true" ]; then
-            echo "::notice title=Deploy pending Wave 1.3::Hosting platform and region are not decided; no deployment was performed."
+            echo "::notice title=Deploy pending::Hosting is not enabled for $OSTIA_ENVIRONMENT; no deployment was performed."
             {
               echo "## Deploy pending"
               echo
@@ -73,8 +112,33 @@ jobs:
             exit 0
           fi
           bun scripts/deploy/deploy.mjs --environment "$OSTIA_ENVIRONMENT" --sha "$RELEASE_SHA"
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
       - name: Smoke the environment
-        if: vars.OSTIA_DEPLOY_ENABLED == 'true'
+        id: smoke
+        if: steps.deploy.outputs.deployed == 'true'
         env:
           OSTIA_API_URL: ${{ vars.OSTIA_API_URL }}
-        run: bun scripts/deploy/smoke.mjs --base-url "$OSTIA_API_URL" --sha "$RELEASE_SHA"
+        run: |
+          bun scripts/deploy/smoke.mjs --base-url "$OSTIA_API_URL" --sha "$RELEASE_SHA"
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+      - name: Record staging evidence
+        # Written even when nothing deployed, so production's guard reports the
+        # real reason instead of a missing artifact.
+        if: always() && env.OSTIA_ENVIRONMENT == 'staging'
+        run: >-
+          bun scripts/deploy/record-staging.mjs
+          --sha "$RELEASE_SHA"
+          --manifest .scratch/release/manifest.json
+          --deployed "${{ steps.deploy.outputs.deployed || 'false' }}"
+          --smoke-ok "${{ steps.smoke.outputs.ok || 'false' }}"
+          --run-id "${{ github.run_id }}"
+          --workflow "${{ github.workflow }}"
+          --out .scratch/staging-evidence/evidence.json
+      - name: Upload staging evidence
+        if: always() && env.OSTIA_ENVIRONMENT == 'staging'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staging-evidence
+          path: .scratch/staging-evidence
+          retention-days: 14
+          if-no-files-found: warn
