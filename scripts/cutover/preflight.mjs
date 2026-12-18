@@ -143,7 +143,13 @@ export function dumpDatabase({ databaseUrl, file, workspaceId }) {
   }
   const dump = runCommand('pg_dump', args, environment);
   if (dump.exitCode !== 0) {
-    throw new Error('pg_dump failed: ' + lastLine(dump.stderr));
+    throw new Error(
+      'pg_dump failed: ' +
+        lastLine(dump.stderr) +
+        (workspaceId
+          ? ''
+          : ' (pass --workspace-slug for a tenant-scoped snapshot when row security is enabled)'),
+    );
   }
   const list = runCommand('pg_restore', ['--list', file], environment);
   if (list.exitCode !== 0) {
