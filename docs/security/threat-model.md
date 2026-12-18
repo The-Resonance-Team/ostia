@@ -50,18 +50,18 @@ read. Permissions are then checked inside that Workspace.
 
 Each case is exercised by a test, not only described.
 
-| Case                                                                   | Where it is tested                       |
-| ---------------------------------------------------------------------- | ---------------------------------------- |
-| Production without staging evidence                                    | `scripts/deploy/guard.test.mjs`          |
-| Staging deploy skipped or disabled                                     | `scripts/deploy/guard.test.mjs`          |
-| Staging smoke failed                                                   | `scripts/deploy/guard.test.mjs`          |
-| Staging evidence for another commit or source digest                   | `scripts/deploy/guard.test.mjs`          |
-| Stale or future-dated staging evidence                                 | `scripts/deploy/guard.test.mjs`          |
-| Production triggered by a non-manual event                             | `scripts/deploy/guard.test.mjs`          |
-| Guard removed from the workflow, or deploys no longer serialized       | `scripts/ci/check-deploy-guard.test.mjs` |
-| Policy missing, unversioned or changed without a manifest update       | `scripts/release/policy-gate.test.mjs`   |
-| Contract edited without a new release manifest                         | `scripts/release/manifest.test.mjs`      |
-| A required threat row loses its mitigation, or an actor row disappears | `scripts/ci/check-threat-model.test.mjs` |
+| Case                                                                                 | Where it is tested                       |
+| ------------------------------------------------------------------------------------ | ---------------------------------------- |
+| Production without staging evidence                                                  | `scripts/deploy/guard.test.mjs`          |
+| Staging deploy skipped or disabled                                                   | `scripts/deploy/guard.test.mjs`          |
+| Staging smoke failed                                                                 | `scripts/deploy/guard.test.mjs`          |
+| Staging evidence for another commit or source digest                                 | `scripts/deploy/guard.test.mjs`          |
+| Stale or future-dated staging evidence                                               | `scripts/deploy/guard.test.mjs`          |
+| Production triggered by a non-manual event                                           | `scripts/deploy/guard.test.mjs`          |
+| Guard removed from the workflow, or deploys no longer serialized                     | `scripts/ci/check-deploy-guard.test.mjs` |
+| Policy missing, unversioned or changed without a manifest update                     | `scripts/release/policy-gate.test.mjs`   |
+| Contract edited without a new release manifest                                       | `scripts/release/manifest.test.mjs`      |
+| A required threat row is removed or loses its mitigation, or an actor row disappears | `scripts/ci/check-threat-model.test.mjs` |
 
 ## Trust boundaries
 

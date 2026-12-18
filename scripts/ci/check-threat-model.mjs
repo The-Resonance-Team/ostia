@@ -35,6 +35,7 @@ export const REQUIRED_THREATS = [
   'replay',
   'ssrf',
   'upstream timeout',
+  'release supply chain',
 ];
 
 /** Every Markdown pipe table as headers plus row objects. */

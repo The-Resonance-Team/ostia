@@ -17,6 +17,14 @@ describe('threat model check', () => {
     expect(checkThreatModel(broken)).toContain('threat table is missing upstream timeout');
   });
 
+  test('fails when the release supply-chain row is removed', () => {
+    const broken = real
+      .split('\n')
+      .filter((line) => !/^\| T-06\s*\|/u.test(line))
+      .join('\n');
+    expect(checkThreatModel(broken)).toContain('threat table is missing release supply chain');
+  });
+
   test('fails when a threat loses its mitigation', () => {
     const broken = real.replace(
       /^\| T-01 \|.*$/mu,
