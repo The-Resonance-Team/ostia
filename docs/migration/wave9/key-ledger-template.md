@@ -7,19 +7,23 @@
 
 One row per key, grant, token, Credential or dispatch ownership that must be
 reissued, moved, verified or revoked during the Hub to Ostia cutover. Copy this
-template to the working ledger (for example `docs/migration/wave9/key-ledger.md`)
-and keep the values that are secret in the secret store. The ledger records
-identifiers, fingerprints and evidence only: **never a secret value, a full
-token, a password or a raw Provider response that contains one**.
+template to the working ledger in the private cutover record (not this public
+repository until it is redacted) and keep the values that are secret in the
+secret store. The ledger records identifiers, fingerprints and evidence only:
+**never a secret value, a full token, a password or a raw Provider response
+that contains one**.
 
 The ledger is complete when every row has a terminal status and an evidence
-link, or is `blocked` with a named owner and a reason.
+link, or is `blocked` with a named owner and a reason. Rows are never deleted:
+an item that does not apply becomes `not-applicable` with a reason, and a
+retired item keeps its row.
 
 ## Status model
 
 ```text
 needed -> reissued -> client-updated -> verified -> revoke-pending -> revoked
 any state -> blocked (owner + reason)
+blocked -> <previous state> once the blocker clears (note the reason and evidence)
 any state -> retired | not-applicable
 ```
 
@@ -92,14 +96,16 @@ Template rows:
 
 Values only the maintainer can supply. None is committed to the repository.
 
-| Input                                      | Needed for                   | Where it lives     | Status                   |
-| ------------------------------------------ | ---------------------------- | ------------------ | ------------------------ |
-| Hub state key                              | Opening the export snapshot  | Secret store       | **PENDING (maintainer)** |
-| Hub Credentials document master key        | Key transfer during import   | Secret store       | **PENDING (maintainer)** |
-| Ostia KMS keyring and active key version   | Re-sealing Credentials       | Deployment secret  | **PENDING (maintainer)** |
-| Provider credentials for native revocation | Revoking R2 and other tokens | Secret store       | **PENDING (maintainer)** |
-| Staging domain, IdP and TLS                | Steps 1 and 4 of the runbook | GitHub environment | **PENDING (staging)**    |
-| Production database, KMS and OAuth values  | Production deploy            | GitHub environment | **PENDING (maintainer)** |
+| Input                                      | Needed for                                           | Where it lives     | Owner            | Status                   |
+| ------------------------------------------ | ---------------------------------------------------- | ------------------ | ---------------- | ------------------------ |
+| Hub state key                              | Opening the export snapshot                          | Secret store       | Maintainer       | **PENDING (maintainer)** |
+| Snapshot export key (`OSTIA_EXPORT_KEY`)   | Encrypting the export and importing it               | Secret store       | Maintainer       | **PENDING (maintainer)** |
+| Hub Credentials document master key        | Key transfer during import                           | Secret store       | Maintainer       | **PENDING (maintainer)** |
+| Ostia KMS keyring and active key version   | Re-sealing Credentials                               | Deployment secret  | Maintainer       | **PENDING (maintainer)** |
+| Provider credentials for native revocation | Revoking R2 and other tokens                         | Secret store       | Maintainer       | **PENDING (maintainer)** |
+| Hub admin credential for revocation        | Revoking old Hub gateway keys and MCP authorizations | Secret store       | Maintainer       | **PENDING (maintainer)** |
+| Staging domain, IdP and TLS                | Steps 1 and 4 of the runbook                         | GitHub environment | Platform/release | **PENDING (staging)**    |
+| Production database, KMS and OAuth values  | Production deploy                                    | GitHub environment | Maintainer       | **PENDING (maintainer)** |
 
 ## Roll-up
 
