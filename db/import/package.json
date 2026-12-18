@@ -13,7 +13,8 @@
     "lint": "oxlint --max-warnings=0",
     "check": "bun run lint && bun run typecheck",
     "test": "bun test test/import.test.ts",
-    "test:integration": "bun test test/import.postgres.integration.test.ts"
+    "test:integration": "bun test test/import.postgres.integration.test.ts",
+    "rehearse": "bun scripts/rehearsal.ts"
   },
   "dependencies": {
     "@ostia/credentials": "workspace:*"
