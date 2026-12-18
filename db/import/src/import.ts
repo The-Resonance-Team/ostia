@@ -13,6 +13,7 @@ import {
   buildQuotaLimits,
   mapLocalFile,
   mapRecord,
+  redactLegacy,
   type CredentialPolicy,
   type MappingContext,
 } from './mapping';
@@ -440,6 +441,8 @@ async function ingest(
 type Prepared = {
   credentialsDocument?: Record<string, unknown>;
   credentialsDocumentEncoding?: 'plaintext' | 'secret-document';
+  /** Why the local Credentials document could not be decoded, when it could not. */
+  credentialsDocumentError?: { reason: string; detail: Record<string, unknown> };
   identities: IdentityMap;
   quotaLimits: Map<string, number | null>;
 };
@@ -462,6 +465,7 @@ function prepare(
   }
   let document: Record<string, unknown> | undefined;
   let encoding: Prepared['credentialsDocumentEncoding'];
+  let documentError: Prepared['credentialsDocumentError'];
   const local = find('local:credentials.json');
   if (local?.path) {
     try {
@@ -485,11 +489,13 @@ function prepare(
         }
       }
     } catch (error) {
-      failures.push({
-        unit: local.entry.id,
+      // Not a byte failure: the partition verified, the document just cannot be
+      // read with the supplied key. Its Credentials need reconnecting, so the
+      // file is mapped to reconnect rather than quarantined.
+      documentError = {
         reason: 'credentials-document-undecryptable',
         detail: { error: error instanceof Error ? error.name : 'unknown' },
-      });
+      };
       document = undefined;
     }
   }
@@ -498,6 +504,7 @@ function prepare(
     prepared: {
       ...(document === undefined ? {} : { credentialsDocument: document }),
       ...(encoding === undefined ? {} : { credentialsDocumentEncoding: encoding }),
+      ...(documentError === undefined ? {} : { credentialsDocumentError: documentError }),
       identities,
       quotaLimits: baseline?.path ? buildQuotaLimits(readTableRows(baseline.path)) : new Map(),
     },
@@ -738,7 +745,7 @@ export async function runImport(options: ImportOptions): Promise<ImportOutcome> 
       let unitQuarantine: string | undefined;
       for (const record of records) {
         try {
-          if (record.unit === 'local:credentials.json') {
+          if (record.unit === 'local:credentials.json' && prepared.credentialsDocument) {
             await ingestAction(
               db,
               options,
@@ -748,11 +755,21 @@ export async function runImport(options: ImportOptions): Promise<ImportOutcome> 
               counts,
             );
           } else if (unit.entry.kind === 'file') {
-            const action = mapLocalFile(
-              unit.entry.source,
-              record.value as Buffer,
-              record.digest,
-            )[0]!;
+            const documentError =
+              unit.entry.id === 'local:credentials.json'
+                ? prepared.credentialsDocumentError
+                : undefined;
+            const action =
+              documentError === undefined
+                ? mapLocalFile(unit.entry.source, record.value as Buffer, record.digest)[0]!
+                : {
+                    kind: 'reconnect' as const,
+                    reason: documentError.reason,
+                    candidate: redactLegacy({
+                      file: unit.entry.source,
+                      ...documentError.detail,
+                    }) as Record<string, unknown>,
+                  };
             await ingestAction(db, options, workspace.id, record, action, counts);
           } else {
             await ingest(db, options, workspace.id, record, context, counts);

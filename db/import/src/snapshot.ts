@@ -372,23 +372,32 @@ function splitBundle(
  */
 export async function openSnapshot(options: OpenSnapshotOptions): Promise<OpenedSnapshot> {
   mkdirSync(options.workDir, { recursive: true });
-  const manifest = readManifest(options.exportDir);
-  const bundlePath = await decrypt(manifest, options);
-  const { header, offset } = readBundleHeader(bundlePath);
-  compareManifestUnits(manifest, header);
-  const { units, failures } = splitBundle(
-    bundlePath,
-    offset,
-    manifest,
-    join(options.workDir, 'parts'),
-  );
-  return {
-    manifest,
-    bundleChecksum: manifest.snapshot.bundle.checksum,
-    units,
-    failures,
-    workDir: options.workDir,
-  };
+  try {
+    const manifest = readManifest(options.exportDir);
+    const bundlePath = await decrypt(manifest, options);
+    const { header, offset } = readBundleHeader(bundlePath);
+    compareManifestUnits(manifest, header);
+    const { units, failures } = splitBundle(
+      bundlePath,
+      offset,
+      manifest,
+      join(options.workDir, 'parts'),
+    );
+    return {
+      manifest,
+      bundleChecksum: manifest.snapshot.bundle.checksum,
+      units,
+      failures,
+      workDir: options.workDir,
+    };
+  } catch (error) {
+    // A rejected snapshot must not leave decrypted state on disk: the bundle is
+    // plaintext hosted state even when the manifest/bundle check refuses it.
+    rmSync(join(options.workDir, 'bundle.jsonl'), { force: true });
+    rmSync(join(options.workDir, 'bundle.jsonl.tmp'), { force: true });
+    rmSync(join(options.workDir, 'parts'), { recursive: true, force: true });
+    throw error;
+  }
 }
 
 /** SHA-256 of one part file, for tests and checkpoint evidence. */

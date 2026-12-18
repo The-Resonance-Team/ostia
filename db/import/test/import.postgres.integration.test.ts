@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EnvKeyring } from '@ostia/credentials';
 import { runImport, type ImportOptions } from '../src/import';
+import { ImportTarget, TargetConflictError } from '../src/target';
 import {
   EXPORT_PASSPHRASE,
   HUB_MASTER_KEY,
@@ -361,6 +362,80 @@ describe.skipIf(!baseUrl)('Wave 7.2 import against PostgreSQL', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  test('an undecryptable Credentials document is a reconnect, not a quarantine', async () => {
+    const dir = directory();
+    try {
+      await makeExport(dir);
+      const { url, sql } = await database();
+      await runImport(
+        options(join(dir, 'export'), url, {
+          env: { OSTIA_IMPORT_HUB_STATE_KEY: HUB_STATE_KEY },
+        }),
+      );
+      expect(await reasons(sql)).toContain('credentials-document-undecryptable');
+      const rows = await tenantQuery<{ disposition: string }>(
+        sql,
+        "SELECT disposition FROM import_ledger WHERE source_unit = 'local:credentials.json'",
+      );
+      expect(rows[0]?.disposition).toBe('reconnect');
+      const quarantined = await tenantQuery<{ count: string }>(
+        sql,
+        "SELECT count(*) AS count FROM import_quarantine WHERE reason = 'credentials-document-undecryptable'",
+      );
+      expect(Number(quarantined[0]?.count)).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('a source Account id is never rebound to another label', async () => {
+    const { sql } = await database();
+    const workspaceId = '22222222-2222-4222-8222-222222222222';
+    await sql.unsafe(
+      "INSERT INTO workspaces (id, slug, name) VALUES ($1, 'qa-identity', 'QA identity')",
+      [workspaceId],
+    );
+    await sql.begin(async (tx) => {
+      await tx.unsafe("SELECT set_config('app.workspace_id', $1, true)", [workspaceId]);
+      const db = {
+        query: async <T = Record<string, unknown>>(text: string, params: unknown[] = []) =>
+          (await tx.unsafe(text, params as never[])) as T[],
+      };
+      const target = new ImportTarget(
+        db,
+        new EnvKeyring(new Map([['v1', Buffer.alloc(32, 3)]]), 'v1'),
+        workspaceId,
+      );
+      const source = { unit: 'd1:provider_accounts', key: 'cloudflare/id-1', digest: 'sha256:x' };
+      await target.apply(
+        {
+          kind: 'account',
+          provider: 'cloudflare',
+          account: 'first',
+          externalId: 'id-1',
+          source: 'hub-control',
+          note: null,
+          email: null,
+        },
+        source,
+      );
+      await expect(
+        target.apply(
+          {
+            kind: 'account',
+            provider: 'cloudflare',
+            account: 'second',
+            externalId: 'id-1',
+            source: 'hub-control',
+            note: null,
+            email: null,
+          },
+          { ...source, key: 'cloudflare/id-2' },
+        ),
+      ).rejects.toThrow(TargetConflictError);
+    });
   });
 
   test('a wrong snapshot passphrase is refused before any write', async () => {

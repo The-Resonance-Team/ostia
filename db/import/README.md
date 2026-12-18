@@ -27,7 +27,7 @@ only ever holds the clearly fake fixture values in `test/support`.
    (owner, TTL expiry, content checksum) - a moved, expired or edited snapshot
    fails AES-GCM instead of decrypting.
 2. The decrypted bundle against `snapshot.bundle.checksum`.
-3. The bundle header against the manifest: same units, order-independent,
+3. The bundle header against the manifest: the same units in the same order,
    with the same ids, byte lengths, record counts and checksums.
 4. Every partition against its own content SHA-256. This is the QA 7.1
    correction: the exporter's checkpoint fingerprint hashes row counts, so an
@@ -107,9 +107,10 @@ Every source record ends in exactly one ledger row with its disposition, so
 - Decryption failure, a missing source key or an empty value is a
   `reconnect` - the review queue names the address and the source digest,
   never a ciphertext or a value.
-- The ledger keeps the source digest and the target key version for audit;
-  the native R2 token id is kept in `cloudflare_r2_keys.pending_token` so a
-  revoke can find it. No token secret is stored.
+- The ledger keeps the source digest; the `credential.import` audit event
+  keeps the source and target key versions. The native R2 token id is kept in
+  `cloudflare_r2_keys.pending_token` so a revoke can find it. No token secret
+  is stored.
 
 ## Review queue format
 

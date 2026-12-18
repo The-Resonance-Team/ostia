@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sha256Hex } from '@ostia/worker/export';
@@ -95,6 +95,25 @@ describe('Wave 7.2 snapshot verification', () => {
         now: () => new Date(Date.parse(exported.manifest.ttl.expiresAt) + 1),
       }),
     ).rejects.toThrow(/expired/u);
+  });
+
+  test('a rejected snapshot leaves no decrypted bundle or parts behind', async () => {
+    const directory = join(root, 'rejected');
+    await makeExport(directory);
+    const exportDir = join(directory, 'export');
+    const manifestPath = join(exportDir, 'manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      units: { checksum: string }[];
+    };
+    manifest.units[0]!.checksum = 'sha256:' + '0'.repeat(64);
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    const workDir = join(directory, 'work');
+    await expect(
+      openSnapshot({ exportDir, passphrase: EXPORT_PASSPHRASE, workDir }),
+    ).rejects.toThrow(/disagree/u);
+    expect(existsSync(join(workDir, 'bundle.jsonl'))).toBe(false);
+    expect(existsSync(join(workDir, 'bundle.jsonl.tmp'))).toBe(false);
+    expect(existsSync(join(workDir, 'parts'))).toBe(false);
   });
 
   test('a tampered partition is quarantined, never half-read', async () => {

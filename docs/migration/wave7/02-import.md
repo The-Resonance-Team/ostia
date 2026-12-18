@@ -40,11 +40,12 @@ reconnect.
 
 - `bun test test/import.test.ts`: 11 tests over snapshot verification,
   quarantine, wrong key and mapping.
-- `TEST_DATABASE_URL=... bun run test:integration`: 9 tests over a throwaway
+- `TEST_DATABASE_URL=... bun run test:integration`: 11 tests over a throwaway
   PostgreSQL database - duplicate import, missing parent, legacy default,
   wrong source key, partial checkpoint, retry, tampered partition, reconnect
-  policy and wrong snapshot key.
-- Fixture import: 59 ledger records, 49 review entries, 2 sealed Credentials,
+  policy, an undecryptable Credentials document, an Account identity collision
+  and wrong snapshot key.
+- Fixture import: 59 ledger records, 43 review entries, 2 sealed Credentials,
   1 Account identity, 7 audit events, 0 quarantined partitions; the second run
   is `already-completed` and changes no count.
 

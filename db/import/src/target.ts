@@ -101,6 +101,22 @@ export class ImportTarget {
   private async account(
     intent: Extract<TargetIntent, { kind: 'account' }>,
   ): Promise<AppliedTarget> {
+    // A source ID names exactly one Account: if it is already bound to another
+    // label this is a conflict for review, not a unique-violation quarantine.
+    const bound = await this.db.query<{ account: string }>(
+      'SELECT account FROM account_identities WHERE workspace_id = $1 AND provider = $2 AND external_id = $3',
+      [this.workspaceId, intent.provider, intent.externalId],
+    );
+    if (bound[0] && bound[0].account !== intent.account) {
+      throw new TargetConflictError(
+        'Source id ' +
+          intent.externalId +
+          ' of ' +
+          intent.provider +
+          ' is already bound to Account ' +
+          bound[0].account,
+      );
+    }
     await this.db.query(
       `INSERT INTO account_identities (workspace_id, provider, account, external_id, source)
        VALUES ($1, $2, $3, $4, $5)
