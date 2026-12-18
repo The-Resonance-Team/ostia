@@ -22,7 +22,7 @@ import { getHostedState, type HostedDecisions } from '../hosted-state';
 import { isCapability, type Capability } from '../providers/capability';
 import { PROVIDERS } from '../providers/provider-catalog';
 import { isActiveProviderName, type ProviderName } from '../providers/provider';
-import { proxyStatusUrl, type ProxyStatus } from '../proxy/proxy-status';
+import { proxyStatusRequest, type ProxyStatus } from '../proxy/proxy-status';
 import { parseQuotaLimits, quotaLimit } from '../quotas/quota-config';
 import { DEFAULT_QUOTA_WINDOW_MS, QuotaCounter, quotaKey } from '../quotas/quota-counter';
 import { QuotaTracker } from '../quotas/quota-tracker';
@@ -237,9 +237,13 @@ function signal(
 
 async function checkProxy(): Promise<[HealthSignal, HealthSignal]> {
   try {
-    const url = new URL(proxyStatusUrl());
+    const { url, headers } = proxyStatusRequest();
     url.searchParams.set('probe', '1');
-    const response = await fetch(url, { signal: AbortSignal.timeout(4000), redirect: 'error' });
+    const response = await fetch(url, {
+      headers,
+      signal: AbortSignal.timeout(4000),
+      redirect: 'error',
+    });
     if (!response.ok) {
       return [
         signal('proxy', 'unavailable', `Proxy status returned HTTP ${response.status}.`),

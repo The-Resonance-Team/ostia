@@ -4,7 +4,7 @@ import { parseConfig } from '../src/config';
 import { startProxy, type ProxyServer } from '../src/proxy';
 
 const IMAGE = 'mysql:8';
-const CONTAINER = `control-proxy-test-${process.pid}`;
+const CONTAINER = `ostia-proxy-test-${process.pid}`;
 const PASSWORD = 'test';
 const TIMEOUT = 180_000;
 

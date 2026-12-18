@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
+import { proxyStatusRequest } from '../proxy/proxy-status';
 import { Telemetry } from '../platform/telemetry';
 
 export type CheckState = 'ok' | 'skipped' | 'down';
@@ -109,14 +110,10 @@ export function proxyProbe(env: Record<string, string | undefined> = process.env
     name: 'proxy',
     required: false,
     async check() {
-      const url = env.PROXY_STATUS_URL;
-      if (!url) return { state: 'skipped', detail: 'PROXY_STATUS_URL is not set' };
-      const token = env.PROXY_STATUS_TOKEN;
+      if (!env.PROXY_STATUS_URL) return { state: 'skipped', detail: 'PROXY_STATUS_URL is not set' };
+      const { url, headers } = proxyStatusRequest(env);
       const response = await withTimeout(
-        fetch(url, {
-          headers: token ? { 'x-proxy-status-token': token } : {},
-          signal: AbortSignal.timeout(2_500),
-        }),
+        fetch(url, { headers, signal: AbortSignal.timeout(2_500) }),
         3_000,
         'proxy check',
       );

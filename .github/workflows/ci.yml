@@ -174,7 +174,7 @@ jobs:
       - uses: ./.github/actions/setup
       - name: TCP relay unit tests and MySQL end to end
         working-directory: apps/proxy
-        run: bun test test/proxy.test.ts test/mysql.integration.test.ts
+        run: bun test test/proxy.test.ts test/lifecycle.test.ts test/mysql.integration.test.ts
 
   build-deployables:
     name: build-deployables

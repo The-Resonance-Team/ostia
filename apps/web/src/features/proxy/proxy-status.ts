@@ -9,6 +9,8 @@ export type ProxyStatus = {
   lastError: string | null;
   target: string | null;
   uptimeSeconds: number;
+  /** The Workspace the API scoped this view to. */
+  workspace?: { id: string; slug: string };
 };
 
 /**
@@ -21,6 +23,7 @@ export async function getProxyStatus(signal?: AbortSignal): Promise<ProxyStatus 
   try {
     const response = await fetch(`${CONTROL_API_URL}/proxy/status`, {
       cache: 'no-store',
+      credentials: 'include',
       signal,
     });
     if (!response.ok) return null;
