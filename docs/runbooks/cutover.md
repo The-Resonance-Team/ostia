@@ -117,12 +117,12 @@ once, and the highest-numbered one that applies governs the decision.
 must hold before the cutover starts and prints one line per check plus a
 verdict:
 
-| Check              | What it proves                                                                                                                                                                                                                                            |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backup-snapshot`  | A fresh logical snapshot exists and `pg_restore --list` reads it. The database URL reaches pg_dump through the libpq environment, never the command line, and an existing snapshot is never overwritten.                                                  |
-| `counts-checksum`  | Every table is fingerprinted (count plus a sorted row-text checksum) inside each Workspace's tenant context. `--baseline` reconciles against a recorded fingerprint; `--verify-restore` restores the snapshot into a scratch database and compares again. |
-| `client-readiness` | `/health`, `/ready` and `/version` answer, and with `--workspace-host` plus `--session-cookie` the tester's session resolves the expected Workspace.                                                                                                      |
-| `scheduler-writer` | Exactly one session holds the `ostia:collector:writer` advisory lock when `--expect one` (none before the handoff with `--expect none`), and a second acquire is refused. The probe always releases its lock.                                             |
+| Check              | What it proves                                                                                                                                                                                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup-snapshot`  | A fresh logical snapshot exists and `pg_restore --list` reads it. The database URL reaches pg_dump through the libpq environment, never the command line, and an existing snapshot is never overwritten.                                                                                                            |
+| `counts-checksum`  | Every table is fingerprinted (count plus a sorted row-text checksum) inside each Workspace's tenant context. `--baseline` reconciles against a recorded fingerprint; `--verify-restore` restores the snapshot into a scratch database and compares again.                                                           |
+| `client-readiness` | `/health`, `/ready` and `/version` answer, and with `--workspace-host` plus `--session-cookie` the tester's session resolves the expected Workspace.                                                                                                                                                                |
+| `scheduler-writer` | Exactly one session holds the `ostia:collector:writer` advisory lock when `--expect one` (none before the handoff with `--expect none`). With `--expect none` the probe proves the lock is free by acquiring and releasing it; with `--expect one` a second acquire is refused. The probe always releases its lock. |
 
 ```sh
 bun scripts/cutover/preflight.mjs \
@@ -358,6 +358,8 @@ this order:
 bun scripts/cutover/smoke.mjs \
   --base-url "$OSTIA_API_URL" --tenant-host "$WORKSPACE_HOST" --session-cookie "$COOKIE" \
   --provider <provider> --capability <capability> --account <account> \
+  --gateway-key <gateway-key> --operation <operation> --denied-operation <other-operation> \
+  --mcp-grant <grant-id> --bridge-token <bridge-token> \
   --proxy-status-url "$PROXY_STATUS_URL" --proxy-status-token "$PROXY_STATUS_TOKEN" \
   --database-url "$DATABASE_URL"
 ```
@@ -366,7 +368,9 @@ A FAIL stops the run and the later checks are SKIPPED (do not skip ahead); a
 PENDING names the steps that enable it and is accepted only with an owner. The
 risky steps are opt-in or read-only: `--allow-flow-run` is required for the one
 Flow Run, the gateway call is a read-only search, and the MCP, proxy and
-background checks read state. `--fixture-auth` performs the login handoff for
+background checks read state. The gateway check passes only when the key also
+refuses another real operation (`--denied-operation`); reaching it is a
+failure. `--fixture-auth` performs the login handoff for
 real against a local API started with `OSTIA_AUTH_FIXTURE=1`; on staging the
 tester signs in and the operator supplies the session cookie. Steps that need a
 real credential or staging report PENDING rather than a fake pass.
