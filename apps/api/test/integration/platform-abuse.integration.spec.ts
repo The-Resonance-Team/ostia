@@ -114,6 +114,48 @@ describe.skipIf(!url)('Abuse limits and request admission against PostgreSQL', (
     ).toBe(true);
   });
 
+  test('each operation has its own counter', async () => {
+    for (let index = 0; index < 5; index += 1) {
+      await abuse.admit({
+        operation: 'account.export',
+        userId: USER_A,
+        workspaceId: WORKSPACE_A,
+        now: NOW,
+      });
+    }
+    expect(
+      (
+        await abuse.admit({
+          operation: 'account.export',
+          userId: USER_A,
+          workspaceId: WORKSPACE_A,
+          now: NOW,
+        })
+      ).allowed,
+    ).toBe(false);
+    // The export limit does not spend the delete budget of the same subjects.
+    expect(
+      (
+        await abuse.admit({
+          operation: 'account.delete',
+          userId: USER_A,
+          workspaceId: WORKSPACE_A,
+          now: NOW,
+        })
+      ).allowed,
+    ).toBe(true);
+  });
+
+  test('a beta admin operation is limited per user only', async () => {
+    for (let index = 0; index < 10; index += 1) {
+      await abuse.admit({ operation: 'beta.purge', userId: 'beta-admin', now: NOW });
+    }
+    const denied = await abuse.admit({ operation: 'beta.purge', userId: 'beta-admin', now: NOW });
+    expect(denied.allowed).toBe(false);
+    expect(denied.checks.map((check) => check.subjectKind)).toEqual(['user']);
+    expect(denied.checks[0]!.count).toBe(10);
+  });
+
   test('an allowed request records quota through the allocator', async () => {
     const snapshot: QuotaSnapshot = {
       workspaceId: WORKSPACE_A,

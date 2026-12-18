@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import {
   AccountData,
   AccountDeletionBlockedError,
@@ -103,6 +104,10 @@ describe.skipIf(!url)('Account export and deletion against PostgreSQL', () => {
     expect(document.access.gatewayKeys).toHaveLength(1);
     expect(JSON.stringify(document)).not.toContain('ostia_gk_');
     expect(document.audit.events.length).toBeGreaterThan(0);
+    // The checksum is verifiable from the download: the stored text is exact.
+    expect(createHash('sha256').update(JSON.stringify(document)).digest('hex')).toBe(
+      record.checksum,
+    );
 
     // The TTL is enforced: an expired document is refused even by its owner.
     await db.withWorkspace(WORKSPACE_A, (tenant) =>

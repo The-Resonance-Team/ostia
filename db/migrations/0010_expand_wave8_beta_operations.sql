@@ -66,12 +66,14 @@ CREATE INDEX account_deletions_pending ON account_deletions (purge_after) WHERE 
 
 -- A generated export is kept until its TTL and then refused: the owner asks
 -- once and downloads the same document. It holds Credential metadata and
--- audit history, never a Credential value.
+-- audit history, never a Credential value. The document is stored as the exact
+-- serialized text so its SHA-256 checksum can be verified against a download;
+-- jsonb would reorder keys and break that promise.
 CREATE TABLE workspace_exports (
   id uuid PRIMARY KEY,
   workspace_id uuid NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
   requested_by uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-  document jsonb NOT NULL,
+  document text NOT NULL,
   bytes integer NOT NULL CHECK (bytes >= 0),
   checksum text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),

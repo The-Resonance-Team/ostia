@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { BetaAdmission, BetaInviteInvalidError } from '../../src/platform/beta/beta-admission';
+import {
+  BetaAdmission,
+  BetaInviteExistsError,
+  BetaInviteInvalidError,
+} from '../../src/platform/beta/beta-admission';
 import { SqlDatabase } from '../../src/platform/database';
 import type { PlatformConfig } from '../../src/platform/platform-config';
 import { WorkspaceStore } from '../../src/platform/workspaces/workspace-store';
@@ -112,10 +116,21 @@ describe.skipIf(!url)('Beta admission against PostgreSQL', () => {
     expect(second.workspaceId).toBe(first.workspaceId);
   });
 
-  test('one live invite per address', async () => {
+  test('one live invite per address, and an expired one is replaceable', async () => {
     await beta.createInvite({ email: 'duplicate@example.test', invitedBy: 'operator' });
     await expect(
       beta.createInvite({ email: 'duplicate@example.test', invitedBy: 'operator' }),
-    ).rejects.toBeDefined();
+    ).rejects.toBeInstanceOf(BetaInviteExistsError);
+
+    // The unique index cannot test expiry, so the expired row is retired by
+    // the next create instead of blocking the address forever.
+    await db.sql.unsafe(
+      "UPDATE beta_invites SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' WHERE lower(email) = 'duplicate@example.test'",
+    );
+    const replacement = await beta.createInvite({
+      email: 'duplicate@example.test',
+      invitedBy: 'operator',
+    });
+    expect(replacement.token.startsWith('ostia_beta_')).toBe(true);
   });
 });

@@ -444,7 +444,7 @@ export class AccountData {
       await db.query(
         `INSERT INTO workspace_exports
            (id, workspace_id, requested_by, document, bytes, checksum, expires_at)
-         VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [
           record.id,
           input.workspaceId,
@@ -539,11 +539,10 @@ export class AccountData {
     const memberships = await this.workspaces.listForUser(input.userId);
     const plan = await Promise.all(
       memberships.map(async (member) => {
-        const counts = await this.db.query<{ members: unknown }>(
-          'SELECT count(*) AS members FROM workspace_memberships WHERE workspace_id = $1',
-          [member.workspaceId],
-        );
-        const others = asNumber(counts[0]?.members ?? 1) - 1;
+        // Under the Workspace's RLS context: a bare count would read zero for
+        // the non-owner serving role and wrongly treat a shared Workspace as
+        // owned alone.
+        const others = (await this.workspaces.memberCount(member.workspaceId)) - 1;
         return { member, others };
       }),
     );

@@ -17,6 +17,14 @@ export class BetaAccessRequiredError extends Error {
   }
 }
 
+/** A live invite already exists for that address; revoke it first. */
+export class BetaInviteExistsError extends Error {
+  constructor(email: string) {
+    super(`An open invite already exists for ${email}`);
+    this.name = 'BetaInviteExistsError';
+  }
+}
+
 /** An invite token was supplied but is unknown, expired or revoked. */
 export class BetaInviteInvalidError extends Error {
   constructor() {
@@ -121,21 +129,41 @@ export class BetaAdmission {
     const email = normalizeEmail(input.email);
     const token = newOpaqueToken('ostia_beta_');
     const ttl = input.expiresInSeconds ?? DEFAULT_INVITE_TTL_SECONDS;
-    const rows = await this.db.query<InviteRow>(
-      `INSERT INTO beta_invites
-         (id, email, role, token_hash, invited_by, note, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7))
-       RETURNING ${INVITE_COLUMNS}`,
-      [
-        randomUUID(),
-        email,
-        input.role ?? 'owner',
-        hashToken(token),
-        input.invitedBy,
-        input.note ?? null,
-        ttl,
-      ],
+    // An expired invite is dead but still occupies the one-live-invite index
+    // (the predicate cannot call now()). Retire it first so a new cohort can
+    // invite the same address without a manual revoke.
+    await this.db.query(
+      `UPDATE beta_invites SET revoked_at = now()
+        WHERE lower(email) = lower($1) AND accepted_at IS NULL AND revoked_at IS NULL
+          AND expires_at <= now()`,
+      [email],
     );
+    let rows: InviteRow[];
+    try {
+      rows = await this.db.query<InviteRow>(
+        `INSERT INTO beta_invites
+           (id, email, role, token_hash, invited_by, note, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7))
+         RETURNING ${INVITE_COLUMNS}`,
+        [
+          randomUUID(),
+          email,
+          input.role ?? 'owner',
+          hashToken(token),
+          input.invitedBy,
+          input.note ?? null,
+          ttl,
+        ],
+      );
+    } catch (error) {
+      // Bun's SQL driver reports the PostgreSQL SQLSTATE as errno (a raw
+      // driver may use code), so accept either.
+      const failure = error as { code?: string; errno?: string };
+      if (failure.code === '23505' || failure.errno === '23505') {
+        throw new BetaInviteExistsError(email);
+      }
+      throw error;
+    }
     return { invite: invite(rows[0]!), token };
   }
 

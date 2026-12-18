@@ -199,6 +199,23 @@ export class WorkspaceStore {
     });
   }
 
+  /**
+   * Number of members in one Workspace.
+   *
+   * Runs under the Workspace's row-level security context: a bare count on the
+   * connection would read zero rows for the non-owner serving role, because
+   * workspace_memberships is FORCE ROW LEVEL SECURITY (0003).
+   */
+  async memberCount(workspaceId: string): Promise<number> {
+    return await this.db.withWorkspace(workspaceId, async (db) => {
+      const rows = await db.query<{ members: unknown }>(
+        'SELECT count(*) AS members FROM workspace_memberships WHERE workspace_id = $1',
+        [workspaceId],
+      );
+      return Number(rows[0]?.members ?? 0);
+    });
+  }
+
   /** Every Workspace the user belongs to, through the app.user_id policy. */
   async listForUser(userId: string): Promise<OnboardedWorkspace[]> {
     return await this.db.transaction(async (db) => {
