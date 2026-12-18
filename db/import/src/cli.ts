@@ -22,6 +22,7 @@ Options:
   --work-dir <dir>         Scratch directory (default: .scratch/import)
   --keep-work-dir          Keep the decrypted bundle after the run
   --credential-policy <p>  import (default) or reconnect
+  --max-attempts <n>       Attempts for a transient database error (default 3)
   --quiet                  Do not print progress events
 
 Environment:
