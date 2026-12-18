@@ -102,7 +102,7 @@ export class Context7AiAdapter implements CapabilityAdapter {
     });
     if (response.status === 404) {
       const body = await response.json().catch(() => null);
-      if (body?.error === 'no_documentation_found')
+      if ((body as { error?: string } | null)?.error === 'no_documentation_found')
         return { detail: { codeSnippets: [], infoSnippets: [] } };
       throw new Error('Context7 documentation search was unavailable');
     }

@@ -441,7 +441,7 @@ export class OracleCloudDatabaseAdapter implements CapabilityAdapter {
       this.date,
     );
     if (!response.ok) return undefined;
-    const page: WorkRequestErrorPage = await response.json().catch(() => ({}));
+    const page = (await response.json().catch(() => ({}))) as WorkRequestErrorPage;
     const messages = (page.items ?? []).flatMap(({ code, message }) => {
       if (message !== undefined && message !== '') return [message];
       if (code !== undefined && code !== '') return [code];

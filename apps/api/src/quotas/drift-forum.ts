@@ -56,7 +56,9 @@ export async function reportQuotaDrift(
     return;
   }
   if (!response.ok && response.status >= 500) return;
-  const receipt = response.ok ? await response.json().catch(() => null) : null;
+  const receipt = (response.ok ? await response.json().catch(() => null) : null) as {
+    channel_id?: string;
+  } | null;
   if (response.ok && !receipt?.channel_id) return;
   await records.write('drift', key, version + 1, {
     ...drift,

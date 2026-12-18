@@ -7,6 +7,7 @@ import { TelemetryModule } from './platform/telemetry.module';
 import { ProvidersModule } from './providers/providers.module';
 import { enabledProviderRegistrations } from './providers/registered-providers';
 import { ProxyModule } from './proxy/proxy.module';
+import { RoutingModule } from './routing/routing.module';
 
 /**
  * The Wave 2 composition root.
@@ -32,6 +33,7 @@ import { ProxyModule } from './proxy/proxy.module';
       })),
     }),
     ProxyModule,
+    RoutingModule,
   ],
 })
 export class AppModule {}

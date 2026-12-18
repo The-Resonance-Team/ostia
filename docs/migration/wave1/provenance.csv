@@ -28,7 +28,7 @@ source_path,kind,owner,disposition,destination,status,transforms
 "control/api/src/capabilities/ai/cloudflare-workers-ai.adapter.spec.ts","code","API/data","port","apps/api/src/capabilities/ai/cloudflare-workers-ai.adapter.spec.ts","moved",""
 "control/api/src/capabilities/ai/cloudflare-workers-ai.adapter.ts","code","API/data","port","apps/api/src/capabilities/ai/cloudflare-workers-ai.adapter.ts","moved",""
 "control/api/src/capabilities/ai/context7-ai.adapter.spec.ts","code","API/data","port","apps/api/src/capabilities/ai/context7-ai.adapter.spec.ts","moved",""
-"control/api/src/capabilities/ai/context7-ai.adapter.ts","code","API/data","port","apps/api/src/capabilities/ai/context7-ai.adapter.ts","moved",""
+"control/api/src/capabilities/ai/context7-ai.adapter.ts","code","API/data","port","apps/api/src/capabilities/ai/context7-ai.adapter.ts","moved","if (body?.error === 'no_documentation_found') -> if ((body as { error?: string } | null)?.error === 'no_documentation_found')"
 "control/api/src/capabilities/ai/context7-usage.ts","code","API/data","port","apps/api/src/capabilities/ai/context7-usage.ts","moved",""
 "control/api/src/capabilities/ai/index.spec.ts","code","API/data","replace","","not moved: replace",""
 "control/api/src/capabilities/ai/index.ts","code","API/data","replace","","not moved: replace",""
@@ -68,7 +68,7 @@ source_path,kind,owner,disposition,destination,status,transforms
 "control/api/src/capabilities/database/neon.adapter.spec.ts","code","API/data","port","apps/api/src/capabilities/database/neon.adapter.spec.ts","moved",""
 "control/api/src/capabilities/database/neon.adapter.ts","code","API/data","port","apps/api/src/capabilities/database/neon.adapter.ts","moved",""
 "control/api/src/capabilities/database/oracle-cloud-databases.adapter.spec.ts","code","API/data","port","apps/api/src/capabilities/database/oracle-cloud-databases.adapter.spec.ts","moved",""
-"control/api/src/capabilities/database/oracle-cloud-databases.adapter.ts","code","API/data","port","apps/api/src/capabilities/database/oracle-cloud-databases.adapter.ts","moved",""
+"control/api/src/capabilities/database/oracle-cloud-databases.adapter.ts","code","API/data","port","apps/api/src/capabilities/database/oracle-cloud-databases.adapter.ts","moved","const page: WorkRequestErrorPage = await response.json().catch(() => ({})); -> const page = (await response.json().catch(() => ({}))) as WorkRequestErrorPage;"
 "control/api/src/capabilities/database/supabase.adapter.spec.ts","code","API/data","port","apps/api/src/capabilities/database/supabase.adapter.spec.ts","moved",""
 "control/api/src/capabilities/database/supabase.adapter.ts","code","API/data","port","apps/api/src/capabilities/database/supabase.adapter.ts","moved",""
 "control/api/src/capabilities/database/turso.adapter.spec.ts","code","API/data","port","apps/api/src/capabilities/database/turso.adapter.spec.ts","moved",""
@@ -152,7 +152,7 @@ source_path,kind,owner,disposition,destination,status,transforms
 "control/api/src/health/health.controller.spec.ts","code","API/data","port","apps/api/src/health/health.controller.spec.ts","moved",""
 "control/api/src/health/health.controller.ts","code","API/data","port","apps/api/src/health/health.controller.ts","moved",""
 "control/api/src/health/health.module.ts","code","API/data","port","apps/api/src/health/health.module.ts","moved",""
-"control/api/src/mcp-access/mcp-access.controller.ts","code","API/data","port","apps/api/src/mcp-access/mcp-access.controller.ts","moved","@hub/control-contracts -> @ostia/contracts"
+"control/api/src/mcp-access/mcp-access.controller.ts","code","API/data","port","apps/api/src/mcp-access/mcp-access.controller.ts","moved","@hub/control-contracts -> @ostia/contracts; import { CredentialAdapters } from '../credentials/credential-adapters'; -> import { CredentialAccess } from '../credentials/credential-access';; private readonly credentials: CredentialAdapters, -> private readonly credentials: CredentialAccess,"
 "control/api/src/mcp-access/mcp-policy.ts","code","API/data","port","apps/api/src/mcp-access/mcp-policy.ts","moved","@hub/control-contracts -> @ostia/contracts"
 "control/api/src/network/network-config.ts","code","API/data","port","apps/api/src/network/network-config.ts","moved",""
 "control/api/src/network/network.controller.ts","code","API/data","port","apps/api/src/network/network.controller.ts","moved",""
@@ -200,9 +200,19 @@ source_path,kind,owner,disposition,destination,status,transforms
 "control/api/src/quotas/collectors/resend.collector.ts","code","API/data","port","apps/api/src/quotas/collectors/resend.collector.ts","moved",""
 "control/api/src/quotas/collectors/upstash.collector.spec.ts","code","API/data","port","apps/api/src/quotas/collectors/upstash.collector.spec.ts","moved",""
 "control/api/src/quotas/collectors/upstash.collector.ts","code","API/data","port","apps/api/src/quotas/collectors/upstash.collector.ts","moved",""
-"control/api/src/quotas/drift-forum.ts","code","API/data","port","apps/api/src/quotas/drift-forum.ts","moved",""
+"control/api/src/quotas/drift-forum.ts","code","API/data","port","apps/api/src/quotas/drift-forum.ts","moved","const receipt = response.ok ? await response.json().catch(() => null) : null; -> const receipt = (response.ok ? await response.json().catch(() => null) : null) as {
+    channel_id?: string;
+  } | null;"
 "control/api/src/quotas/free-allowance.guard.spec.ts","code","API/data","port","apps/api/src/quotas/free-allowance.guard.spec.ts","moved",""
-"control/api/src/quotas/free-allowance.guard.ts","code","API/data","port","apps/api/src/quotas/free-allowance.guard.ts","moved",""
+"control/api/src/quotas/free-allowance.guard.ts","code","API/data","port","apps/api/src/quotas/free-allowance.guard.ts","moved","import {
+  CanActivate,
+  ExecutionContext,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  SetMetadata,
+} from '@nestjs/common'; -> import type { CanActivate, ExecutionContext } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, SetMetadata } from '@nestjs/common';"
 "control/api/src/quotas/provider-allowances.spec.ts","code","API/data","port","apps/api/src/quotas/provider-allowances.spec.ts","moved",""
 "control/api/src/quotas/provider-allowances.ts","code","API/data","port","apps/api/src/quotas/provider-allowances.ts","moved","@hub/control-contracts -> @ostia/contracts"
 "control/api/src/quotas/quota-config.ts","code","API/data","replace","","not moved: replace",""
