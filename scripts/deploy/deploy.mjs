@@ -2,10 +2,11 @@
 /**
  * Run the hosting adapter for one environment.
  *
- * The Wave 1.3 ADR decides the hosting platform, so no adapter is committed
- * yet. When it lands, infra/<environment>/deploy.sh receives the release SHA
- * and performs the real deployment. Until then this script refuses to pretend
- * a deploy happened.
+ * Hosting is decided (ADR 0019: containers on one managed platform, Fly.io
+ * selected; ADR 0021: Singapore), but the platform adapter is not committed
+ * yet. Once it is, infra/<environment>/deploy.sh receives the release SHA and
+ * performs the real deployment. Until then this script refuses to pretend a
+ * deploy happened.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -30,7 +31,7 @@ if (!existsSync(adapter)) {
   console.error(
     'No deploy adapter at ' +
       adapter +
-      '. Hosting is pending the Wave 1.3 ADR; refusing to fake a deploy. See docs/runbooks/staging.md.',
+      '. Hosting is decided (ADR 0019), but the deploy adapter is not provisioned; refusing to fake a deploy. See docs/runbooks/staging.md.',
   );
   process.exit(1);
 }
