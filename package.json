@@ -29,6 +29,7 @@
     "test": "turbo run test",
     "lint": "turbo run lint && bun run check:dependencies",
     "check:access-flows": "bun scripts/hub/validate-access-flows.ts",
+    "rehearse:wave7": "bun run --cwd db/import rehearse",
     "typecheck": "turbo run typecheck && bun run check:api-scope",
     "format": "bun scripts/ci/format.mjs --write",
     "format:check": "bun scripts/ci/format.mjs",
