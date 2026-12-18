@@ -1,0 +1,217 @@
+# Alert rules for the Ostia beta.
+#
+# One Prometheus evaluates this file per environment. The environment label
+# comes from the scrape target, so one rule fires separately for staging and
+# production. Every rule names an owner; alerts/alertmanager.yml routes that
+# owner to a receiver. Metrics marked PENDING are not exported yet - see
+# docs/runbooks/observability.md#metric-sources before enabling them.
+groups:
+  - name: ostia-availability
+    rules:
+      - alert: OstiaApiScrapeDown
+        expr: up{job="ostia-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          owner: platform-oncall
+          service: api
+        annotations:
+          summary: 'Ostia API is not answering scrapes ({{ $labels.environment }})'
+          description: 'The API scrape target has been down for 2 minutes. Check the deploy, the process and /health.'
+          runbook: 'docs/runbooks/observability.md#alerts'
+
+      - alert: OstiaApiErrorRateFastBurn
+        # 14.4x the 0.5% budget over 30 minutes: the fast-burn page.
+        expr: |
+          (
+            sum by (environment) (rate(ostia_http_responses_total{status=~"5.."}[30m]))
+            /
+            clamp_min(sum by (environment) (rate(ostia_http_responses_total[30m])), 0.001)
+          ) > 0.072
+        for: 5m
+        labels:
+          severity: critical
+          owner: platform-oncall
+          service: api
+        annotations:
+          summary: 'Ostia API is burning its availability budget fast ({{ $labels.environment }})'
+          description: 'More than 7.2% of responses were 5xx over 30 minutes. Find the failing path in the request-ID log panel, then follow the runbook.'
+          runbook: 'docs/runbooks/observability.md#alerts'
+
+      - alert: OstiaApiErrorRateSlowBurn
+        # 6x the budget over 6 hours: a ticket, not a page.
+        expr: |
+          (
+            sum by (environment) (rate(ostia_http_responses_total{status=~"5.."}[6h]))
+            /
+            clamp_min(sum by (environment) (rate(ostia_http_responses_total[6h])), 0.001)
+          ) > 0.03
+        for: 30m
+        labels:
+          severity: warning
+          owner: platform-oncall
+          service: api
+        annotations:
+          summary: 'Ostia API error rate is above the slow-burn threshold ({{ $labels.environment }})'
+          description: 'More than 3% of responses were 5xx over 6 hours.'
+          runbook: 'docs/runbooks/observability.md#alerts'
+
+      - alert: OstiaReadinessDown
+        # PENDING(blackbox): needs the HTTP probe of /ready at staging bring-up.
+        expr: probe_success{job="ostia-ready"} == 0
+        for: 5m
+        labels:
+          severity: critical
+          owner: platform-oncall
+          service: api
+        annotations:
+          summary: 'Ostia readiness has been failing ({{ $labels.environment }})'
+          description: 'GET /ready answered 503 or did not answer for 5 minutes: a required dependency (PostgreSQL) is down.'
+          runbook: 'docs/runbooks/observability.md#alerts'
+
+      - alert: OstiaWildcardTlsHandshakeFailing
+        # PENDING(blackbox): needs the TLS probe of the tenant wildcard.
+        expr: probe_success{job="ostia-wildcard-tls"} == 0
+        for: 5m
+        labels:
+          severity: critical
+          owner: platform-oncall
+          service: ingress
+        annotations:
+          summary: 'The wildcard TLS endpoint is failing ({{ $labels.environment }})'
+          description: 'A TLS handshake against a tenant host failed, or the certificate does not match the host.'
+          runbook: 'docs/runbooks/observability.md#alerts'
+
+      - alert: OstiaWildcardCertificateExpiring
+        # PENDING(blackbox): probe_ssl_earliest_cert_expiry comes from the same probe.
+        expr: probe_ssl_earliest_cert_expiry{job="ostia-wildcard-tls"} - time() < 14 * 24 * 3600
+        for: 1h
+        labels:
+          severity: warning
+          owner: platform-oncall
+          service: ingress
+        annotations:
+          summary: 'The wildcard certificate expires within 14 days ({{ $labels.environment }})'
+          description: 'Renewal needs DNS-01 access (ADR 0022). A failed renewal becomes a total tenant outage.'
+          runbook: 'docs/runbooks/observability.md#alerts'
+
+  - name: ostia-proxy
+    rules:
+      - alert: OstiaProxyScrapeDown
+        expr: up{job="ostia-proxy"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          owner: platform-oncall
+          service: proxy
+        annotations:
+          summary: 'The MySQL TCP proxy is not answering scrapes ({{ $labels.environment }})'
+          description: 'MySQL clients cannot reach the data plane through the proxy.'
+          runbook: 'docs/runbooks/proxy.md#troubleshooting'
+
+      - alert: OstiaProxyRelayError
+        expr: ostia_proxy_last_error == 1
+        for: 10m
+        labels:
+          severity: warning
+          owner: platform-oncall
+          service: proxy
+        annotations:
+          summary: 'The MySQL TCP proxy recorded a relay error ({{ $labels.environment }})'
+          description: 'The last relay attempt failed. Check the upstream path with /proxy/status?probe=1 before restarting.'
+          runbook: 'docs/runbooks/proxy.md#troubleshooting'
+
+  - name: ostia-jobs
+    rules:
+      - alert: OstiaJobQueueBacklog
+        # PENDING(queue-exporter): no job metric is exported yet.
+        expr: ostia_job_oldest_queued_seconds > 900
+        for: 15m
+        labels:
+          severity: warning
+          owner: platform-oncall
+          service: worker
+        annotations:
+          summary: 'The job queue has a queued job older than 15 minutes ({{ $labels.environment }})'
+          description: 'Collection, audit delivery or revocation is falling behind. Check the worker process and its database leases.'
+          runbook: 'docs/runbooks/observability.md#alerts'
+
+      - alert: OstiaJobLeaseExpired
+        # PENDING(queue-exporter): no job metric is exported yet.
+        expr: ostia_job_expired_leases > 0
+        for: 10m
+        labels:
+          severity: warning
+          owner: platform-oncall
+          service: worker
+        annotations:
+          summary: 'Job leases are expiring without completion ({{ $labels.environment }})'
+          description: 'A worker died or stalled while holding a job; the queue will reclaim it after expiry.'
+          runbook: 'docs/runbooks/observability.md#alerts'
+
+      - alert: OstiaJobQueueDead
+        # PENDING(queue-exporter): no job metric is exported yet.
+        expr: increase(ostia_job_dead_total[1h]) > 0
+        for: 5m
+        labels:
+          severity: warning
+          owner: platform-oncall
+          service: worker
+        annotations:
+          summary: 'A job reached its attempt limit ({{ $labels.environment }})'
+          description: 'A job is dead and needs its last_error reviewed; a repeated handler failure is a bug, not a retry problem.'
+          runbook: 'docs/runbooks/observability.md#alerts'
+
+      - alert: OstiaQuotaCollectorStale
+        # PENDING(queue-exporter): exports the collector last-success timestamp.
+        expr: time() - ostia_quota_collector_last_success_timestamp_seconds > 2 * 3600
+        for: 10m
+        labels:
+          severity: warning
+          owner: platform-oncall
+          service: quota
+        annotations:
+          summary: 'Quota collection has not succeeded for 2 hours ({{ $labels.environment }})'
+          description: 'Provider allowances are unmeasured; admission will deny on stale evidence before it over-admits.'
+          runbook: 'docs/runbooks/observability.md#alerts'
+
+      - alert: OstiaAuditOutboxBacklog
+        # PENDING(queue-exporter): exports the outbox depth.
+        expr: ostia_audit_outbox_pending > 1000
+        for: 30m
+        labels:
+          severity: warning
+          owner: platform-oncall
+          service: audit
+        annotations:
+          summary: 'The audit outbox is backing up ({{ $labels.environment }})'
+          description: 'Audit delivery is behind. The outbox is durable, but a long backlog hides delivery failures.'
+          runbook: 'docs/runbooks/observability.md#alerts'
+
+  - name: ostia-recovery
+    rules:
+      - alert: OstiaBackupStale
+        # PENDING(backup-evidence): exports the latest restorable backup time.
+        expr: time() - ostia_backup_last_success_timestamp_seconds > 24 * 3600
+        for: 30m
+        labels:
+          severity: critical
+          owner: release-owner
+          service: database
+        annotations:
+          summary: 'The last restorable backup is older than the 24h RPO ({{ $labels.environment }})'
+          description: 'Either the daily dump or the PITR window is broken; do not accept new writes until it is restored.'
+          runbook: 'docs/runbooks/slo.md#rpo-and-rto'
+
+      - alert: OstiaRestoreDrillStale
+        # PENDING(backup-evidence): exports the last successful restore drill.
+        expr: time() - ostia_restore_drill_last_success_timestamp_seconds > 90 * 24 * 3600
+        for: 1h
+        labels:
+          severity: warning
+          owner: release-owner
+          service: database
+        annotations:
+          summary: 'The restore drill is older than 90 days ({{ $labels.environment }})'
+          description: 'The RTO target is only credible while a recent drill measured it.'
+          runbook: 'docs/runbooks/slo.md#rpo-and-rto'

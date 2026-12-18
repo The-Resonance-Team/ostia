@@ -29,6 +29,7 @@
     "test": "turbo run test",
     "test:scripts": "bun test scripts",
     "check:release": "bun scripts/ci/check-deploy-guard.mjs && bun scripts/ci/check-threat-model.mjs",
+    "check:observability": "bun scripts/observability/check-config.mjs",
     "lint": "turbo run lint && bun run check:dependencies",
     "check:access-flows": "bun scripts/hub/validate-access-flows.ts",
     "rehearse:wave7": "bun run --cwd db/import rehearse",
