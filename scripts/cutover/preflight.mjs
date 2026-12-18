@@ -492,8 +492,8 @@ export async function checkClientReadiness(options, deps = {}) {
     ]);
   }
   const exchange = deps.exchange ?? httpExchange;
-  const host = options.workspaceHost ?? new URL(options.baseUrl).host;
   try {
+    const host = options.workspaceHost ?? new URL(options.baseUrl).host;
     const health = await exchange(new URL('/health', options.baseUrl), {
       headers: { host },
       timeoutMs: options.timeoutMs,
@@ -627,7 +627,7 @@ export async function checkSchedulerWriter(options, deps = {}) {
     if (during !== 1) {
       return fail(id, 'the contention probe saw ' + during + ' holder(s), expected exactly 1');
     }
-    return pass(id, 'no writer holds ' + COLLECTOR_LOCK + '; a second acquire is refused', {
+    return pass(id, 'no writer holds ' + COLLECTOR_LOCK + '; the probe acquired and released it', {
       holders: 0,
     });
   } catch (error) {

@@ -7,6 +7,7 @@ import {
   inventoryStep,
   keyGateway,
   loginSubdomain,
+  mcpTools,
   oneFlow,
   parseArguments,
   proxyStep,
@@ -301,6 +302,16 @@ describe('quota-analytics', () => {
     expect(problems.join('\n')).toContain('stale measurement');
   });
 
+  test('an expired measurement with no metric rows is still stale', () => {
+    const expired = {
+      ...scope,
+      measurement: { expiresAt: '2000-01-01T00:00:00.000Z', metrics: [] },
+    };
+    expect(quotaProblems([expired], Date.now())).toContain(
+      'cloudflare/storage/default: stale measurement',
+    );
+  });
+
   test('loads both endpoints, and an empty Workspace is pending', async () => {
     const clean = serve({
       '/quotas': () => json([scope]),
@@ -328,6 +339,40 @@ describe('one-flow', () => {
     expect(withoutConsent.status).toBe('PENDING');
     const withoutBody = await oneFlow({ ...base, flowId: 'flow-1', allowFlowRun: true });
     expect(withoutBody.status).toBe('FAIL');
+  });
+
+  test('a completed Run with evidence passes; a failed Run fails', async () => {
+    const baseUrl = serve({
+      '/flows/f1/runs': () => json({ id: 'r1', status: 'running', steps: [] }),
+      '/flows/f1/runs/r1': () =>
+        json({
+          id: 'r1',
+          status: 'completed',
+          steps: [{ stage: 'Route decision', outcome: 'selected', decisionId: 'd1' }],
+        }),
+      '/flows/f2/runs': () => json({ id: 'r2', status: 'running', steps: [] }),
+      '/flows/f2/runs/r2': () =>
+        json({
+          id: 'r2',
+          status: 'failed',
+          steps: [{ stage: 'Provider write', outcome: 'failed' }],
+        }),
+    });
+    const run = (flowId) =>
+      oneFlow(
+        {
+          ...base,
+          baseUrl,
+          flowId,
+          allowFlowRun: true,
+          flowRun: JSON.stringify({ provider: 'cloudflare' }),
+        },
+        { sleep: async () => {}, attempts: 2, intervalMs: 0 },
+      );
+    const completed = await run('f1');
+    expect(completed.status).toBe('PASS');
+    expect(completed.detail).toContain('r1');
+    expect((await run('f2')).status).toBe('FAIL');
   });
 });
 
@@ -359,6 +404,73 @@ describe('key-gateway', () => {
       gatewayKey: 'ostia_gk_fixture',
       operation: 'search',
       deniedOperation: 'scrape',
+    });
+    expect(result.status).toBe('FAIL');
+  });
+
+  test('without a denied operation, or with one that does not exist, the scope is not proven', async () => {
+    const baseUrl = serve({
+      '/gateway/search': () => json({ requestId: 'req-gateway' }),
+      '/gateway/missing': () => json({ message: 'Search operation not found' }, { status: 404 }),
+    });
+    expect(
+      (await keyGateway({ ...base, baseUrl, gatewayKey: 'g', operation: 'search' })).status,
+    ).toBe('PENDING');
+    expect(
+      (
+        await keyGateway({
+          ...base,
+          baseUrl,
+          gatewayKey: 'g',
+          operation: 'search',
+          deniedOperation: 'missing',
+        })
+      ).status,
+    ).toBe('PENDING');
+  });
+});
+
+describe('mcp', () => {
+  test('lists the grant services and serves a scoped inventory call', async () => {
+    const baseUrl = serve({
+      '/mcp-access/grants/g1': () => json({ active: true }),
+      '/mcp-access/invoke': async (request) => {
+        const body = await request.json();
+        if (body.tool === 'providers')
+          return json([{ provider: 'cloudflare', capability: 'storage', accounts: ['default'] }]);
+        if (body.input.capability === 'storage') return json({ resources: [] });
+        return json({ message: 'outside the grant' }, { status: 403 });
+      },
+    });
+    const listed = await mcpTools({
+      ...base,
+      baseUrl,
+      bridgeToken: 'fixture-bridge',
+      mcpGrant: 'g1',
+    });
+    expect(listed.status).toBe('PASS');
+    expect(listed.detail).toContain('1 service(s)');
+    const scoped = await mcpTools({
+      ...base,
+      baseUrl,
+      bridgeToken: 'fixture-bridge',
+      mcpGrant: 'g1',
+      mcpProvider: 'cloudflare',
+      mcpAccount: 'default',
+      mcpCapability: 'storage',
+      mcpDeniedCapability: 'compute',
+    });
+    expect(scoped.status).toBe('PASS');
+    expect(scoped.evidence.refusedStatus).toBe(403);
+  });
+
+  test('an inactive grant is a failure', async () => {
+    const baseUrl = serve({ '/mcp-access/grants/g1': () => json({ active: false }) });
+    const result = await mcpTools({
+      ...base,
+      baseUrl,
+      bridgeToken: 'fixture-bridge',
+      mcpGrant: 'g1',
     });
     expect(result.status).toBe('FAIL');
   });

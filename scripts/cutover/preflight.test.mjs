@@ -312,6 +312,12 @@ describe('client readiness check', () => {
     expect(result.detail).toContain('postgres:up');
   });
 
+  test('a malformed API URL is a FAIL line, not a crash', async () => {
+    const result = await checkClientReadiness({ baseUrl: 'not-a-url', timeoutMs: 1000 });
+    expect(result.status).toBe('FAIL');
+    expect(result.detail).toContain('Invalid URL');
+  });
+
   test('a failing readiness is a FAIL', async () => {
     const result = await checkClientReadiness(
       { baseUrl: 'http://127.0.0.1:3311', timeoutMs: 1000 },
@@ -384,7 +390,7 @@ describe('scheduler writer check', () => {
     expect((await checkSchedulerWriter({})).status).toBe('PENDING');
   });
 
-  test('before the handoff the lock must be free and the mechanism must refuse a second acquire', async () => {
+  test('before the handoff the lock must be free and the probe must acquire and release it', async () => {
     const result = await checkSchedulerWriter(
       { databaseUrl: DATABASE_URL, expect: 'none' },
       { sql: fakeSql({ holders: 0, acquired: true }) },

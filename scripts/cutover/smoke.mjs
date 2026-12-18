@@ -327,15 +327,13 @@ export function quotaProblems(reports, now = Date.now()) {
     if (typeof report.reason !== 'string' || !report.reason) {
       problems.push(scope + ': no reason for its status');
     }
-    if (report.unknown === true && !report.reason)
-      problems.push(scope + ': unknown with no reason');
+    const expires = Date.parse(report.measurement?.expiresAt);
+    if (Number.isFinite(expires) && expires < now) {
+      problems.push(scope + ': stale measurement');
+    }
     for (const metric of report.measurement?.metrics ?? []) {
       if (typeof metric.unit !== 'string' || !metric.unit || metric.unit === 'unknown') {
         problems.push(scope + '/' + metric.metric + ': unknown unit');
-      }
-      const expires = Date.parse(report.measurement.expiresAt);
-      if (Number.isFinite(expires) && expires < now) {
-        problems.push(scope + '/' + metric.metric + ': stale measurement');
       }
     }
   }
@@ -410,7 +408,8 @@ export async function oneFlow(options, deps = {}) {
     if (!request || typeof request !== 'object') {
       return fail(id, 'pass --flow-run or --flow-run-file with the Run request JSON');
     }
-    const idempotencyKey = 'cutover-smoke-' + (deps.randomKey ?? crypto.randomUUID)();
+    const newKey = deps.randomKey ?? (() => crypto.randomUUID());
+    const idempotencyKey = 'cutover-smoke-' + newKey();
     const launched = await api(options, '/flows/' + options.flowId + '/runs', {
       method: 'POST',
       headers: { 'idempotency-key': idempotencyKey, 'content-type': 'application/json' },
@@ -460,10 +459,10 @@ export async function keyGateway(options, deps = {}) {
   const id = 'key-gateway';
   const missing = requireBase(options, id);
   if (missing) return missing;
-  if (!options.gatewayKey || !options.operation) {
-    return pending(id, 'no gateway key or operation was given', [
+  if (!options.gatewayKey || !options.operation || !options.deniedOperation) {
+    return pending(id, 'no gateway key, operation or denied operation was given', [
       'Issue the new gateway key for one Flow and pass --gateway-key (or OSTIA_SMOKE_GATEWAY_KEY) with --operation.',
-      'The positive call is a read-only search; --denied-operation checks that another operation is refused.',
+      'Pass --denied-operation with another real gateway operation to prove the key is refused outside its grant.',
     ]);
   }
   try {
@@ -483,26 +482,26 @@ export async function keyGateway(options, deps = {}) {
       return fail(id, '/gateway/' + options.operation + ' answered ' + positive.status);
     }
     if (!body?.requestId) return fail(id, 'the gateway answered without a request id');
-    if (options.deniedOperation) {
-      const denied = await send(options.deniedOperation);
-      if (denied.status === 200) {
-        return fail(id, 'the key reached ' + options.deniedOperation + ' outside its grant');
-      }
-      return pass(
-        id,
-        options.operation +
-          ' answered ' +
-          body.requestId +
-          '; ' +
-          options.deniedOperation +
-          ' was refused with ' +
-          denied.status,
-        { requestId: body.requestId, deniedStatus: denied.status },
-      );
+    const denied = await send(options.deniedOperation);
+    if (denied.status === 200) {
+      return fail(id, 'the key reached ' + options.deniedOperation + ' outside its grant');
     }
-    return pass(id, options.operation + ' answered ' + body.requestId, {
-      requestId: body.requestId,
-    });
+    if (denied.status === 404) {
+      return pending(id, options.deniedOperation + ' is not a gateway operation (404)', [
+        'Pass --denied-operation with another real gateway operation to prove the key is refused there.',
+      ]);
+    }
+    return pass(
+      id,
+      options.operation +
+        ' answered ' +
+        body.requestId +
+        '; ' +
+        options.deniedOperation +
+        ' was refused with ' +
+        denied.status,
+      { requestId: body.requestId, deniedStatus: denied.status },
+    );
   } catch (error) {
     return fail(id, error instanceof Error ? error.message : String(error));
   }
@@ -515,12 +514,6 @@ export async function mcpTools(options, deps = {}) {
   if (!options.bridgeToken || !options.mcpGrant) {
     return pending(id, 'no MCP bridge token or grant was given', [
       'Re-consent the MCP client and pass --mcp-grant <grant id> with --bridge-token (CONTROL_MCP_BRIDGE_TOKEN).',
-      'Pass --mcp-provider, --mcp-account and --mcp-capability for one granted service.',
-    ]);
-  }
-  if (!options.mcpProvider || !options.mcpCapability || !options.mcpAccount) {
-    return pending(id, 'no granted MCP service was named', [
-      'Pass --mcp-provider, --mcp-account and --mcp-capability from the grant.',
     ]);
   }
   try {
@@ -532,22 +525,31 @@ export async function mcpTools(options, deps = {}) {
     if (active.status !== 200 || parseJsonBody(active)?.active !== true) {
       return fail(id, 'grant ' + options.mcpGrant + ' is not active (' + active.status + ')');
     }
-    const invoke = (capability) =>
+    const invoke = (tool, input) =>
       api(options, '/mcp-access/invoke', {
         method: 'POST',
         headers: { ...authorization, 'content-type': 'application/json' },
-        body: {
-          grantId: options.mcpGrant,
-          tool: 'inventory',
-          input: {
-            capability,
-            provider: options.mcpProvider,
-            account: options.mcpAccount,
-          },
-        },
+        body: { grantId: options.mcpGrant, tool, input },
         exchange: deps.exchange,
       });
-    const allowed = await invoke(options.mcpCapability);
+    const listed = await invoke('providers', {});
+    const services = parseJsonBody(listed);
+    if (listed.status !== 200 || !Array.isArray(services)) {
+      return fail(id, 'the grant did not list its services (' + listed.status + ')');
+    }
+    if (services.length === 0) {
+      return fail(id, 'grant ' + options.mcpGrant + ' lists no services');
+    }
+    const summary = services.length + ' service(s) listed for the grant';
+    if (!options.mcpProvider || !options.mcpCapability || !options.mcpAccount) {
+      return pass(id, summary, { grantId: options.mcpGrant, services: services.length });
+    }
+    const scoped = {
+      capability: options.mcpCapability,
+      provider: options.mcpProvider,
+      account: options.mcpAccount,
+    };
+    const allowed = await invoke('inventory', scoped);
     if (allowed.status === 403) {
       return fail(id, 'the grant does not cover the named service');
     }
@@ -555,23 +557,27 @@ export async function mcpTools(options, deps = {}) {
       return fail(id, 'the granted inventory call answered ' + allowed.status);
     }
     if (options.mcpDeniedCapability) {
-      const denied = await invoke(options.mcpDeniedCapability);
+      const denied = await invoke('inventory', {
+        ...scoped,
+        capability: options.mcpDeniedCapability,
+      });
       if (denied.status === 200) {
         return fail(id, 'the grant reached ' + options.mcpDeniedCapability + ' outside its scopes');
       }
       return pass(
         id,
-        'grant ' +
-          options.mcpGrant +
-          ' served ' +
+        summary +
+          '; ' +
           options.mcpCapability +
-          ' and refused ' +
-          options.mcpDeniedCapability,
-        { grantId: options.mcpGrant, refusedStatus: denied.status },
+          ' served and ' +
+          options.mcpDeniedCapability +
+          ' refused',
+        { grantId: options.mcpGrant, services: services.length, refusedStatus: denied.status },
       );
     }
-    return pass(id, 'grant ' + options.mcpGrant + ' served ' + options.mcpCapability, {
+    return pass(id, summary + '; ' + options.mcpCapability + ' served', {
       grantId: options.mcpGrant,
+      services: services.length,
     });
   } catch (error) {
     return fail(id, error instanceof Error ? error.message : String(error));
