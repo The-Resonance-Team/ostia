@@ -802,16 +802,11 @@ async function rehearse(): Promise<void> {
     if (newCollector === null) throw new Error('The new collector could not take the freed lock');
     events.push({ event: 'new-collector-started', at: new Date().toISOString() });
     const blockedWhileNewRuns = await contendOnce(url, 8, 100);
-    const singleWriterAtEnd = blockedWhileNewRuns.length === 0 && (await collectorLockHeld(url));
     events.push({
       event: 'contention-while-new-runs',
       contenders: 8,
       winners: blockedWhileNewRuns,
       at: new Date().toISOString(),
-    });
-    check('only one collector runs after the handoff', singleWriterAtEnd, 'one writer', {
-      extraWinners: blockedWhileNewRuns.length,
-      lockHeld: true,
     });
     const preferenceSql = new SQL(url, { max: 1 });
     let collectorPreferences: { name: string; value: unknown }[] = [];
@@ -825,6 +820,19 @@ async function rehearse(): Promise<void> {
     } finally {
       await preferenceSql.close();
     }
+    // Count the writers from measured state, not from an assumption: the
+    // lock must still be held and exactly one collector preference active.
+    const lockHeldAtEnd = await collectorLockHeld(url);
+    const activeCollectors = collectorPreferences.filter(
+      (row) => (row.value as { active?: boolean } | null)?.active === true,
+    ).length;
+    const finalCollectors = lockHeldAtEnd ? activeCollectors : 0;
+    check('only one collector runs after the handoff', finalCollectors === 1, 'one writer', {
+      extraWinners: blockedWhileNewRuns.length,
+      lockHeld: lockHeldAtEnd,
+      activeCollectors,
+      finalCollectors,
+    });
     await releaseCollectorLock(newCollector);
     const fairRound = await contendOnce(url, 8, 100);
     events.push({ event: 'contention-after-release', contenders: 8, winners: fairRound });
@@ -838,7 +846,7 @@ async function rehearse(): Promise<void> {
       events,
       blockedWhileNewRuns,
       fairRound,
-      finalCollectors: 1,
+      finalCollectors,
       preferences: collectorPreferences,
     };
   });

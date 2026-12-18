@@ -44,9 +44,10 @@ Two environments are possible:
 | PostgreSQL   | 17 reachable at `127.0.0.1:5433`, role `ostia` with CREATEDB, database `ostia_test` |
 | Client tools | `pg_dump` and `pg_restore` matching the server major version                        |
 
-The connection URL defaults to `postgres://ostia@127.0.0.1:5433/ostia_test`;
-override it with `REHEARSAL_ADMIN_URL`. The password comes from the local
-environment (`PGPASSWORD` or `~/.pgpass`), never from a file in the repository.
+The connection URL defaults to `postgres://ostia:ostia@127.0.0.1:5433/ostia_test`
+(the local development role, never a real credential); override it with
+`REHEARSAL_ADMIN_URL`. A real deployment takes its password from the secret
+store, never from a file in the repository.
 
 ### Run it
 

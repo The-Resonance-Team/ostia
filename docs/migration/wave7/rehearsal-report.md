@@ -39,7 +39,11 @@ spike measured a 217 MB logical restore in 5.713 s as a scale reference.
 ## Snapshot
 
 Produced by the real Wave 7.1 exporter from the Wave 0 D1 fixture plus the
-CONTROL_DATA_DIR fixture.
+CONTROL_DATA_DIR fixture. The fixture carries 4 local files; the exporter also
+lists 4 known Control files as missing (`control-records.sqlite`,
+`credential-checks.key`, `decisions.sqlite`, `observations.sqlite`) because the
+committed Wave 0 fixture is a redacted subset - they are absent by design, not
+skipped silently.
 
 | Namespace       | Units  | Records | Bytes     | Checksum                                                                  |
 | --------------- | ------ | ------- | --------- | ------------------------------------------------------------------------- |
@@ -91,6 +95,10 @@ import 1 versus restore both differ in zero tables.
 
 Every other table is empty. `mcp_oauth_grants`, `flow_keys` and
 `cloudflare_r2_keys` are empty by design (no self-grant, native R2 key reviewed).
+The checksums cover each row's full text, so they include generated UUIDs and
+timestamps: they identify this run and do not reproduce across runs. The
+reproducible values are the snapshot content checksum above and the zero drift
+between the compared states; the row counts are stable.
 
 ### Ledger dispositions
 
