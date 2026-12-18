@@ -1,7 +1,9 @@
 import type { SqlDatabase } from '../database';
 import type { PlatformConfig } from '../platform-config';
+import type { BetaAdmission } from '../beta/beta-admission';
 import type { WorkspaceStore } from '../workspaces/workspace-store';
 import type { ExternalIdentity, IdentityProvider } from './identity-provider';
+import { BetaAccessRequiredError } from '../beta/beta-admission';
 import { MembershipRequiredError, UnauthenticatedError } from './ingress';
 import { hasControlCharacters, parseReturnTo } from './redirect';
 import type { SessionStore } from './session-store';
@@ -12,6 +14,7 @@ export type AuthServiceDependencies = {
   readonly workspaces: WorkspaceStore;
   readonly sessions: SessionStore;
   readonly identityProvider: IdentityProvider;
+  readonly beta: BetaAdmission;
   readonly config: PlatformConfig;
 };
 
@@ -35,8 +38,10 @@ export class AuthService {
   async beginSignIn(input: {
     returnTo?: unknown;
     emailHint?: string;
+    invite?: string;
   }): Promise<{ identityToken: string; authorizationUrl: string }> {
-    const { config, sessions, identityProvider } = this.deps;
+    const { config, sessions, identityProvider, beta } = this.deps;
+    const invite = input.invite ? await beta.inviteForSignIn(input.invite) : undefined;
     const target = parseReturnTo(input.returnTo, config.baseDomain);
     const returnTo =
       target === undefined
@@ -48,11 +53,12 @@ export class AuthService {
     const { token } = await sessions.createIdentitySession({
       state,
       returnTo,
+      ...(invite ? { inviteId: invite.id } : {}),
       ttlSeconds: config.identitySessionTtlSeconds,
     });
     const authorizationUrl = identityProvider.authorizationUrl({
       state,
-      hint: input.emailHint,
+      hint: input.emailHint ?? invite?.email,
     });
     return { identityToken: token, authorizationUrl };
   }
@@ -73,12 +79,24 @@ export class AuthService {
       throw new UnauthenticatedError('The sign-in state does not match');
     }
     const identity: ExternalIdentity = await identityProvider.exchange({ code: input.code });
-    const users = await db.query<{ id: string }>(
-      'SELECT id FROM users WHERE identity_issuer = $1 AND identity_subject = $2',
+    const users = await db.query<{ id: string; deleted_at: unknown }>(
+      'SELECT id, deleted_at FROM users WHERE identity_issuer = $1 AND identity_subject = $2',
       [identity.issuer, identity.subject],
     );
-    const userId = users[0]?.id;
-    if (!userId) throw new UnauthenticatedError('No Workspace user matches that identity');
+    let userId = users[0]?.id;
+    if (users[0]?.deleted_at) {
+      throw new UnauthenticatedError('This account is deleted');
+    }
+    if (!userId) {
+      // Beta is invite-only: an unknown identity needs the invite named by the
+      // sign-in link or an open invite for its verified email.
+      const admitted = await this.deps.beta.admitIdentity({
+        identity,
+        ...(identitySession.inviteId ? { inviteId: identitySession.inviteId } : {}),
+      });
+      if (!admitted) throw new BetaAccessRequiredError();
+      userId = admitted.userId;
+    }
     const target = await this.targetWorkspace(userId, identitySession.returnTo);
     const handoff = await sessions.createHandoffCode({
       workspaceId: target.workspaceId,

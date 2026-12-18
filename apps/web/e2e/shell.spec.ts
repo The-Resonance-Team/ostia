@@ -4,6 +4,19 @@ const API = 'http://127.0.0.1:3001';
 
 type Handler = (route: Route) => Promise<void> | void;
 
+const accountProfile = {
+  user: {
+    id: 'user-1',
+    email: 'operator@example.test',
+    displayName: 'Operator',
+    createdAt: '2026-12-01T00:00:00.000Z',
+  },
+  workspaces: [
+    { id: 'ws-1', slug: 'alpha', name: 'Alpha', host: 'alpha.ostia.test', role: 'owner' },
+  ],
+  beta: { plan: 'free-beta', admitted: true, retentionDays: 30, exportTtlSeconds: 86400 },
+};
+
 const settings = {
   dataDir: '/tmp/ostia',
   quotaWindow: {
@@ -46,6 +59,7 @@ async function mockApi(page: Page, handlers: Record<string, Handler> = {}) {
     '/settings': settings,
     '/adapter-surfaces': [],
     '/credential-verifications': [],
+    '/account': accountProfile,
   };
   await page.route(API + '/**', async (route) => {
     const { pathname } = new URL(route.request().url());
@@ -74,6 +88,19 @@ const cloudflare = {
   state: 'config-only',
   detail: 'Configuration only: no live adapter registered',
 };
+
+test('the free beta card and the account data settings render', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 3, name: /Free beta/ })).toBeVisible();
+  await expect(page.getByText('Invite only', { exact: true })).toBeVisible();
+  await expect(page.getByText('Fair-use limits', { exact: true })).toBeVisible();
+
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { name: 'Account data' })).toBeVisible();
+  await expect(page.getByText('operator@example.test', { exact: true })).toBeVisible();
+  await expect(page.getByText('30 days', { exact: false })).toBeVisible();
+});
 
 test('the shell renders identity, navigation and the overview', async ({ page }) => {
   await mockApi(page);

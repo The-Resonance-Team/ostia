@@ -78,7 +78,7 @@ export class WorkspaceStore {
            FROM workspace_memberships m
            JOIN workspaces w ON w.id = m.workspace_id
            JOIN workspace_domains d ON d.workspace_id = w.id AND d.kind = 'subdomain'
-          WHERE m.user_id = $1
+          WHERE m.user_id = $1 AND w.deleted_at IS NULL
           ORDER BY m.created_at, w.id
           LIMIT 1`,
         [userId],
@@ -179,7 +179,7 @@ export class WorkspaceStore {
       `SELECT d.workspace_id, w.slug
          FROM workspace_domains d
          JOIN workspaces w ON w.id = d.workspace_id
-        WHERE d.host = $1`,
+        WHERE d.host = $1 AND w.deleted_at IS NULL`,
       [host],
     );
     const row = rows[0];
@@ -199,6 +199,23 @@ export class WorkspaceStore {
     });
   }
 
+  /**
+   * Number of members in one Workspace.
+   *
+   * Runs under the Workspace's row-level security context: a bare count on the
+   * connection would read zero rows for the non-owner serving role, because
+   * workspace_memberships is FORCE ROW LEVEL SECURITY (0003).
+   */
+  async memberCount(workspaceId: string): Promise<number> {
+    return await this.db.withWorkspace(workspaceId, async (db) => {
+      const rows = await db.query<{ members: unknown }>(
+        'SELECT count(*) AS members FROM workspace_memberships WHERE workspace_id = $1',
+        [workspaceId],
+      );
+      return Number(rows[0]?.members ?? 0);
+    });
+  }
+
   /** Every Workspace the user belongs to, through the app.user_id policy. */
   async listForUser(userId: string): Promise<OnboardedWorkspace[]> {
     return await this.db.transaction(async (db) => {
@@ -208,7 +225,7 @@ export class WorkspaceStore {
            FROM workspace_memberships m
            JOIN workspaces w ON w.id = m.workspace_id
            JOIN workspace_domains d ON d.workspace_id = w.id AND d.kind = 'subdomain'
-          WHERE m.user_id = $1
+          WHERE m.user_id = $1 AND w.deleted_at IS NULL
           ORDER BY m.created_at, w.id`,
         [userId],
       );

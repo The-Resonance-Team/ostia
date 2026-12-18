@@ -122,19 +122,22 @@ only host, Workspace id and kind.
 
 ## Configuration
 
-| Variable                     | Meaning                                               | Default                  |
-| ---------------------------- | ----------------------------------------------------- | ------------------------ |
-| `DATABASE_URL`               | PostgreSQL connection                                 | required                 |
-| `OSTIA_BASE_DOMAIN`          | the one accepted domain suffix (apex)                 | empty: no tenant routing |
-| `OSTIA_PUBLIC_SCHEME`        | scheme of cross-host redirects                        | `https`                  |
-| `OSTIA_TRUST_PROXY`          | trust `X-Forwarded-Host`                              | off                      |
-| `OSTIA_SECURE_COOKIES`       | add `Secure` to cookies (`0` disables for plain HTTP) | on                       |
-| `OSTIA_SESSION_TTL_SECONDS`  | tenant session lifetime                               | 43200                    |
-| `OSTIA_IDENTITY_TTL_SECONDS` | apex sign-in lifetime                                 | 600                      |
-| `OSTIA_HANDOFF_TTL_SECONDS`  | handoff code lifetime                                 | 60                       |
-| `OSTIA_KMS_KEYS`             | JSON key version map                                  | none: fail closed        |
-| `OSTIA_KMS_ACTIVE_KEY`       | active key version                                    | none                     |
-| `OSTIA_AUTH_FIXTURE`         | expose the fixture identity provider (`1`)            | off                      |
+| Variable                       | Meaning                                               | Default                  |
+| ------------------------------ | ----------------------------------------------------- | ------------------------ |
+| `DATABASE_URL`                 | PostgreSQL connection                                 | required                 |
+| `OSTIA_BASE_DOMAIN`            | the one accepted domain suffix (apex)                 | empty: no tenant routing |
+| `OSTIA_PUBLIC_SCHEME`          | scheme of cross-host redirects                        | `https`                  |
+| `OSTIA_TRUST_PROXY`            | trust `X-Forwarded-Host`                              | off                      |
+| `OSTIA_SECURE_COOKIES`         | add `Secure` to cookies (`0` disables for plain HTTP) | on                       |
+| `OSTIA_SESSION_TTL_SECONDS`    | tenant session lifetime                               | 43200                    |
+| `OSTIA_IDENTITY_TTL_SECONDS`   | apex sign-in lifetime                                 | 600                      |
+| `OSTIA_HANDOFF_TTL_SECONDS`    | handoff code lifetime                                 | 60                       |
+| `OSTIA_KMS_KEYS`               | JSON key version map                                  | none: fail closed        |
+| `OSTIA_KMS_ACTIVE_KEY`         | active key version                                    | none                     |
+| `OSTIA_AUTH_FIXTURE`           | expose the fixture identity provider (`1`)            | off                      |
+| `OSTIA_BETA_ADMIN_TOKEN`       | bearer token of the beta administration surface       | empty: disabled          |
+| `OSTIA_ACCOUNT_RETENTION_DAYS` | restorable window after an account deletion           | 30                       |
+| `OSTIA_EXPORT_TTL_SECONDS`     | download window of an account export                  | 86400                    |
 
 ## Deferred to 2.2 and 2.3
 

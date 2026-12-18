@@ -15,6 +15,7 @@ import {
   fetchQuotas,
   fetchRoutingReadiness,
 } from '@/lib/control-api';
+import { BetaNotice } from '@/features/beta/beta-notice';
 import { NeedsAttention } from './components/attention';
 import { RecentDecisions } from './components/recent-decisions';
 import { ServicesTable } from './components/services-table';
@@ -131,6 +132,7 @@ export function Dashboard() {
           proxy={proxyStatus}
           proxyPending={proxy.resource.status === 'loading'}
         />
+        <BetaNotice />
         {setup ? (
           <SetupPanel />
         ) : (

@@ -40,11 +40,13 @@ export class AuthController {
   async signIn(
     @Query('returnTo') returnTo: string | undefined,
     @Query('email') email: string | undefined,
+    @Query('invite') invite: string | undefined,
     @Res() response: Response,
   ): Promise<void> {
     const { identityToken, authorizationUrl } = await this.auth.beginSignIn({
       returnTo,
       emailHint: email,
+      ...(invite ? { invite } : {}),
     });
     response.setHeader(
       'Set-Cookie',

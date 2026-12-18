@@ -1,6 +1,8 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
+  HttpStatus,
   HttpException,
   InternalServerErrorException,
   NotFoundException,
@@ -14,6 +16,19 @@ import {
 } from '../credentials/credential-store';
 import { CredentialDecryptionError } from '../credentials/envelope';
 import { KeyUnavailableError } from '../credentials/keyring';
+import {
+  BetaAccessRequiredError,
+  BetaAdminDisabledError,
+  BetaInviteExistsError,
+  BetaInviteInvalidError,
+} from '../beta/beta-admission';
+import { AbuseLimitExceededError } from '../abuse/abuse-limiter';
+import {
+  AccountDeletionBlockedError,
+  AccountNotMemberError,
+  ExportNotFoundError,
+  WorkspaceUnavailableError,
+} from '../account/account-data';
 import { InvalidHostError } from '../workspaces/host';
 import { InvalidSlugError, ReservedSlugError, SlugTakenError } from '../workspaces/slug';
 import { IdentityEmailConflictError } from '../workspaces/workspace-store';
@@ -44,6 +59,25 @@ export function toHttpError(error: unknown): HttpException {
     return new BadRequestException(error.message);
   }
   if (error instanceof IdentityEmailConflictError) return new BadRequestException(error.message);
+  if (error instanceof BetaInviteInvalidError) return new BadRequestException(error.message);
+  if (error instanceof BetaInviteExistsError) return new ConflictException(error.message);
+  if (error instanceof BetaAccessRequiredError) return new ForbiddenException(error.message);
+  if (error instanceof BetaAdminDisabledError) return new NotFoundException(error.message);
+  if (error instanceof AccountNotMemberError) return new ForbiddenException(error.message);
+  if (error instanceof WorkspaceUnavailableError) return new ConflictException(error.message);
+  if (error instanceof ExportNotFoundError) return new NotFoundException(error.message);
+  if (error instanceof AccountDeletionBlockedError) return new ConflictException(error.message);
+  if (error instanceof AbuseLimitExceededError) {
+    return new HttpException(
+      {
+        statusCode: HttpStatus.TOO_MANY_REQUESTS,
+        message: error.message,
+        retryAfterSeconds: error.retryAfterSeconds,
+        operation: error.operation,
+      },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+  }
   if (error instanceof UnknownWorkspaceHostError) return new NotFoundException('Unknown Workspace');
   if (error instanceof UnauthenticatedError || error instanceof InvalidIdentityAssertionError) {
     return new UnauthorizedException(error.message);

@@ -1,7 +1,12 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { AbuseLimiter } from '../abuse/abuse-limiter';
+import { RequestAdmission } from '../abuse/request-admission';
+import { AccountData } from '../account/account-data';
 import { AuditLog } from '../audit/audit-log';
 import { AuditOutbox } from '../audit/audit-outbox';
+import { BetaAdminGuard } from '../beta/beta-admin.guard';
+import { BetaAdmission } from '../beta/beta-admission';
 import { FlowCatalog } from '../flows/flow-catalog';
 import { FlowKeys } from '../flows/flow-keys';
 import { JobQueue } from '../jobs/job-queue';
@@ -22,7 +27,9 @@ import { PlatformIngressMiddleware } from '../identity/platform-ingress.middlewa
 import { PrincipalStore } from '../identity/principal-store';
 import { RequestContext } from '../identity/request-context';
 import { SessionStore } from '../identity/session-store';
+import { AccountController } from './account.controller';
 import { AuthController } from './auth.controller';
+import { BetaController } from './beta.controller';
 import { CredentialsController } from './credentials.controller';
 import { PlatformController } from './platform.controller';
 import { platformConfigFromEnv, type PlatformConfig } from '../platform-config';
@@ -114,16 +121,58 @@ export class PlatformModule {
           inject: [SqlDatabase, AuditLog],
         },
         {
+          provide: BetaAdmission,
+          useFactory: (db: SqlDatabase, workspaces: WorkspaceStore, cfg: PlatformConfig) =>
+            new BetaAdmission(db, workspaces, cfg),
+          inject: [SqlDatabase, WorkspaceStore, PLATFORM_CONFIG],
+        },
+        {
+          provide: AbuseLimiter,
+          useFactory: (db: SqlDatabase) => new AbuseLimiter(db),
+          inject: [SqlDatabase],
+        },
+        {
+          provide: RequestAdmission,
+          useFactory: (abuse: AbuseLimiter, quota: QuotaAdmission) =>
+            new RequestAdmission(abuse, quota),
+          inject: [AbuseLimiter, QuotaAdmission],
+        },
+        {
+          provide: AccountData,
+          useFactory: (
+            db: SqlDatabase,
+            workspaces: WorkspaceStore,
+            audit: AuditLog,
+            cfg: PlatformConfig,
+          ) => new AccountData(db, workspaces, audit, cfg),
+          inject: [SqlDatabase, WorkspaceStore, AuditLog, PLATFORM_CONFIG],
+        },
+        {
           provide: AuthService,
           useFactory: (
             db: SqlDatabase,
             workspaces: WorkspaceStore,
             sessions: SessionStore,
             provider: IdentityProvider,
+            beta: BetaAdmission,
             cfg: PlatformConfig,
           ) =>
-            new AuthService({ db, workspaces, sessions, identityProvider: provider, config: cfg }),
-          inject: [SqlDatabase, WorkspaceStore, SessionStore, IDENTITY_PROVIDER, PLATFORM_CONFIG],
+            new AuthService({
+              db,
+              workspaces,
+              sessions,
+              identityProvider: provider,
+              beta,
+              config: cfg,
+            }),
+          inject: [
+            SqlDatabase,
+            WorkspaceStore,
+            SessionStore,
+            IDENTITY_PROVIDER,
+            BetaAdmission,
+            PLATFORM_CONFIG,
+          ],
         },
         {
           provide: Ingress,
@@ -146,9 +195,16 @@ export class PlatformModule {
         OperatorGuard,
         ApexGuard,
         PrincipalGuard,
+        BetaAdminGuard,
         { provide: APP_FILTER, useClass: PlatformErrorFilter },
       ],
-      controllers: [PlatformController, AuthController, CredentialsController],
+      controllers: [
+        PlatformController,
+        AuthController,
+        CredentialsController,
+        BetaController,
+        AccountController,
+      ],
       exports: [
         PLATFORM_CONFIG,
         SqlDatabase,
@@ -166,6 +222,10 @@ export class PlatformModule {
         FlowKeys,
         QuotaAdmission,
         JobQueue,
+        BetaAdmission,
+        AbuseLimiter,
+        RequestAdmission,
+        AccountData,
         TenantGuard,
         OperatorGuard,
       ],
