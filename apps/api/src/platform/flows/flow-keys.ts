@@ -7,6 +7,27 @@ import { FlowCatalog } from './flow-catalog';
 
 export type FlowKeyStatus = 'active' | 'expired' | 'revoked' | 'rotated';
 
+/** Who issued the live credential behind a key: Control or the Provider. */
+export type KeyIssuer = 'control' | 'provider';
+
+/**
+ * Native revocation progress for a Provider-issued key.
+ *
+ * Control can revoke its record (cross-issuer), but the Provider owns the
+ * credential: `pending` waits for the Provider, `failed` keeps the last error
+ * and a retry time, and `confirmed` is only written after the Provider
+ * confirmed the credential is gone.
+ */
+export type NativeRevocationState = 'not-required' | 'pending' | 'confirmed' | 'failed';
+
+export type NativeRevocation = {
+  readonly state: NativeRevocationState;
+  readonly attempts: number;
+  readonly lastError: string | null;
+  readonly retryAt: string | null;
+  readonly confirmedAt: string | null;
+};
+
 /** One versioned key of one Flow in one Workspace. */
 export type FlowKeyRecord = {
   readonly id: string;
@@ -14,6 +35,8 @@ export type FlowKeyRecord = {
   readonly flowId: string;
   readonly version: number;
   readonly status: FlowKeyStatus;
+  readonly issuer: KeyIssuer;
+  readonly revocation: NativeRevocation;
   readonly issuedAt: string;
   readonly expiresAt: string | null;
   readonly revokedAt: string | null;
@@ -44,12 +67,25 @@ export class KeyNotActiveError extends Error {
   }
 }
 
+export class NativeRevocationNotRequiredError extends Error {
+  constructor(readonly keyId: string) {
+    super(`Flow key ${keyId} has no Provider-issued credential to revoke`);
+    this.name = 'NativeRevocationNotRequiredError';
+  }
+}
+
 type KeyRow = {
   id: string;
   workspace_id: string;
   flow_id: string;
   version: number;
   status: FlowKeyStatus;
+  issuer: KeyIssuer;
+  native_revocation: NativeRevocationState;
+  revocation_attempts: number;
+  revocation_error: string | null;
+  revocation_retry_at: unknown;
+  revocation_confirmed_at: unknown;
   issued_at: unknown;
   expires_at: unknown;
   revoked_at: unknown;
@@ -73,7 +109,8 @@ type OperationInput = {
 };
 
 const KEY_COLUMNS =
-  'id, workspace_id, flow_id, version, status, issued_at, expires_at, revoked_at, rotated_to';
+  'id, workspace_id, flow_id, version, status, issuer, native_revocation, revocation_attempts, ' +
+  'revocation_error, revocation_retry_at, revocation_confirmed_at, issued_at, expires_at, revoked_at, rotated_to';
 
 function flowKey(row: KeyRow): FlowKeyRecord {
   return {
@@ -82,6 +119,14 @@ function flowKey(row: KeyRow): FlowKeyRecord {
     flowId: row.flow_id,
     version: row.version,
     status: row.status,
+    issuer: row.issuer,
+    revocation: {
+      state: row.native_revocation,
+      attempts: row.revocation_attempts,
+      lastError: row.revocation_error,
+      retryAt: asIsoOrNull(row.revocation_retry_at),
+      confirmedAt: asIsoOrNull(row.revocation_confirmed_at),
+    },
     issuedAt: asIso(row.issued_at),
     expiresAt: asIsoOrNull(row.expires_at),
     revokedAt: asIsoOrNull(row.revoked_at),
@@ -126,11 +171,14 @@ export class FlowKeys {
     flowId: string;
     idempotencyKey: string;
     expiresAt?: string;
+    /** Who holds the live credential; Control is the default. */
+    issuer?: KeyIssuer;
     actor: AuditActor;
   }): Promise<{ key: FlowKeyRecord; replayed: boolean }> {
     assertIdempotencyKey(input.idempotencyKey);
     const expiresAt = assertExpiry(input.expiresAt);
-    const request = fingerprint({ operation: 'grant', flowId: input.flowId, expiresAt });
+    const issuer = input.issuer ?? 'control';
+    const request = fingerprint({ operation: 'grant', flowId: input.flowId, expiresAt, issuer });
     return await this.db.withWorkspace(input.workspaceId, async (db) => {
       await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
         'flow.keys:' + input.workspaceId,
@@ -149,9 +197,9 @@ export class FlowKeys {
         keyId: id,
         mutate: async () => {
           await db.query(
-            `INSERT INTO flow_keys (id, workspace_id, flow_id, version, expires_at)
-             VALUES ($1, $2, $3, $4, $5)`,
-            [id, input.workspaceId, input.flowId, version, expiresAt],
+            `INSERT INTO flow_keys (id, workspace_id, flow_id, version, expires_at, issuer)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+            [id, input.workspaceId, input.flowId, version, expiresAt, issuer],
           );
         },
       });
@@ -162,7 +210,7 @@ export class FlowKeys {
         actor: input.actor,
         action: 'flow.key.grant',
         subject: input.flowId,
-        metadata: { keyId: id, version, idempotencyKey: input.idempotencyKey },
+        metadata: { keyId: id, version, issuer, idempotencyKey: input.idempotencyKey },
       });
       return { key: (await this.key(db, input.workspaceId, id))!, replayed: false };
     });
@@ -263,7 +311,13 @@ export class FlowKeys {
         mutate: async () => {
           if (changed)
             await db.query(
-              `UPDATE flow_keys SET status = 'revoked', revoked_at = now() WHERE id = $1`,
+              `UPDATE flow_keys
+                  SET status = 'revoked', revoked_at = now(),
+                      native_revocation = CASE
+                        WHEN issuer = 'provider' AND native_revocation = 'not-required'
+                          THEN 'pending'
+                        ELSE native_revocation END
+                WHERE id = $1`,
               [input.keyId],
             );
         },
@@ -276,7 +330,11 @@ export class FlowKeys {
           actor: input.actor,
           action: 'flow.key.revoke',
           subject: current.flow_id,
-          metadata: { keyId: input.keyId },
+          metadata: {
+            keyId: input.keyId,
+            issuer: current.issuer,
+            nativeRevocation: current.issuer === 'provider' ? 'pending' : 'not-required',
+          },
         });
       }
       return { key: (await this.key(db, input.workspaceId, input.keyId))!, replayed: !changed };
@@ -336,7 +394,11 @@ export class FlowKeys {
       ]);
       const rows = await db.query<KeyRow>(
         `UPDATE flow_keys
-            SET status = 'revoked', revoked_at = now()
+            SET status = 'revoked', revoked_at = now(),
+                native_revocation = CASE
+                  WHEN issuer = 'provider' AND native_revocation = 'not-required'
+                    THEN 'pending'
+                  ELSE native_revocation END
           WHERE workspace_id = $1 AND flow_id = $2 AND status = 'active'
           RETURNING ${KEY_COLUMNS}`,
         [input.workspaceId, input.flowId],
@@ -348,10 +410,117 @@ export class FlowKeys {
           actor: input.actor,
           action: 'flow.key.revoke',
           subject: row.flow_id,
-          metadata: { keyId: row.id, reason: 'flow-retired' },
+          metadata: {
+            keyId: row.id,
+            reason: 'flow-retired',
+            issuer: row.issuer,
+            nativeRevocation: row.issuer === 'provider' ? 'pending' : 'not-required',
+          },
         });
       }
       return { revoked: rows.map(flowKey) };
+    });
+  }
+
+  /**
+   * Records the Provider's answer for a native revocation.
+   *
+   * Control already revoked the key record (possibly across issuers: a
+   * Control actor revoking a Provider-issued key). This method is the only
+   * place that writes `confirmed`, and only after the Provider confirmed;
+   * a failure keeps the error and schedules the retry.
+   */
+  async recordNativeRevocation(input: {
+    workspaceId: string;
+    keyId: string;
+    outcome: 'confirmed' | 'failed';
+    actor: AuditActor;
+    error?: string;
+    retryAt?: string;
+  }): Promise<{ key: FlowKeyRecord; replayed: boolean }> {
+    if (input.error !== undefined && (typeof input.error !== 'string' || input.error.length > 500))
+      throw new Error('A revocation error is at most 500 characters');
+    const requestedRetry =
+      input.retryAt === undefined
+        ? undefined
+        : (() => {
+            const time = Date.parse(input.retryAt);
+            if (!Number.isFinite(time)) throw new Error('Retry time must be a valid timestamp');
+            return new Date(time).toISOString();
+          })();
+    return await this.db.withWorkspace(input.workspaceId, async (db) => {
+      await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        'flow.keys:' + input.workspaceId,
+      ]);
+      const current = await this.lock(db, input.workspaceId, input.keyId);
+      if (!current) throw new FlowKeyNotFoundError(input.keyId);
+      if (current.status !== 'revoked') throw new KeyNotActiveError(input.keyId, current.status);
+      if (current.issuer !== 'provider' || current.native_revocation === 'not-required')
+        throw new NativeRevocationNotRequiredError(input.keyId);
+      if (current.native_revocation === 'confirmed')
+        return { key: flowKey(current), replayed: true };
+
+      if (input.outcome === 'confirmed') {
+        const rows = await db.query<KeyRow>(
+          `UPDATE flow_keys
+              SET native_revocation = 'confirmed', revocation_confirmed_at = now(),
+                  revocation_error = NULL, revocation_retry_at = NULL
+            WHERE id = $1
+            RETURNING ${KEY_COLUMNS}`,
+          [input.keyId],
+        );
+        await this.audit.append(db, {
+          workspaceId: input.workspaceId,
+          eventKey: `flow.key.revocation.confirmed:${input.workspaceId}:${input.keyId}`,
+          actor: input.actor,
+          action: 'flow.key.revocation.confirmed',
+          subject: current.flow_id,
+          metadata: { keyId: input.keyId, attempts: current.revocation_attempts },
+        });
+        return { key: flowKey(rows[0]!), replayed: false };
+      }
+
+      const attempts = current.revocation_attempts + 1;
+      const retryAt =
+        requestedRetry ??
+        new Date(Date.now() + Math.min(60_000 * 2 ** (attempts - 1), 3_600_000)).toISOString();
+      const rows = await db.query<KeyRow>(
+        `UPDATE flow_keys
+            SET native_revocation = 'failed', revocation_attempts = $2,
+                revocation_error = $3, revocation_retry_at = $4
+          WHERE id = $1
+          RETURNING ${KEY_COLUMNS}`,
+        [
+          input.keyId,
+          attempts,
+          input.error ?? 'The Provider did not confirm the revocation',
+          retryAt,
+        ],
+      );
+      await this.audit.append(db, {
+        workspaceId: input.workspaceId,
+        eventKey: `flow.key.revocation.failed:${input.workspaceId}:${input.keyId}:${attempts}`,
+        actor: input.actor,
+        action: 'flow.key.revocation.failed',
+        subject: current.flow_id,
+        metadata: { keyId: input.keyId, attempts, retryAt, error: rows[0]!.revocation_error },
+      });
+      return { key: flowKey(rows[0]!), replayed: false };
+    });
+  }
+
+  /** Provider-issued keys whose native revocation is due for a retry. */
+  async pendingRevocations(workspaceId: string): Promise<FlowKeyRecord[]> {
+    return await this.db.withWorkspace(workspaceId, async (db) => {
+      const rows = await db.query<KeyRow>(
+        `SELECT ${KEY_COLUMNS} FROM flow_keys
+          WHERE workspace_id = $1 AND status = 'revoked'
+            AND native_revocation IN ('pending', 'failed')
+            AND (revocation_retry_at IS NULL OR revocation_retry_at <= now())
+          ORDER BY revocation_retry_at NULLS FIRST, id`,
+        [workspaceId],
+      );
+      return rows.map(flowKey);
     });
   }
 
