@@ -19,11 +19,22 @@ export type PlatformConfig = {
   readonly handoffTtlSeconds: number;
   /** Exposes the fixture identity provider; never enabled in production. */
   readonly authFixture: boolean;
+  /**
+   * Bearer token of the beta administration surface (invite, provision,
+   * purge). Empty disables the surface: the routes answer 404.
+   */
+  readonly betaAdminToken?: string;
+  /** How long a deleted account's data stays restorable before the purge. */
+  readonly accountRetentionDays?: number;
+  /** How long a generated account export can be downloaded. */
+  readonly exportTtlSeconds?: number;
 };
 
 export const DEFAULT_SESSION_TTL_SECONDS = 12 * 60 * 60;
 export const DEFAULT_IDENTITY_TTL_SECONDS = 10 * 60;
 export const DEFAULT_HANDOFF_TTL_SECONDS = 60;
+export const DEFAULT_ACCOUNT_RETENTION_DAYS = 30;
+export const DEFAULT_EXPORT_TTL_SECONDS = 24 * 60 * 60;
 
 export function platformConfigFromEnv(
   env: Record<string, string | undefined> = process.env,
@@ -45,6 +56,12 @@ export function platformConfigFromEnv(
     ),
     handoffTtlSeconds: positiveInt(env.OSTIA_HANDOFF_TTL_SECONDS, DEFAULT_HANDOFF_TTL_SECONDS),
     authFixture: env.OSTIA_AUTH_FIXTURE === '1',
+    betaAdminToken: (env.OSTIA_BETA_ADMIN_TOKEN ?? '').trim(),
+    accountRetentionDays: positiveInt(
+      env.OSTIA_ACCOUNT_RETENTION_DAYS,
+      DEFAULT_ACCOUNT_RETENTION_DAYS,
+    ),
+    exportTtlSeconds: positiveInt(env.OSTIA_EXPORT_TTL_SECONDS, DEFAULT_EXPORT_TTL_SECONDS),
   };
 }
 

@@ -78,7 +78,7 @@ export class WorkspaceStore {
            FROM workspace_memberships m
            JOIN workspaces w ON w.id = m.workspace_id
            JOIN workspace_domains d ON d.workspace_id = w.id AND d.kind = 'subdomain'
-          WHERE m.user_id = $1
+          WHERE m.user_id = $1 AND w.deleted_at IS NULL
           ORDER BY m.created_at, w.id
           LIMIT 1`,
         [userId],
@@ -179,7 +179,7 @@ export class WorkspaceStore {
       `SELECT d.workspace_id, w.slug
          FROM workspace_domains d
          JOIN workspaces w ON w.id = d.workspace_id
-        WHERE d.host = $1`,
+        WHERE d.host = $1 AND w.deleted_at IS NULL`,
       [host],
     );
     const row = rows[0];
@@ -208,7 +208,7 @@ export class WorkspaceStore {
            FROM workspace_memberships m
            JOIN workspaces w ON w.id = m.workspace_id
            JOIN workspace_domains d ON d.workspace_id = w.id AND d.kind = 'subdomain'
-          WHERE m.user_id = $1
+          WHERE m.user_id = $1 AND w.deleted_at IS NULL
           ORDER BY m.created_at, w.id`,
         [userId],
       );

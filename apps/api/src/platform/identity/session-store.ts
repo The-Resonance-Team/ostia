@@ -6,6 +6,8 @@ export type IdentitySessionRecord = {
   readonly id: string;
   readonly returnTo?: string;
   readonly stateHash: string;
+  /** The beta invite that started this sign-in, when it did. */
+  readonly inviteId?: string;
 };
 
 export type SessionRecord = {
@@ -19,6 +21,7 @@ type IdentityRow = {
   id: string;
   return_to: string | null;
   state_hash: string;
+  invite_id: string | null;
 };
 type SessionRow = { id: string; user_id: string; workspace_id: string; host: string };
 
@@ -36,27 +39,40 @@ export class SessionStore {
   async createIdentitySession(input: {
     state: string;
     returnTo?: string;
+    inviteId?: string;
     ttlSeconds: number;
   }): Promise<{ id: string; token: string }> {
     const id = randomUUID();
     const token = newOpaqueToken('ostia_id_');
     await this.db.query(
-      `INSERT INTO identity_sessions (id, token_hash, state_hash, return_to, expires_at)
-       VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5))`,
-      [id, hashToken(token), hashToken(input.state), input.returnTo ?? null, input.ttlSeconds],
+      `INSERT INTO identity_sessions (id, token_hash, state_hash, return_to, invite_id, expires_at)
+       VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6))`,
+      [
+        id,
+        hashToken(token),
+        hashToken(input.state),
+        input.returnTo ?? null,
+        input.inviteId ?? null,
+        input.ttlSeconds,
+      ],
     );
     return { id, token };
   }
 
   async findIdentitySession(token: string): Promise<IdentitySessionRecord | undefined> {
     const rows = await this.db.query<IdentityRow>(
-      `SELECT id, return_to, state_hash FROM identity_sessions
+      `SELECT id, return_to, state_hash, invite_id FROM identity_sessions
         WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now()`,
       [hashToken(token)],
     );
     const row = rows[0];
     return row
-      ? { id: row.id, returnTo: row.return_to ?? undefined, stateHash: row.state_hash }
+      ? {
+          id: row.id,
+          returnTo: row.return_to ?? undefined,
+          stateHash: row.state_hash,
+          inviteId: row.invite_id ?? undefined,
+        }
       : undefined;
   }
 
