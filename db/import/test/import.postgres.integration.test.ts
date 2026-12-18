@@ -21,14 +21,18 @@ const baseUrl = process.env.TEST_DATABASE_URL;
 describe.skipIf(!baseUrl)('Wave 7.2 import against PostgreSQL', () => {
   const opened: { sql: SQL; name: string }[] = [];
 
+  // Dropping nine throwaway databases is slower than the default hook budget on
+  // a busy CI runner, so give cleanup room and drop them in parallel.
   afterAll(async () => {
-    for (const { sql, name } of opened) {
-      await sql.close();
-      const admin = new SQL(baseUrl as string, { max: 2 });
-      await admin.unsafe('DROP DATABASE IF EXISTS "' + name + '" WITH (FORCE)');
-      await admin.close();
-    }
-  });
+    await Promise.all(
+      opened.map(async ({ sql, name }) => {
+        await sql.close();
+        const admin = new SQL(baseUrl as string, { max: 2 });
+        await admin.unsafe('DROP DATABASE IF EXISTS "' + name + '" WITH (FORCE)');
+        await admin.close();
+      }),
+    );
+  }, 30_000);
 
   async function database(): Promise<{ url: string; sql: SQL }> {
     const name = 'ostia_import_' + process.pid + '_' + Math.random().toString(36).slice(2, 10);
