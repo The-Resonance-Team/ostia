@@ -38,8 +38,8 @@ reconnect.
 
 ## Evidence
 
-- `bun test test/import.test.ts`: 11 tests over snapshot verification,
-  quarantine, wrong key and mapping.
+- `bun test test/import.test.ts`: 12 tests over snapshot verification,
+  quarantine, wrong key, rejected-snapshot cleanup and mapping.
 - `TEST_DATABASE_URL=... bun run test:integration`: 11 tests over a throwaway
   PostgreSQL database - duplicate import, missing parent, legacy default,
   wrong source key, partial checkpoint, retry, tampered partition, reconnect
