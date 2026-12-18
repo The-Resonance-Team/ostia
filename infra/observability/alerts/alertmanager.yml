@@ -1,0 +1,31 @@
+# Alert routing for the Ostia beta.
+#
+# Rules carry an owner label; this route sends each owner to its receiver.
+# The webhook URLs are placeholders under .invalid: the real contact point is
+# configured per environment on the host (or in the GitHub environment
+# secrets), never committed. See docs/runbooks/observability.md.
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: platform-oncall
+  group_by: ['alertname', 'environment', 'service']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: ['owner="release-owner"']
+      receiver: release-owner
+      repeat_interval: 12h
+    - matchers: ['owner="platform-oncall"']
+      receiver: platform-oncall
+
+receivers:
+  - name: platform-oncall
+    webhook_configs:
+      - url: 'https://alerts.platform.example.invalid/ostia-platform'
+        send_resolved: true
+  - name: release-owner
+    webhook_configs:
+      - url: 'https://alerts.release.example.invalid/ostia-release'
+        send_resolved: true
