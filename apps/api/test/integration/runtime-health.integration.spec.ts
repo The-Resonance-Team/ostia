@@ -2,20 +2,24 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { createApp } from '../../src/bootstrap';
+import { useTempDataDir } from '../temp-data-dir';
 
 const databaseConfigured = Boolean(process.env.DATABASE_URL);
 
 describe('runtime endpoints over HTTP', () => {
   let app: INestApplication;
+  let temp: ReturnType<typeof useTempDataDir>;
 
   beforeAll(async () => {
     // The production bootstrap, not a hand-built test module.
+    temp = useTempDataDir();
     app = await createApp();
     await app.init();
   });
 
   afterAll(async () => {
     await app.close();
+    temp.restore();
   });
 
   test('GET /health is the liveness answer', async () => {

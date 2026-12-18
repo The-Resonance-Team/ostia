@@ -46,6 +46,39 @@ const RENAMES = [
   ['/etc/control/', '/etc/ostia/', 'control/api/'],
   // Tooling scripts keep their Hub-relative import of the API sources.
   ['../api/src/', '../../apps/api/src/', 'control/scripts/'],
+  // The Ostia toolchain enables verbatimModuleSyntax and uses the shared
+  // contracts package, so these ported files need their types named.
+  [
+    "import {\n  CanActivate,\n  ExecutionContext,\n  HttpException,\n  HttpStatus,\n  Injectable,\n  SetMetadata,\n} from '@nestjs/common';",
+    "import type { CanActivate, ExecutionContext } from '@nestjs/common';\nimport { HttpException, HttpStatus, Injectable, SetMetadata } from '@nestjs/common';",
+    'control/api/src/quotas/free-allowance.guard.ts',
+  ],
+  [
+    "if (body?.error === 'no_documentation_found')",
+    "if ((body as { error?: string } | null)?.error === 'no_documentation_found')",
+    'control/api/src/capabilities/ai/context7-ai.adapter.ts',
+  ],
+  [
+    'const page: WorkRequestErrorPage = await response.json().catch(() => ({}));',
+    'const page = (await response.json().catch(() => ({}))) as WorkRequestErrorPage;',
+    'control/api/src/capabilities/database/oracle-cloud-databases.adapter.ts',
+  ],
+  [
+    'const receipt = response.ok ? await response.json().catch(() => null) : null;',
+    'const receipt = (response.ok ? await response.json().catch(() => null) : null) as {\n    channel_id?: string;\n  } | null;',
+    'control/api/src/quotas/drift-forum.ts',
+  ],
+  // MCP access reads the narrow Credential port, not the adapter registry.
+  [
+    "import { CredentialAdapters } from '../credentials/credential-adapters';",
+    "import { CredentialAccess } from '../credentials/credential-access';",
+    'control/api/src/mcp-access/mcp-access.controller.ts',
+  ],
+  [
+    'private readonly credentials: CredentialAdapters,',
+    'private readonly credentials: CredentialAccess,',
+    'control/api/src/mcp-access/mcp-access.controller.ts',
+  ],
 ];
 
 // Hub-internal endpoints are removed from the public snapshot: machine

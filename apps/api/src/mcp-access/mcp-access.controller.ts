@@ -21,7 +21,7 @@ import type {
   ProviderName,
 } from '@ostia/contracts';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { CredentialAdapters } from '../credentials/credential-adapters';
+import { CredentialAccess } from '../credentials/credential-access';
 import { FlowPolicy, MCP_FLOW } from '../flows/flow-policy';
 import { isAccountName } from '../credentials/credentials';
 import { ControlRecords } from '../operations/control-records';
@@ -40,7 +40,7 @@ function accessLevel(value: unknown): value is McpAccessLevel {
 export class McpAccessController {
   constructor(
     private readonly records: ControlRecords,
-    private readonly credentials: CredentialAdapters,
+    private readonly credentials: CredentialAccess,
     private readonly adapters: CapabilityAdapterRegistry,
     private readonly router: Router,
     private readonly policy: FlowPolicy,

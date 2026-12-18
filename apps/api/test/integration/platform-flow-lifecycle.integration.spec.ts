@@ -12,6 +12,7 @@ import {
   FlowKeys,
   KeyIdempotencyConflictError,
   KeyNotActiveError,
+  NativeRevocationNotRequiredError,
 } from '../../src/platform/flows/flow-keys';
 import type { AuditActor } from '../../src/platform/identity/principal';
 import { createTestDatabase, type TestDatabase } from '../support/postgres-platform';
@@ -331,5 +332,125 @@ describe.skipIf(!url)('Flow lifecycle against PostgreSQL', () => {
     ]);
     expect(left.key.id).toBe(right.key.id);
     expect((await keys.list(WORKSPACE, flow)).length).toBe(1);
+  });
+
+  test('a Provider-issued key is revoked across issuers with retry and confirmation', async () => {
+    const flow = 'test.keys.native';
+    await catalog.publish({ version: 6, source: 'catalog: v6', flows: [flow], actor: ACTOR });
+    await catalog.transition({ flowId: flow, to: 'enabled', actor: ACTOR });
+    const granted = await keys.grant({
+      workspaceId: WORKSPACE,
+      flowId: flow,
+      idempotencyKey: 'grant-native-0001',
+      issuer: 'provider',
+      actor: ACTOR,
+    });
+    expect(granted.key).toMatchObject({
+      issuer: 'provider',
+      revocation: { state: 'not-required', attempts: 0, confirmedAt: null },
+    });
+
+    // A Control actor revokes a Provider-issued key: the record is revoked
+    // here, the native credential waits for the Provider's confirmation.
+    const revoked = await keys.revoke({
+      workspaceId: WORKSPACE,
+      keyId: granted.key.id,
+      idempotencyKey: 'revoke-native-0001',
+      actor: ACTOR,
+    });
+    expect(revoked.key).toMatchObject({
+      status: 'revoked',
+      issuer: 'provider',
+      revocation: { state: 'pending' },
+    });
+    expect((await keys.pendingRevocations(WORKSPACE)).map(({ id }) => id)).toContain(
+      granted.key.id,
+    );
+
+    // A failed attempt keeps the error and schedules the retry; it never
+    // reports the credential as gone.
+    const failed = await keys.recordNativeRevocation({
+      workspaceId: WORKSPACE,
+      keyId: granted.key.id,
+      outcome: 'failed',
+      error: 'Cloudflare timed out',
+      retryAt: '2030-01-01T00:00:00.000Z',
+      actor: ACTOR,
+    });
+    expect(failed.key.revocation).toMatchObject({
+      state: 'failed',
+      attempts: 1,
+      lastError: 'Cloudflare timed out',
+      retryAt: '2030-01-01T00:00:00.000Z',
+      confirmedAt: null,
+    });
+    // The retry is not due before its time.
+    expect((await keys.pendingRevocations(WORKSPACE)).map(({ id }) => id)).not.toContain(
+      granted.key.id,
+    );
+
+    const confirmed = await keys.recordNativeRevocation({
+      workspaceId: WORKSPACE,
+      keyId: granted.key.id,
+      outcome: 'confirmed',
+      actor: ACTOR,
+    });
+    expect(confirmed.key.revocation).toMatchObject({
+      state: 'confirmed',
+      attempts: 1,
+      lastError: null,
+      retryAt: null,
+    });
+    expect(confirmed.key.revocation.confirmedAt).toBeString();
+    // Confirmation is terminal: a later answer is a replay, not a new state.
+    expect(
+      await keys.recordNativeRevocation({
+        workspaceId: WORKSPACE,
+        keyId: granted.key.id,
+        outcome: 'failed',
+        actor: ACTOR,
+      }),
+    ).toMatchObject({ replayed: true, key: { revocation: { state: 'confirmed' } } });
+
+    // Retirement queues every live Provider-issued key, not just the record.
+    const second = await keys.grant({
+      workspaceId: WORKSPACE,
+      flowId: flow,
+      idempotencyKey: 'grant-native-0002',
+      issuer: 'provider',
+      actor: ACTOR,
+    });
+    const all = await keys.revokeAllForFlow({
+      workspaceId: WORKSPACE,
+      flowId: flow,
+      actor: ACTOR,
+    });
+    expect(all.revoked.find(({ id }) => id === second.key.id)?.revocation.state).toBe('pending');
+  });
+
+  test('a Control-issued key has no native revocation to confirm', async () => {
+    const flow = 'test.keys.control';
+    await catalog.publish({ version: 7, source: 'catalog: v7', flows: [flow], actor: ACTOR });
+    await catalog.transition({ flowId: flow, to: 'enabled', actor: ACTOR });
+    const granted = await keys.grant({
+      workspaceId: WORKSPACE,
+      flowId: flow,
+      idempotencyKey: 'grant-control-01',
+      actor: ACTOR,
+    });
+    await keys.revoke({
+      workspaceId: WORKSPACE,
+      keyId: granted.key.id,
+      idempotencyKey: 'revoke-control-01',
+      actor: ACTOR,
+    });
+    await expect(
+      keys.recordNativeRevocation({
+        workspaceId: WORKSPACE,
+        keyId: granted.key.id,
+        outcome: 'confirmed',
+        actor: ACTOR,
+      }),
+    ).rejects.toThrow(NativeRevocationNotRequiredError);
   });
 });
