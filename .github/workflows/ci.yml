@@ -113,6 +113,11 @@ jobs:
         env:
           DATABASE_URL: postgres://ostia:ostia@127.0.0.1:5432/ostia_test
         run: bun run migrate
+      - name: State import against PostgreSQL
+        working-directory: db/import
+        env:
+          TEST_DATABASE_URL: postgres://ostia:ostia@127.0.0.1:5432/ostia_test
+        run: bun run test:integration
 
   ui-playwright:
     name: ui-playwright

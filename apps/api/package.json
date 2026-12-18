@@ -21,6 +21,7 @@
     "@nestjs/http-client": "^1.0.0",
     "@nestjs/platform-express": "^12.6.3",
     "@ostia/contracts": "workspace:*",
+    "@ostia/credentials": "workspace:*",
     "ajv": "8.20.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
