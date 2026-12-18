@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { BetaGate } from '../beta/beta-admission';
 import type { Queryable, SqlDatabase } from '../database';
 import { InvalidSlugError, provisionableSlug, SlugTakenError } from './slug';
 
@@ -16,6 +17,11 @@ export type OnboardInput = {
   readonly workspaceName: string;
   /** Explicit slug; the Workspace name is normalized when omitted. */
   readonly slug?: string;
+  /**
+   * Beta admission token. Required while the beta is invite-only unless the
+   * identity's email is a platform admin (admin provisioning).
+   */
+  readonly betaInviteToken?: string;
 };
 
 export type OnboardedWorkspace = {
@@ -58,6 +64,7 @@ export class WorkspaceStore {
   constructor(
     private readonly db: SqlDatabase,
     private readonly baseDomain: string,
+    private readonly beta?: BetaGate,
   ) {}
 
   async onboard(input: OnboardInput): Promise<OnboardedWorkspace> {
@@ -95,6 +102,13 @@ export class WorkspaceStore {
           created: false,
         };
       }
+      // Beta admission runs before the Workspace is created, inside the same
+      // transaction: a refused identity consumes no invite, and the user row
+      // mapUser may have inserted above rolls back with the transaction.
+      const admission = await this.beta?.admit(db, {
+        email: identity.email,
+        inviteToken: input.betaInviteToken,
+      });
       const slug = provisionableSlug(input.slug ?? name);
       const workspaceId = randomUUID();
       const inserted = await db.query<{ id: string }>(
@@ -116,10 +130,21 @@ export class WorkspaceStore {
          VALUES ($1, $2, 'subdomain')`,
         [host, workspaceId],
       );
+      if (admission?.inviteId) await this.beta?.consume(db, admission.inviteId, workspaceId);
       await db.query(
         `INSERT INTO audit_events (workspace_id, actor_kind, actor_id, action, subject, metadata)
          VALUES ($1, 'operator_user', $2, 'workspace.onboard', $3, $4::jsonb)`,
-        [workspaceId, userId, slug, { slug, host }],
+        [
+          workspaceId,
+          userId,
+          slug,
+          {
+            slug,
+            host,
+            admission: admission?.kind ?? 'ungated',
+            ...(admission?.inviteId ? { inviteId: admission.inviteId } : {}),
+          },
+        ],
       );
       return { workspaceId, slug, name, host, userId, role: 'owner' as const, created: true };
     });
@@ -230,6 +255,14 @@ export class WorkspaceStore {
       [workspaceId],
     );
     return rows[0];
+  }
+
+  /** The signed-in user's email, for platform-admin checks. */
+  async emailOf(userId: string): Promise<string | undefined> {
+    const rows = await this.db.query<{ email: string }>('SELECT email FROM users WHERE id = $1', [
+      userId,
+    ]);
+    return rows[0]?.email;
   }
 
   async hostFor(workspaceId: string): Promise<string | undefined> {

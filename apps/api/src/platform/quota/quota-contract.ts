@@ -1,3 +1,5 @@
+import type { AbuseOperation } from '../abuse/abuse-limits';
+
 /**
  * The quota contract shared by every dispatch route.
  *
@@ -122,6 +124,8 @@ export type QuotaAdmissionRequest = {
   readonly attemptId: string;
   /** A pinned route is not exempt from admission; it is only explained. */
   readonly pinned?: boolean;
+  /** Abuse-limit bucket; defaults to the admission operation itself. */
+  readonly operation?: AbuseOperation;
   /** Injectable clock for tests. */
   readonly now?: number;
 };
@@ -130,6 +134,7 @@ export type QuotaAdmissionRequest = {
  * Why an admission was allowed or denied.
  *
  * allowed            - a reservation was created (or replayed for the attempt).
+ * abuse-limit        - the caller or Workspace exceeded its operation budget.
  * missing-evidence   - no snapshot for the identity.
  * stale-evidence     - a snapshot exists but is expired.
  * unit-mismatch      - the snapshot measures a different unit.
@@ -141,6 +146,7 @@ export type QuotaAdmissionRequest = {
  */
 export type AdmissionReason =
   | 'allowed'
+  | 'abuse-limit'
   | 'missing-evidence'
   | 'stale-evidence'
   | 'unit-mismatch'

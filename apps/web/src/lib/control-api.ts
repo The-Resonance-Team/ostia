@@ -18,7 +18,12 @@ import type {
   QuotaObservation,
   RoutingReadiness,
   SystemDiagnostics,
+  AccountDeletionState,
+  AccountExportSummary,
   AccountSummary,
+  BetaInvite,
+  BetaInviteCreated,
+  BetaStatus,
   Capability,
   ControlSettings,
   CredentialVerificationHistory,
@@ -162,6 +167,72 @@ export function fetchCredentialVerifications(signal?: AbortSignal) {
 
 export function fetchSettings(signal?: AbortSignal): Promise<ControlSettings> {
   return request<ControlSettings>('/settings', { signal });
+}
+
+/** `GET /beta`: the free-beta rules, abuse limits, retention and admin flag. */
+export function fetchBetaStatus(signal?: AbortSignal): Promise<BetaStatus> {
+  return request<BetaStatus>('/beta', { signal });
+}
+
+/** `GET /beta/invites`: platform-admin only. */
+export function fetchBetaInvites(signal?: AbortSignal): Promise<BetaInvite[]> {
+  return request<BetaInvite[]>('/beta/invites', { signal });
+}
+
+/** `POST /beta/invites`: the token is in the answer exactly once. */
+export function createBetaInvite(
+  invite: { email: string; role?: BetaInvite['role'] },
+  signal?: AbortSignal,
+): Promise<BetaInviteCreated> {
+  return request<BetaInviteCreated>('/beta/invites', {
+    method: 'POST',
+    body: JSON.stringify(invite),
+    signal,
+  });
+}
+
+export async function revokeBetaInvite(id: string, signal?: AbortSignal): Promise<void> {
+  await request<void>(`/beta/invites/${encodeURIComponent(id)}`, { method: 'DELETE', signal });
+}
+
+/** `GET /workspace/exports`: stored exports that have not expired. */
+export function fetchAccountExports(signal?: AbortSignal): Promise<AccountExportSummary[]> {
+  return request<AccountExportSummary[]>('/workspace/exports', { signal });
+}
+
+/** `POST /workspace/exports`: builds one export document. */
+export function createAccountExport(signal?: AbortSignal): Promise<AccountExportSummary> {
+  return request<AccountExportSummary>('/workspace/exports', { method: 'POST', signal });
+}
+
+/** `GET /workspace/exports/:id`: the stored export document. */
+export function fetchAccountExport(
+  id: string,
+  signal?: AbortSignal,
+): Promise<AccountExportSummary & { formatVersion: 1; document: Record<string, unknown> }> {
+  return request(`/workspace/exports/${encodeURIComponent(id)}`, { signal });
+}
+
+/** `GET /workspace/deletion`: the pending or past deletion, or null. */
+export function fetchAccountDeletion(signal?: AbortSignal): Promise<AccountDeletionState | null> {
+  return request<AccountDeletionState | null>('/workspace/deletion', { signal });
+}
+
+/** `POST /workspace/deletion`: schedules the purge after the retention window. */
+export function requestAccountDeletion(
+  reason?: string,
+  signal?: AbortSignal,
+): Promise<AccountDeletionState> {
+  return request<AccountDeletionState>('/workspace/deletion', {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+    signal,
+  });
+}
+
+/** `DELETE /workspace/deletion`: cancels a pending deletion. */
+export function cancelAccountDeletion(signal?: AbortSignal): Promise<AccountDeletionState> {
+  return request<AccountDeletionState>('/workspace/deletion', { method: 'DELETE', signal });
 }
 
 /** `PUT /settings/credentials`: store one Credential field (empty removes it). */

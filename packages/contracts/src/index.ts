@@ -826,6 +826,7 @@ export type McpAuthorization = {
 };
 
 export * from './aws';
+export * from './beta';
 export * from './azure';
 export * from './cloudflare';
 export * from './context7';

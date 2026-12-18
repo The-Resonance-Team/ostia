@@ -1,6 +1,9 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { AbuseLimiter } from '../abuse/abuse-limits';
+import { AccountData, accountDataConfigFromEnv } from '../account/account-data';
 import { AuditLog } from '../audit/audit-log';
+import { BetaAdmission, betaAdmissionConfigFromEnv } from '../beta/beta-admission';
 import { AuditOutbox } from '../audit/audit-outbox';
 import { FlowCatalog } from '../flows/flow-catalog';
 import { FlowKeys } from '../flows/flow-keys';
@@ -11,7 +14,13 @@ import { CredentialStore } from '../credentials/credential-store';
 import { keyringFromEnvironment, type Keyring } from '../credentials/keyring';
 import { SqlDatabase } from '../database';
 import { AuthService } from '../identity/auth-service';
-import { ApexGuard, OperatorGuard, PrincipalGuard, TenantGuard } from '../identity/guards';
+import {
+  ApexGuard,
+  OperatorGuard,
+  PlatformAdminGuard,
+  PrincipalGuard,
+  TenantGuard,
+} from '../identity/guards';
 import {
   FixtureIdentityProvider,
   UnavailableIdentityProvider,
@@ -22,7 +31,9 @@ import { PlatformIngressMiddleware } from '../identity/platform-ingress.middlewa
 import { PrincipalStore } from '../identity/principal-store';
 import { RequestContext } from '../identity/request-context';
 import { SessionStore } from '../identity/session-store';
+import { AccountDataController } from './account-data.controller';
 import { AuthController } from './auth.controller';
+import { BetaController } from './beta.controller';
 import { CredentialsController } from './credentials.controller';
 import { PlatformController } from './platform.controller';
 import { platformConfigFromEnv, type PlatformConfig } from '../platform-config';
@@ -62,10 +73,22 @@ export class PlatformModule {
         { provide: IDENTITY_PROVIDER, useValue: identityProvider },
         { provide: SqlDatabase, useFactory: () => new SqlDatabase(databaseUrl) },
         {
+          provide: BetaAdmission,
+          useFactory: (db: SqlDatabase) => new BetaAdmission(db, betaAdmissionConfigFromEnv()),
+          inject: [SqlDatabase],
+        },
+        {
+          provide: AccountData,
+          useFactory: (db: SqlDatabase, audit: AuditLog) =>
+            new AccountData(db, audit, accountDataConfigFromEnv()),
+          inject: [SqlDatabase, AuditLog],
+        },
+        { provide: AbuseLimiter, useFactory: () => new AbuseLimiter() },
+        {
           provide: WorkspaceStore,
-          useFactory: (db: SqlDatabase, cfg: PlatformConfig) =>
-            new WorkspaceStore(db, cfg.baseDomain),
-          inject: [SqlDatabase, PLATFORM_CONFIG],
+          useFactory: (db: SqlDatabase, cfg: PlatformConfig, beta: BetaAdmission) =>
+            new WorkspaceStore(db, cfg.baseDomain, beta),
+          inject: [SqlDatabase, PLATFORM_CONFIG, BetaAdmission],
         },
         {
           provide: SessionStore,
@@ -146,9 +169,16 @@ export class PlatformModule {
         OperatorGuard,
         ApexGuard,
         PrincipalGuard,
+        PlatformAdminGuard,
         { provide: APP_FILTER, useClass: PlatformErrorFilter },
       ],
-      controllers: [PlatformController, AuthController, CredentialsController],
+      controllers: [
+        PlatformController,
+        AuthController,
+        CredentialsController,
+        BetaController,
+        AccountDataController,
+      ],
       exports: [
         PLATFORM_CONFIG,
         SqlDatabase,
@@ -166,6 +196,9 @@ export class PlatformModule {
         FlowKeys,
         QuotaAdmission,
         JobQueue,
+        BetaAdmission,
+        AccountData,
+        AbuseLimiter,
         TenantGuard,
         OperatorGuard,
       ],

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { AbuseLimiter } from '../abuse/abuse-limits';
 import { AuditLog } from '../audit/audit-log';
 import type { Queryable, SqlDatabase } from '../database';
 import { asIso, asIsoOrNull, asJson, asNumber } from '../database-values';
@@ -189,6 +190,7 @@ export class QuotaAdmission {
   constructor(
     private readonly db: SqlDatabase,
     private readonly audit: AuditLog,
+    private readonly abuse: AbuseLimiter = new AbuseLimiter(),
   ) {
     this.ledger = new QuotaLedger();
   }
@@ -283,6 +285,33 @@ export class QuotaAdmission {
     return await this.db.withWorkspace(request.workspaceId, async (db) => {
       const existing = await this.admissionRow(db, request.workspaceId, request.attemptId);
       if (existing) return decisionFromRow(existing);
+
+      // Abuse limits run before any quota evidence: the caller's operation
+      // budget is part of the admission decision, and the counter increments
+      // in this same transaction so an allowed request and its budget commit
+      // together. A denial is recorded like any other refusal.
+      const abuse = await this.abuse.check(db, {
+        workspaceId: request.workspaceId,
+        operation: request.operation ?? 'quota.admit',
+        actor,
+        now,
+      });
+      if (!abuse.allowed) {
+        const dimension = abuse.dimension ?? 'workspace';
+        const counter = dimension === 'user' ? abuse.user : abuse.workspace;
+        return await this.deny(db, request, 'abuse-limit', actor, {
+          detail: {
+            abuse: {
+              operation: abuse.operation,
+              dimension,
+              retryAfterSeconds: abuse.retryAfterSeconds,
+              limit: counter.limit,
+              count: counter.count,
+              windowSeconds: counter.windowSeconds,
+            },
+          },
+        });
+      }
 
       const snapshots = await db.query<SnapshotRow>(
         `SELECT ${SNAPSHOT_COLUMNS} FROM quota_snapshots
