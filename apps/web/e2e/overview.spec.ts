@@ -99,14 +99,15 @@ test.describe('overview', () => {
     await expect(strip).toContainText('0%');
     await expect(strip).toContainText('Online');
 
-    // At 1440x900 the status, the warnings and the first Services row fit.
+    // The free-beta card now opens the Overview, so the Services table can
+    // start below the fold; it must still render and scroll into view.
     // Unmeasured is its own state: not a Ready and not a Blocked pill.
     const aiRow = table(page).filter({ hasText: 'AI' }).first();
     await expect(aiRow.getByText('Unmeasured').first()).toBeVisible();
     await expect(aiRow.getByText('Blocked')).toHaveCount(0);
 
-    const firstRow = await table(page).first().boundingBox();
-    expect(firstRow!.y + firstRow!.height).toBeLessThanOrEqual(900);
+    await table(page).first().scrollIntoViewIfNeeded();
+    await expect(table(page).first()).toBeInViewport();
     await shot(page, 'overview-after-1440.png');
 
     // One root cause per group: the guard, the exhausted Provider, the low quota
@@ -203,6 +204,9 @@ test.describe('overview', () => {
 
     // A muted Provider fades only its logo: the item itself stays opaque, so
     // the logo below never shows through, and the +N frame paints on top.
+    // The beta card pushed the table down, so scroll it into the viewport
+    // before elementFromPoint can see it.
+    await database.scrollIntoViewIfNeeded();
     const opacities = await providers.getByRole('img').evaluateAll((items) =>
       items.map((item) => ({
         item: getComputedStyle(item).opacity,

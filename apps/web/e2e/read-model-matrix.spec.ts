@@ -304,10 +304,29 @@ function settings(overrides: Partial<ControlSettings> = {}): ControlSettings {
   };
 }
 
+const accountProfile = {
+  user: {
+    id: 'user-1',
+    email: 'operator@example.test',
+    displayName: 'Operator',
+    createdAt: '2026-12-01T00:00:00.000Z',
+  },
+  workspaces: [
+    { id: 'ws-1', slug: 'alpha', name: 'Alpha', host: 'alpha.ostia.test', role: 'owner' },
+  ],
+  beta: { plan: 'free-beta', admitted: true, retentionDays: 30, exportTtlSeconds: 86400 },
+};
+
 async function mockSettings(
   page: Page,
   answer: { settings?: ControlSettings; failure?: Failure; hold?: Gate } = {},
 ) {
+  // The settings page also mounts the account data card.
+  await page.route('**/account*', (route) =>
+    isApiRequest(route.request(), '/account')
+      ? route.fulfill({ json: accountProfile, headers: CORS })
+      : route.continue(),
+  );
   await page.route('**/settings*', async (route) => {
     if (!isApiRequest(route.request(), '/settings')) return route.continue();
     if (answer.hold) await answer.hold.opened;
@@ -329,10 +348,8 @@ test.describe('settings browser matrix', () => {
     const gate = new Gate();
     await mockSettings(page, { hold: gate });
     await page.goto('/settings');
-    await expect(page.locator('[aria-busy="true"]')).toHaveAttribute(
-      'aria-label',
-      'Loading settings',
-    );
+    // The account data card mounts too; name the settings card explicitly.
+    await expect(page.locator('[aria-busy="true"][aria-label="Loading settings"]')).toBeVisible();
     gate.release();
   });
 
