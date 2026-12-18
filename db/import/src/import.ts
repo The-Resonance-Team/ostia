@@ -369,10 +369,14 @@ async function rejectRecord(
         WHERE workspace_id = $1 AND source_unit = $2 AND source_key = $3`,
       [workspaceId, record.unit, record.key],
     );
-    if (existing[0])
-      return {
-        disposition: existing[0].content_digest === record.digest ? 'skipped' : 'quarantined',
-      };
+    if (existing[0]) {
+      if (existing[0].content_digest === record.digest) return { disposition: 'skipped' };
+      await quarantine(tx, workspaceId, record.unit, record.key, 'source-changed', {
+        expectedChecksum: existing[0].content_digest,
+        actualChecksum: record.digest,
+      });
+      return { disposition: 'quarantined' };
+    }
     if (disposition === 'review') {
       await review(tx, workspaceId, record, reason, detail);
       await ledger(tx, workspaceId, record, 'review', { reason });
@@ -570,7 +574,12 @@ function mapLocalCredential(record: SourceRecord, context: MappingContext): Mapp
     return { kind: 'review', reason: 'account-identity-conflict', candidate };
   }
   if (value.kind === 'account') {
-    const externalId = typeof value.externalId === 'string' ? value.externalId : 'label:' + account;
+    // An explicit __meta.id is authoritative; without one, keep the binding
+    // the D1 account already established for this label.
+    const externalId =
+      typeof value.externalId === 'string'
+        ? value.externalId
+        : (context.identities.byLabel.get(provider + ':' + account) ?? 'label:' + account);
     return {
       kind: 'apply',
       disposition: 'mapped',

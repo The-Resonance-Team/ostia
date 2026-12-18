@@ -49,6 +49,7 @@ const { values } = parseArgs({
     'work-dir': { type: 'string' },
     'keep-work-dir': { type: 'boolean' },
     'credential-policy': { type: 'string' },
+    'max-attempts': { type: 'string' },
     quiet: { type: 'boolean' },
     help: { type: 'boolean' },
   },
@@ -85,6 +86,9 @@ try {
     workDir: values['work-dir'] ?? '.scratch/import',
     keepWorkDir: values['keep-work-dir'] ?? false,
     credentialPolicy: policy,
+    ...(values['max-attempts'] === undefined
+      ? {}
+      : { maxAttempts: Number(values['max-attempts']) }),
     passphrase,
     keyring: keyringFromEnvironment(process.env),
     env: process.env,

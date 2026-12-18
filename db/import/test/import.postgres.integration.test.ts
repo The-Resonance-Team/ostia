@@ -24,7 +24,7 @@ describe.skipIf(!baseUrl)('Wave 7.2 import against PostgreSQL', () => {
   afterAll(async () => {
     for (const { sql, name } of opened) {
       await sql.close();
-      const admin = new SQL(baseUrl as string);
+      const admin = new SQL(baseUrl as string, { max: 2 });
       await admin.unsafe('DROP DATABASE IF EXISTS "' + name + '" WITH (FORCE)');
       await admin.close();
     }
@@ -32,12 +32,14 @@ describe.skipIf(!baseUrl)('Wave 7.2 import against PostgreSQL', () => {
 
   async function database(): Promise<{ url: string; sql: SQL }> {
     const name = 'ostia_import_' + process.pid + '_' + Math.random().toString(36).slice(2, 10);
-    const admin = new SQL(baseUrl as string);
+    // A small pool per test database: nine tests keep their handles open until
+    // the end, and the default pool would exhaust PostgreSQL's connection slots.
+    const admin = new SQL(baseUrl as string, { max: 2 });
     await admin.unsafe('CREATE DATABASE "' + name + '"');
     await admin.close();
     const url = new URL(baseUrl as string);
     url.pathname = '/' + name;
-    const sql = new SQL(url.toString());
+    const sql = new SQL(url.toString(), { max: 2 });
     const directory = join(import.meta.dir, '../../../db/migrations');
     for (const file of readdirSync(directory)
       .filter((entry) => entry.endsWith('.sql'))

@@ -163,11 +163,25 @@ async function decrypt(manifest: ExportManifest, options: OpenSnapshotOptions): 
   const iv = header.subarray(saltStart + SNAPSHOT_SALT_BYTES, HEADER_BYTES);
   const kdf = manifest.snapshot.cipher.kdf;
   if (kdf.name !== 'scrypt') throw new SnapshotError('Unsupported snapshot KDF: ' + kdf.name);
+  if (
+    !Number.isInteger(kdf.n) ||
+    kdf.n < 2 ||
+    kdf.n > 2 ** 20 ||
+    (kdf.n & (kdf.n - 1)) !== 0 ||
+    !Number.isInteger(kdf.r) ||
+    kdf.r < 1 ||
+    kdf.r > 32 ||
+    !Number.isInteger(kdf.p) ||
+    kdf.p < 1 ||
+    kdf.p > 16
+  ) {
+    throw new SnapshotError('The manifest KDF parameters are out of range');
+  }
   const key = scryptSync(options.passphrase, salt, KEY_BYTES, {
     N: kdf.n,
     r: kdf.r,
     p: kdf.p,
-    maxmem: SCRYPT_MAXMEM,
+    maxmem: Math.max(SCRYPT_MAXMEM, 256 * kdf.n * kdf.r + 1024 * 1024),
   });
   const decipher = createDecipheriv('aes-256-gcm', key, iv);
   decipher.setAAD(Buffer.from(manifestAad(manifest), 'utf8'));
@@ -243,6 +257,11 @@ function compareManifestUnits(manifest: ExportManifest, header: BundleHeader): v
   const fromManifest = new Map(manifest.units.map((unit) => [unit.id, unit]));
   if (fromHeader.size !== fromManifest.size) {
     throw new SnapshotError('The bundle and the manifest list different unit counts');
+  }
+  const headerOrder = header.units.map((unit) => unit.id).join('\n');
+  const manifestOrder = manifest.units.map((unit) => unit.id).join('\n');
+  if (headerOrder !== manifestOrder) {
+    throw new SnapshotError('The bundle and the manifest list units in a different order');
   }
   for (const [id, unit] of fromManifest) {
     const carried = fromHeader.get(id);
