@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { appendFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildRelease } from './manifest.mjs';
@@ -140,6 +141,52 @@ describe('release manifest', () => {
   test('rejects a short commit', () => {
     const root = fixtureRoot();
     expect(() => release(root, { sha: 'abc123' })).toThrow('40-character');
+  });
+});
+
+describe('release manifest CLI', () => {
+  function gitFixture() {
+    const root = fixtureRoot();
+    const git = (...args) =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=Ostia QA', '-c', 'user.email=qa@ostia.invalid', ...args],
+        { cwd: root, encoding: 'utf8' },
+      );
+    git('init', '-q');
+    git('add', '.');
+    git('commit', '-q', '-m', 'fixture');
+    return { root, head: git('rev-parse', 'HEAD').trim() };
+  }
+
+  function run(root, args) {
+    return spawnSync(process.execPath, [join(import.meta.dir, 'manifest.mjs'), ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+  }
+
+  test('refuses a SHA that is not HEAD', () => {
+    const { root, head } = gitFixture();
+    const other = head === 'a'.repeat(40) ? 'b'.repeat(40) : 'a'.repeat(40);
+    const result = run(root, ['--out', '.scratch/release', '--sha', other]);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('does not match the checked-out commit');
+  });
+
+  test('refuses a dirty checkout', () => {
+    const { root, head } = gitFixture();
+    appendFileSync(join(root, 'packages/contracts/src/index.ts'), '// dirty\n');
+    const result = run(root, ['--out', '.scratch/release', '--sha', head]);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('requires a clean checkout');
+  });
+
+  test('writes the release documents for the checked-out HEAD', () => {
+    const { root, head } = gitFixture();
+    const result = run(root, ['--out', '.scratch/release', '--sha', head]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('"event":"release.manifest"');
   });
 });
 
