@@ -28,7 +28,7 @@ order is always: stop the old writer, confirm it stopped, start the new one.
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | **PENDING (staging)**    | Needs the real staging or production environment (domain, identity provider, TLS, managed PostgreSQL). Never faked. |
 | **PENDING (maintainer)** | Needs the maintainer's real credential or secret-store access. Never pasted into a command, file or ticket.         |
-| **PENDING (script)**     | The automation does not exist yet (for example #79's pre-flight and smoke scripts, or the delta check).             |
+| **PENDING (script)**     | The automation does not exist yet (for example the automated delta check).                                          |
 | **PENDING (product)**    | The mechanism does not exist in the product yet (for example the scheduler writer lock).                            |
 | `[OPERATOR]`             | Filled in at cutover time in the private cutover record; never committed with real values.                          |
 
@@ -110,6 +110,39 @@ once, and the highest-numbered one that applies governs the decision.
 - A private channel to the tester and to on-call is open.
 - The operator has `gh` (authenticated to the repository), `bun`, `psql`,
   `mysql` and `curl`.
+
+## Pre-flight (before step 1)
+
+[preflight.mjs](../../scripts/cutover/preflight.mjs) runs the four checks that
+must hold before the cutover starts and prints one line per check plus a
+verdict:
+
+| Check              | What it proves                                                                                                                                                                                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup-snapshot`  | A fresh logical snapshot exists and `pg_restore --list` reads it. The database URL reaches pg_dump through the libpq environment, never the command line, and an existing snapshot is never overwritten.                                                                                                            |
+| `counts-checksum`  | Every table is fingerprinted (count plus a sorted row-text checksum) inside each Workspace's tenant context. `--baseline` reconciles against a recorded fingerprint; `--verify-restore` restores the snapshot into a scratch database and compares again.                                                           |
+| `client-readiness` | `/health`, `/ready` and `/version` answer, and with `--workspace-host` plus `--session-cookie` the tester's session resolves the expected Workspace.                                                                                                                                                                |
+| `scheduler-writer` | Exactly one session holds the `ostia:collector:writer` advisory lock when `--expect one` (none before the handoff with `--expect none`). With `--expect none` the probe proves the lock is free by acquiring and releasing it; with `--expect one` a second acquire is refused. The probe always releases its lock. |
+
+```sh
+bun scripts/cutover/preflight.mjs \
+  --database-url "$DATABASE_URL" \
+  --snapshot-dir .scratch/cutover-preflight \
+  --workspace-slug <workspace-slug> \
+  --baseline .scratch/cutover-preflight/fingerprint.json \
+  --base-url "$OSTIA_API_URL" --workspace-host "$WORKSPACE_HOST" --session-cookie "$COOKIE" \
+  --expect none
+```
+
+The first run records the fingerprint (name it with
+`--record-baseline <path>`); later runs pass it back as `--baseline`.
+`--expect one` is the after-handover form used in step 3.7. `--strict` turns
+a PENDING into a failure, and `--json` prints machine-readable evidence.
+
+Locally, all four checks run against the rehearsal substrate (PostgreSQL 17 at
+`127.0.0.1:5433` and the API with the fixture identity provider). The staging
+bring-up, managed PITR restore, real keys and the scheduler lock in the product
+stay PENDING, as in the [PENDING summary](#pending-summary).
 
 ## Step 1 - Boot production and the Personal Workspace; scheduler unowned
 
@@ -203,7 +236,9 @@ system.
 9. Restore drill: restore the snapshot into a fresh instance (or the managed
    PITR point matching the snapshot), verify the same fingerprints and record
    the RTO:
-   **PENDING (staging)** for managed PITR, local drill already measured.
+   **PENDING (staging)** for managed PITR, local drill already measured. The
+   local drill is automated by `--verify-restore` in the
+   [pre-flight](#pre-flight-before-step-1).
 10. Delta: if records were created in Hub after the snapshot, reconcile the
     delta or import a supplementary snapshot per the manifest, and record both
     snapshot IDs. **PENDING (script)** for an automated delta check; until
@@ -275,9 +310,11 @@ needed.
    session, run `SELECT pg_advisory_unlock(hashtext('ostia:collector:writer'));`
    first) and the handoff is not done. Then start a second
    scheduler once as a contention check: it must exit without writing. The Hub
-   collector stays stopped. The lock in the product is **PENDING (product)**
-   because the worker is a stub; the Wave 7 rehearsal validated the mechanism
-   only ([report](../migration/wave7/rehearsal-report.md)).
+   collector stays stopped. The same probe is automated:
+   `bun scripts/cutover/preflight.mjs --database-url "$DATABASE_URL" --expect one`.
+   The lock in the product is **PENDING (product)** because the worker is a
+   stub; the Wave 7 rehearsal validated the mechanism only
+   ([report](../migration/wave7/rehearsal-report.md)).
 
 ### Checkpoint 3
 
@@ -314,10 +351,29 @@ check that cannot be done safely is marked PENDING with an owner, never faked.
 | 8   | Proxy                  | `SELECT 1` through the proxy and `upstream.reachable=true`.                  | Command output           |
 | 9   | Background schedule    | A scheduled job runs under the single writer and its result is recorded.     | Job id, collector state  |
 
-The pre-flight and smoke scripts (`scripts/cutover/preflight.mjs`,
-`scripts/cutover/smoke.mjs`) are **PENDING (script)** in
-[#79](https://github.com/The-Resonance-Team/ostia/issues/79); until they land,
-run the checks manually and paste the evidence into the ledger.
+[smoke.mjs](../../scripts/cutover/smoke.mjs) runs the nine checks below in
+this order:
+
+```sh
+bun scripts/cutover/smoke.mjs \
+  --base-url "$OSTIA_API_URL" --tenant-host "$WORKSPACE_HOST" --session-cookie "$COOKIE" \
+  --provider <provider> --capability <capability> --account <account> \
+  --gateway-key <gateway-key> --operation <operation> --denied-operation <other-operation> \
+  --mcp-grant <grant-id> --bridge-token <bridge-token> \
+  --proxy-status-url "$PROXY_STATUS_URL" --proxy-status-token "$PROXY_STATUS_TOKEN" \
+  --database-url "$DATABASE_URL"
+```
+
+A FAIL stops the run and the later checks are SKIPPED (do not skip ahead); a
+PENDING names the steps that enable it and is accepted only with an owner. The
+risky steps are opt-in or read-only: `--allow-flow-run` is required for the one
+Flow Run, the gateway call is a read-only search, and the MCP, proxy and
+background checks read state. The gateway check passes only when the key also
+refuses another real operation (`--denied-operation`); reaching it is a
+failure. `--fixture-auth` performs the login handoff for
+real against a local API started with `OSTIA_AUTH_FIXTURE=1`; on staging the
+tester signs in and the operator supplies the session cookie. Steps that need a
+real credential or staging report PENDING rather than a fake pass.
 
 ### Checkpoint 4
 
@@ -412,17 +468,17 @@ rollback detail: reconcile both writers' effects before deciding.
 
 ## PENDING summary
 
-| Item                                                        | Why                                | Owner            | Unblocked by                                                 |
-| ----------------------------------------------------------- | ---------------------------------- | ---------------- | ------------------------------------------------------------ |
-| Staging bring-up: domain, IdP, TLS, managed PostgreSQL PITR | Not provisioned                    | Platform/release | [staging runbook](./staging.md) activation checklist         |
-| Real source keys, snapshot export key and Ostia KMS keyring | Secret store                       | Maintainer       | **PENDING (maintainer)**                                     |
-| Production environment values and secrets                   | GitHub environment                 | Maintainer       | Staging runbook setup table                                  |
-| Scheduler single-writer lock in the product                 | Worker is a stub                   | Platform/worker  | Wave 7 report PENDING item 4                                 |
-| Pre-flight and smoke scripts                                | Sibling ticket                     | Platform/release | [#79](https://github.com/The-Resonance-Team/ostia/issues/79) |
-| Native Provider revocation credentials                      | Real Provider account              | Maintainer       | **PENDING (maintainer)**                                     |
-| Hub host/DB access and admin credential for revocation      | Disable collector, revoke old keys | Maintainer       | **PENDING (maintainer)**                                     |
-| Automated delta check                                       | No script yet                      | Platform/release | No ticket yet; manual reconciliation in step 2.10            |
-| Managed PITR restore drill                                  | Paid managed instance              | Platform/release | **PENDING (staging)**                                        |
+| Item                                                        | Why                                                                                                                                                        | Owner            | Unblocked by                                         |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ---------------------------------------------------- |
+| Staging bring-up: domain, IdP, TLS, managed PostgreSQL PITR | Not provisioned                                                                                                                                            | Platform/release | [staging runbook](./staging.md) activation checklist |
+| Real source keys, snapshot export key and Ostia KMS keyring | Secret store                                                                                                                                               | Maintainer       | **PENDING (maintainer)**                             |
+| Production environment values and secrets                   | GitHub environment                                                                                                                                         | Maintainer       | Staging runbook setup table                          |
+| Scheduler single-writer lock in the product                 | Worker is a stub                                                                                                                                           | Platform/worker  | Wave 7 report PENDING item 4                         |
+| Pre-flight and smoke on real staging                        | Scripts landed in [#79](https://github.com/The-Resonance-Team/ostia/issues/79); staging, real credentials and the product scheduler lock are still PENDING | Platform/release | Staging runbook activation checklist                 |
+| Native Provider revocation credentials                      | Real Provider account                                                                                                                                      | Maintainer       | **PENDING (maintainer)**                             |
+| Hub host/DB access and admin credential for revocation      | Disable collector, revoke old keys                                                                                                                         | Maintainer       | **PENDING (maintainer)**                             |
+| Automated delta check                                       | No script yet                                                                                                                                              | Platform/release | No ticket yet; manual reconciliation in step 2.10    |
+| Managed PITR restore drill                                  | Paid managed instance                                                                                                                                      | Platform/release | **PENDING (staging)**                                |
 
 ## Open questions
 
