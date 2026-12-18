@@ -11,6 +11,7 @@ import { ApiErrorState, ApiLoadingState, EmptyState } from '@/components/api-sta
 import { useApiResource } from '@/hooks/use-api-resource';
 import { CONTROL_API_URL, fetchSettings, type ControlSettings } from '@/lib/control-api';
 import { credentialsScopeHref } from '@/lib/control-links';
+import { AccountDataCard } from '../account';
 import { ContentSection } from '../components/content-section';
 
 export function SettingsControl() {
@@ -36,6 +37,7 @@ export function SettingsControl() {
           </div>
         )}
       </div>
+      <AccountDataCard />
     </ContentSection>
   );
 }
