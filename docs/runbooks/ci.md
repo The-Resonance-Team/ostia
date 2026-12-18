@@ -30,6 +30,7 @@ A stub lane still runs and prints an explicit notice. Silence is never a pass.
 | `build-deployables`      | Every app is a complete deployable and the whole workspace builds.                                                                                              |
 | `access-flows`           | The Flow catalog validates against its schema.                                                                                                                  |
 | `environment-config`     | Staging and production values are separate and fake-only.                                                                                                       |
+| `release-guard`          | Deploy-guard, policy-gate, threat-model and workflow-invariant tests, then a real release manifest and its policy gate.                                         |
 
 ## Security lanes
 

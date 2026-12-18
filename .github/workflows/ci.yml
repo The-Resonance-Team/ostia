@@ -223,6 +223,26 @@ jobs:
       - name: Staging and production stay separate
         run: bun scripts/ci/check-environments.mjs
 
+  release-guard:
+    name: release-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Guard and policy script tests
+        run: bun run test:scripts
+      - name: Deploy workflow keeps the production guard
+        run: bun scripts/ci/check-deploy-guard.mjs
+      - name: Threat model is complete
+        run: bun scripts/ci/check-threat-model.mjs
+      - name: Build the release manifest for this tree
+        run: bun scripts/release/manifest.mjs --out .scratch/release --repository "$GITHUB_REPOSITORY" --run-id "$GITHUB_RUN_ID"
+      - name: Access-flows policy gate
+        run: bun scripts/release/policy-gate.mjs --manifest .scratch/release/manifest.json
+
   ci-success:
     name: ci-success
     if: always()
@@ -240,6 +260,7 @@ jobs:
         build-deployables,
         access-flows,
         environment-config,
+        release-guard,
       ]
     runs-on: ubuntu-latest
     steps:

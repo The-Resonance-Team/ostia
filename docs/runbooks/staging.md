@@ -7,15 +7,17 @@ deployment; it never fakes one.
 
 ## What is wired
 
-| Piece                 | Where                                                              | Behavior                                                                                                                                                  |
-| --------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Deploy workflow       | `.github/workflows/deploy.yml`                                     | Staging deploys automatically after a successful `release` run on main, from the same commit. Production is a manual dispatch with the candidate SHA.     |
-| Environments          | GitHub repository settings                                         | `staging` and `production` each own their variables and secrets. Production should require reviewers; staging should not share its credentials.           |
-| Environment manifest  | `infra/environments/environments.json`                             | Required variable names, URL keys and the only keys allowed to share a value. Checked by `scripts/ci/check-environments.mjs` in CI and in the deploy job. |
-| Example configuration | `infra/environments/staging.env.example`, `production.env.example` | Fake values only, all hosts under `.invalid`.                                                                                                             |
-| Migration job         | `apps/worker/src/migrate-cli.ts`                                   | Runs `bun run migrate` with `DATABASE_URL` before the deploy step. Advisory-locked, transactional, checksum-verified.                                     |
-| Smoke                 | `scripts/deploy/smoke.mjs`                                         | Calls `/health`, `/ready` and `/version` and checks the deployed SHA.                                                                                     |
-| Deploy adapter        | `infra/<environment>/deploy.sh`                                    | Not committed yet. `scripts/deploy/deploy.mjs` refuses to run without it.                                                                                 |
+| Piece                 | Where                                                              | Behavior                                                                                                                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deploy workflow       | `.github/workflows/deploy.yml`                                     | Staging deploys automatically after a successful `release` run on main, from the same commit. Production is a manual dispatch with the candidate SHA and the staging run that verified it, and is refused by the guard otherwise. |
+| Environments          | GitHub repository settings                                         | `staging` and `production` each own their variables and secrets. Production should require reviewers; staging should not share its credentials.                                                                                   |
+| Environment manifest  | `infra/environments/environments.json`                             | Required variable names, URL keys and the only keys allowed to share a value. Checked by `scripts/ci/check-environments.mjs` in CI and in the deploy job.                                                                         |
+| Example configuration | `infra/environments/staging.env.example`, `production.env.example` | Fake values only, all hosts under `.invalid`.                                                                                                                                                                                     |
+| Migration job         | `apps/worker/src/migrate-cli.ts`                                   | Runs `bun run migrate` with `DATABASE_URL` before the deploy step. Advisory-locked, transactional, checksum-verified.                                                                                                             |
+| Smoke                 | `scripts/deploy/smoke.mjs`                                         | Calls `/health`, `/ready` and `/version` and checks the deployed SHA.                                                                                                                                                             |
+| Staging evidence      | `scripts/deploy/record-staging.mjs`                                | Records the SHA, source digest, deployed flag and smoke result as the `staging-evidence` artifact. Production reads it.                                                                                                           |
+| Production guard      | `scripts/deploy/guard.mjs`                                         | Refuses production unless staging deployed and smoked the same SHA and source digest within 168 hours, on a manual dispatch.                                                                                                      |
+| Deploy adapter        | `infra/<environment>/deploy.sh`                                    | Not committed yet. `scripts/deploy/deploy.mjs` refuses to run without it.                                                                                                                                                         |
 
 ## One-time GitHub setup
 
@@ -46,16 +48,38 @@ Never copy a production credential into staging or the other way around.
 ## Deploy
 
 Staging runs automatically: `ci` → `release` on main → `deploy` for
-`staging` with the release SHA. Production:
+`staging` with the release SHA. It writes the `staging-evidence` artifact
+even when nothing deployed, so the artifact states the truth.
+
+Production is a manual dispatch of the same candidate, with the staging run
+that verified it:
 
 ```sh
 gh workflow run deploy.yml --repo The-Resonance-Team/ostia \
-  -f environment=production -f release-sha=<candidate-sha>
+  -f environment=production -f release-sha=<candidate-sha> \
+  -f staging-run-id=<successful-staging-deploy-run>
 ```
 
-The job runs `check-environments.mjs`, the migration job when
-`DATABASE_URL` is configured, the deploy adapter when
-`OSTIA_DEPLOY_ENABLED=true`, then the smoke test.
+Both paths build the release manifest for the checked-out SHA, run the
+access-flows policy gate, and then deploy. Production additionally downloads
+the staging evidence and runs the guard before the migration job or any other
+production side effect. The guard requires all of:
+
+- the evidence names the same commit and the same `sourceDigest` as the
+  regenerated manifest;
+- staging actually deployed (`deployed: true`) and its smoke passed;
+- the evidence is at most 168 hours old;
+- the trigger is a manual `workflow_dispatch` (the approval is the
+  production environment's required reviewers).
+
+Deploys are serialized per environment: the concurrency group is
+`deploy-<environment>` with `cancel-in-progress: false`, so a running deploy
+is never cancelled and two releases cannot interleave writes. A production
+dispatch without `staging-run-id`, or with evidence that failed any check,
+stops before the migration job.
+
+Because a skipped staging deploy records `deployed: false`, production stays
+blocked until `OSTIA_DEPLOY_ENABLED=true` has run staging successfully.
 
 ## Activation checklist after the Wave 1.3 ADR
 
@@ -88,9 +112,10 @@ The web runtime serves the same shape at `/api/health` and `/api/version`.
 
 ## Rollback
 
-1. Re-run the deploy workflow for the previous known-good SHA on the same
-   environment. The workflow checks out that SHA, so the rollback is the same
-   code path as a deploy.
+1. Re-run staging for the previous known-good SHA first (it produces fresh
+   evidence), then dispatch production for that SHA with the new staging run
+   id. The workflow checks out the SHA, so rollback is the same guarded code
+   path as a deploy; the guard never has an emergency bypass.
 2. Database: the migration procedure is expand/contract. Never run a
    destructive down-migration during an incident; roll the app back when the
    schema is backward compatible, otherwise forward-fix. The migration runner

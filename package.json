@@ -27,6 +27,8 @@
     "check": "turbo run check && bun run check:api-scope",
     "check:api-scope": "bun scripts/migration/wave1-api-scope.mjs",
     "test": "turbo run test",
+    "test:scripts": "bun test scripts",
+    "check:release": "bun scripts/ci/check-deploy-guard.mjs && bun scripts/ci/check-threat-model.mjs",
     "lint": "turbo run lint && bun run check:dependencies",
     "check:access-flows": "bun scripts/hub/validate-access-flows.ts",
     "rehearse:wave7": "bun run --cwd db/import rehearse",
