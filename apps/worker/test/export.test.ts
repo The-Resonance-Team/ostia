@@ -96,6 +96,16 @@ function readBundle(path: string) {
   return { header, units, bytes };
 }
 
+/** The manifest fields the snapshot's authenticated context is built from. */
+function binding(manifest: Manifest) {
+  return {
+    formatVersion: manifest.formatVersion,
+    owner: manifest.owner.workspace,
+    ttlExpiresAt: manifest.ttl.expiresAt,
+    contentChecksum: manifest.totals.checksum,
+  };
+}
+
 /** Drops the fields the manifest itself declares non-reproducible. */
 function stripRandomized(manifest: Manifest): unknown {
   const copy = structuredClone(manifest) as unknown as Record<string, unknown>;
@@ -204,7 +214,7 @@ describe('Wave 7.1 export', () => {
         inputPath: result.snapshotPath,
         outputPath: bundlePath,
         passphrase: PASSPHRASE,
-        aad: result.manifest.snapshot.cipher.aad,
+        binding: binding(result.manifest),
       });
       const { header, units, bytes } = readBundle(bundlePath);
       expect(sha256Hex(bytes)).toBe(result.manifest.snapshot.bundle.checksum);
@@ -223,9 +233,51 @@ describe('Wave 7.1 export', () => {
           inputPath: result.snapshotPath,
           outputPath: join(directory, 'wrong.jsonl'),
           passphrase: 'wrong-export-key-not-a-secret',
-          aad: result.manifest.snapshot.cipher.aad,
+          binding: binding(result.manifest),
         }),
       ).rejects.toThrow();
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('an expired, rebranded or tampered snapshot is rejected without plaintext', async () => {
+    const directory = setup();
+    try {
+      const result = await runExport(options(directory));
+      const context = binding(result.manifest);
+      const output = join(directory, 'rejected.jsonl');
+
+      await expect(
+        decryptSnapshot({
+          inputPath: result.snapshotPath,
+          outputPath: output,
+          passphrase: PASSPHRASE,
+          binding: { ...context, owner: 'another-workspace' },
+        }),
+      ).rejects.toThrow();
+      expect(existsSync(output)).toBe(false);
+      expect(existsSync(output + '.tmp')).toBe(false);
+
+      await expect(
+        decryptSnapshot({
+          inputPath: result.snapshotPath,
+          outputPath: output,
+          passphrase: PASSPHRASE,
+          binding: context,
+          now: () => new Date(Date.parse(context.ttlExpiresAt) + 1),
+        }),
+      ).rejects.toThrow(/expired/u);
+      expect(existsSync(output)).toBe(false);
+
+      await decryptSnapshot({
+        inputPath: result.snapshotPath,
+        outputPath: output,
+        passphrase: PASSPHRASE,
+        binding: context,
+        now: () => new Date(Date.parse(context.ttlExpiresAt) - 1),
+      });
+      expect(existsSync(output)).toBe(true);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

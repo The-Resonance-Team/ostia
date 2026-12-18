@@ -34,7 +34,7 @@ import {
   LOCAL_STORAGE_NAMESPACE,
   namespaceOfTable,
 } from './inventory';
-import { encryptSnapshot, SNAPSHOT_KDF } from './snapshot';
+import { encryptSnapshot, SNAPSHOT_KDF, snapshotAad } from './snapshot';
 import type { Checkpoint, Manifest, NamespaceSummary, UnitEntry } from './types';
 
 export type ExportOptions = {
@@ -324,20 +324,6 @@ function namespaceSummaries(units: readonly UnitEntry[]): Record<string, Namespa
       .sort(([a], [b]) => compareIds(a, b))
       .map(([name, list]) => [name, summarize(list)]),
   );
-}
-
-function snapshotAad(input: {
-  formatVersion: number;
-  owner: string;
-  ttlExpiresAt: string;
-  contentChecksum: string;
-}): string {
-  return canonicalJson({
-    formatVersion: input.formatVersion,
-    owner: input.owner,
-    ttlExpiresAt: input.ttlExpiresAt,
-    contentChecksum: input.contentChecksum,
-  });
 }
 
 function readCheckpoint(path: string): Checkpoint | undefined {

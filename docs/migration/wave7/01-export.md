@@ -102,6 +102,10 @@ The bundle is encrypted to `snapshot/export.snapshot.enc`:
 - Authenticated data: canonical JSON of the manifest format version, owner
   Workspace, TTL expiry and content checksum. A snapshot moved to another
   manifest, or one whose owner/TTL/checksum was edited, fails authentication.
+- Decryption rebuilds that context from the manifest fields rather than
+  trusting the stored string, refuses a TTL that has already expired, and
+  writes the plaintext only after the GCM tag verifies: a rejected snapshot
+  leaves no unauthenticated plaintext on disk.
 
 ## Checkpoint and resume
 

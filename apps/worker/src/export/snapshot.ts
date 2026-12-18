@@ -7,7 +7,10 @@ import {
   fstatSync,
   openSync,
   readSync,
+  renameSync,
+  rmSync,
 } from 'node:fs';
+import { canonicalJson } from './format';
 
 /**
  * The encrypted snapshot envelope.
@@ -45,6 +48,30 @@ export type SnapshotCipher = {
   bytes: number;
   checksum: string;
 };
+
+/** The manifest fields the snapshot's authenticated context is built from. */
+export type SnapshotBinding = {
+  formatVersion: number;
+  owner: string;
+  ttlExpiresAt: string;
+  contentChecksum: string;
+};
+
+/**
+ * The canonical AES-GCM authenticated data for a snapshot binding.
+ *
+ * Decryption rebuilds this from the manifest instead of trusting the stored
+ * `snapshot.cipher.aad` string, so a manifest whose owner, TTL or checksum was
+ * edited fails authentication rather than being believed.
+ */
+export function snapshotAad(binding: SnapshotBinding): string {
+  return canonicalJson({
+    formatVersion: binding.formatVersion,
+    owner: binding.owner,
+    ttlExpiresAt: binding.ttlExpiresAt,
+    contentChecksum: binding.contentChecksum,
+  });
+}
 
 function deriveKey(passphrase: string, salt: Buffer): Buffer {
   return scryptSync(passphrase, salt, KEY_BYTES, {
@@ -106,13 +133,30 @@ export async function encryptSnapshot(options: {
   };
 }
 
-/** Decrypts one snapshot to a file, failing closed on a wrong key or AAD. */
+/**
+ * Decrypts one snapshot to a file.
+ *
+ * The authenticated context is rebuilt from the manifest binding, an expired
+ * TTL is refused before anything is written, and the plaintext only appears at
+ * outputPath after the GCM tag verifies: a wrong key, owner or TTL leaves no
+ * unauthenticated plaintext behind.
+ */
 export async function decryptSnapshot(options: {
   inputPath: string;
   outputPath: string;
   passphrase: string;
-  aad: string;
+  binding: SnapshotBinding;
+  /** Injected clock for the TTL check. */
+  now?: () => Date;
 }): Promise<void> {
+  const expiresAt = Date.parse(options.binding.ttlExpiresAt);
+  if (!Number.isFinite(expiresAt)) {
+    throw new Error('Invalid snapshot TTL expiry: ' + options.binding.ttlExpiresAt);
+  }
+  const now = (options.now ?? (() => new Date()))();
+  if (now.getTime() >= expiresAt) {
+    throw new Error('The snapshot expired at ' + options.binding.ttlExpiresAt);
+  }
   const fd = openSync(options.inputPath, 'r');
   let size: number;
   const header = Buffer.alloc(HEADER_BYTES);
@@ -133,8 +177,10 @@ export async function decryptSnapshot(options: {
   const iv = header.subarray(MAGIC.length + 1 + SNAPSHOT_SALT_BYTES, HEADER_BYTES);
   const key = deriveKey(options.passphrase, salt);
   const decipher = createDecipheriv('aes-256-gcm', key, iv);
-  decipher.setAAD(Buffer.from(options.aad, 'utf8'));
-  const out = createWriteStream(options.outputPath);
+  decipher.setAAD(Buffer.from(snapshotAad(options.binding), 'utf8'));
+  const temporary = options.outputPath + '.tmp';
+  const out = createWriteStream(temporary);
+  let failed = false;
   try {
     const end = size - SNAPSHOT_TAG_BYTES - 1;
     for await (const chunk of createReadStream(options.inputPath, { start: HEADER_BYTES, end })) {
@@ -142,10 +188,18 @@ export async function decryptSnapshot(options: {
     }
     decipher.setAuthTag(tag);
     await writeChunk(out, decipher.final());
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
-    await finish(out);
-    key.fill(0);
+    try {
+      await finish(out);
+    } finally {
+      key.fill(0);
+      if (failed) rmSync(temporary, { force: true });
+    }
   }
+  renameSync(temporary, options.outputPath);
 }
 
 async function fileChecksum(path: string): Promise<string> {
