@@ -52,4 +52,5 @@ reconnect.
 ## Out of scope
 
 Restore and cutover rehearsal (revocation, stopping the old collector,
-scheduler handoff) is Wave 7.3.
+scheduler handoff) is Wave 7.3: [03-rehearsal.md](./03-rehearsal.md) and
+[rehearsal-report.md](./rehearsal-report.md).

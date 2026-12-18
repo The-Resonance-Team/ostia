@@ -135,6 +135,6 @@ compares two runs after deleting exactly those fields.
 
 - Mapping legacy records and creating the target Workspace: Wave 7.2
   (`db/import`, see [02-import.md](./02-import.md)).
-- Restore and cutover rehearsal: Wave 7.3.
+- Restore and cutover rehearsal: Wave 7.3 ([03-rehearsal.md](./03-rehearsal.md), [rehearsal-report.md](./rehearsal-report.md)).
 - Reading a remote Cloudflare D1 over HTTP: the tool takes a SQLite file, which
   is what D1 exports and local D1 databases are.
