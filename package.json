@@ -6,7 +6,8 @@
   "workspaces": {
     "packages": [
       "apps/*",
-      "packages/*"
+      "packages/*",
+      "db/import"
     ],
     "catalog": {
       "typescript": "7.0.2",

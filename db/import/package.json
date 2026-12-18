@@ -1,0 +1,29 @@
+{
+  "name": "@ostia/import",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "import": "bun src/cli.ts",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --max-warnings=0",
+    "check": "bun run lint && bun run typecheck",
+    "test": "bun test test/import.test.ts",
+    "test:integration": "bun test test/import.postgres.integration.test.ts"
+  },
+  "dependencies": {
+    "@ostia/credentials": "workspace:*"
+  },
+  "devDependencies": {
+    "@ostia/tsconfig": "workspace:*",
+    "@ostia/worker": "workspace:*",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  }
+}

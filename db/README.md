@@ -19,6 +19,7 @@ subdomains for integration tests.
 
 Forward migrations are the expand step; `migrations/contract/` holds the later
 contract step, applied by hand after the rollback window (see
-`migrations/README.md`). The import from the hosted D1 snapshot lands in
-Wave 7. The redacted source fixtures are already in
-`fixtures/migration/wave0/hosted-d1/`.
+`migrations/README.md`). The import from the hosted D1 snapshot is Wave 7.2:
+`import/` is the `@ostia/import` tool and
+`migrations/0009_expand_state_import.sql` its bookkeeping. The redacted source
+fixtures are in `fixtures/migration/wave0/`.

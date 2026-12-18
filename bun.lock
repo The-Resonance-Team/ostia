@@ -23,6 +23,7 @@
         "@nestjs/http-client": "^1.0.0",
         "@nestjs/platform-express": "^12.6.3",
         "@ostia/contracts": "workspace:*",
+        "@ostia/credentials": "workspace:*",
         "ajv": "8.20.0",
         "class-transformer": "^0.5.1",
         "class-validator": "^0.15.1",
@@ -70,13 +71,11 @@
     "apps/proxy": {
       "name": "@ostia/proxy",
       "version": "0.1.0",
-      "dependencies": {
-        "mysql2": "^3.26.6",
-      },
       "devDependencies": {
         "@ostia/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
+        "mysql2": "^3.26.6",
         "oxlint": "catalog:",
         "typescript": "catalog:",
       },
@@ -158,11 +157,35 @@
         "typescript": "catalog:",
       },
     },
+    "db/import": {
+      "name": "@ostia/import",
+      "version": "0.0.0",
+      "dependencies": {
+        "@ostia/credentials": "workspace:*",
+      },
+      "devDependencies": {
+        "@ostia/tsconfig": "workspace:*",
+        "@ostia/worker": "workspace:*",
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/contracts": {
       "name": "@ostia/contracts",
       "version": "0.0.0",
       "devDependencies": {
         "@ostia/tsconfig": "workspace:*",
+        "typescript": "catalog:",
+      },
+    },
+    "packages/credentials": {
+      "name": "@ostia/credentials",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@ostia/tsconfig": "workspace:*",
+        "@types/node": "catalog:",
         "typescript": "catalog:",
       },
     },
@@ -537,6 +560,10 @@
     "@ostia/api": ["@ostia/api@workspace:apps/api"],
 
     "@ostia/contracts": ["@ostia/contracts@workspace:packages/contracts"],
+
+    "@ostia/credentials": ["@ostia/credentials@workspace:packages/credentials"],
+
+    "@ostia/import": ["@ostia/import@workspace:db/import"],
 
     "@ostia/mcp": ["@ostia/mcp@workspace:apps/mcp"],
 
