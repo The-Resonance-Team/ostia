@@ -23,8 +23,8 @@ export type TelemetryOptions = {
  * Process-wide telemetry: structured JSON logs plus counters.
  *
  * Wave 1.2 wires the seam, not an exporter. A hosted collector (OTLP or the
- * platform's log drain) plugs in as another sink when Wave 1.3 picks the
- * hosting platform; callers keep using log() and count().
+ * platform's log drain) plugs in as another sink when the hosting platform's
+ * collector is configured (ADR 0019); callers keep using log() and count().
  */
 @Injectable()
 export class Telemetry {

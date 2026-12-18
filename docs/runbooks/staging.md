@@ -1,9 +1,11 @@
 # Staging environment runbook
 
-Status: **pipeline ready, hosting pending**. The Wave 1.3 spike decides the
-hosting platform, region, domain and identity provider. Until its ADR lands,
-the deploy workflow validates the environment and explicitly performs no
-deployment; it never fakes one.
+Status: **pipeline ready, hosting decided, infrastructure not provisioned**.
+ADR 0019 selects Fly.io Machines for the beta bundle, ADR 0020 managed
+PostgreSQL for durable state and ADR 0021 Singapore as the single region; the
+domain and identity provider are still one-time setup. Until the adapter and
+the GitHub environment values exist, the deploy workflow validates the
+environment and explicitly performs no deployment; it never fakes one.
 
 ## What is wired
 
@@ -30,19 +32,20 @@ Then add the values. The names are identical in both environments; the
 values must not be, except the keys the manifest marks shared
 (`OSTIA_LOG_FORMAT`).
 
-| Kind     | Name                   | Staging                  | Production                  |
-| -------- | ---------------------- | ------------------------ | --------------------------- |
-| Variable | `OSTIA_DEPLOY_ENABLED` | `false` until 1.3        | `false`                     |
-| Variable | `OSTIA_API_URL`        | staging API origin       | production API origin       |
-| Variable | `OSTIA_WEB_URL`        | staging web origin       | production web origin       |
-| Variable | `IMAGE_REPOSITORY`     | staging image repository | production image repository |
-| Variable | `OSTIA_LOG_FORMAT`     | `json` (shared)          | `json`                      |
-| Secret   | `DATABASE_URL`         | staging PostgreSQL       | production PostgreSQL       |
-| Secret   | `KMS_KEY_ID`           | staging key              | production key              |
-| Secret   | `OAUTH_CLIENT_ID`      | staging OAuth client     | production OAuth client     |
+| Kind     | Name                   | Staging                   | Production                  |
+| -------- | ---------------------- | ------------------------- | --------------------------- |
+| Variable | `OSTIA_DEPLOY_ENABLED` | `false` until the adapter | `false`                     |
+| Variable | `OSTIA_API_URL`        | staging API origin        | production API origin       |
+| Variable | `OSTIA_WEB_URL`        | staging web origin        | production web origin       |
+| Variable | `IMAGE_REPOSITORY`     | staging image repository  | production image repository |
+| Variable | `OSTIA_LOG_FORMAT`     | `json` (shared)           | `json`                      |
+| Secret   | `DATABASE_URL`         | staging PostgreSQL        | production PostgreSQL       |
+| Secret   | `KMS_KEY_ID`           | staging key               | production key              |
+| Secret   | `OAUTH_CLIENT_ID`      | staging OAuth client      | production OAuth client     |
 
 Hosting-specific values (container registry token, DNS credentials, TLS
-issuer) are added to the same table when the Wave 1.3 ADR names the platform.
+issuer) are added to the same table when the Fly.io adapter is provisioned
+(ADR 0019).
 Never copy a production credential into staging or the other way around.
 
 ## Deploy
@@ -81,9 +84,10 @@ stops before the migration job.
 Because a skipped staging deploy records `deployed: false`, production stays
 blocked until `OSTIA_DEPLOY_ENABLED=true` has run staging successfully.
 
-## Activation checklist after the Wave 1.3 ADR
+## Activation checklist (ADR 0019-0022 accepted)
 
-1. Record the ADR (hosting platform, region, domain, identity provider, state).
+1. Provision the Fly.io app, its managed PostgreSQL and the Cloudflare DNS/TLS
+   for the beta domain in Singapore (ADR 0019-0021).
 2. Add the provider adapter at `infra/<environment>/deploy.sh`. It receives
    `OSTIA_ENVIRONMENT` and `RELEASE_SHA` and must be idempotent.
 3. Provision staging resources under a separate project/account from

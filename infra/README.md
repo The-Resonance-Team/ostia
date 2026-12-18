@@ -3,9 +3,10 @@
 Hosting, network and deployment configuration.
 
 Wave 1.2 declares the staging and production environments in
-`environments/environments.json` with fake example values; the Wave 1.3 spike
-decides the hosting platform and region before any real infrastructure is
-created. The deploy adapter lands at `<environment>/deploy.sh` after that ADR.
+`environments/environments.json` with fake example values. ADR 0019 selects
+containers on one managed platform (Fly.io Machines) with managed PostgreSQL
+(ADR 0020) in Singapore (ADR 0021). The deploy adapter lands at
+`<environment>/deploy.sh` when the platform resources are provisioned.
 The Hub OCI, MySQL, Tunnel and Vercel configuration is inventoried in
 `docs/migration/wave0/03-external-baseline.md`; it is not copied here.
 
