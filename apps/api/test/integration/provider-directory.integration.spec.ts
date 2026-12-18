@@ -3,17 +3,21 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PROVIDER_NAMES } from '@ostia/contracts';
 import { createApp } from '../../src/bootstrap';
+import { useTempDataDir } from '../temp-data-dir';
 
 describe('GET /providers over HTTP', () => {
   let app: INestApplication;
+  let temp: ReturnType<typeof useTempDataDir>;
 
   beforeAll(async () => {
+    temp = useTempDataDir();
     app = await createApp();
     await app.init();
   });
 
   afterAll(async () => {
     await app.close();
+    temp.restore();
   });
 
   test('the directory is the composition root registrations', async () => {
