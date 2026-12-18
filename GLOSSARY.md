@@ -53,3 +53,10 @@ this file wins for new work.
 - **Snapshot** - the ported Control source tree inside the Ostia apps before the
   provider-first modules absorb it.
 - **Hub** - the source repository `xirothedev/hub`, read-only during migration.
+- **Export manifest** - the versioned record of one Wave 7 snapshot: source
+  schema version, per-namespace bytes, counts and checksums, owner, TTL and the
+  encrypted snapshot's cipher parameters. Its content checksum is reproducible
+  for the same source data; only the fields it lists as randomized differ.
+- **Export checkpoint** - the per-unit progress file that lets an interrupted
+  export resume without re-exporting completed tables or files. It is bound to
+  a source fingerprint and discarded after success.
