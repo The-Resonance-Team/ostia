@@ -372,6 +372,8 @@
     "src/platform/identity/session-token.ts",
     "src/platform/platform-config.ts",
     "src/platform/platform.tokens.ts",
+    "src/platform/prometheus.spec.ts",
+    "src/platform/prometheus.ts",
     "src/platform/request-telemetry.ts",
     "src/platform/telemetry.module.ts",
     "src/platform/telemetry.spec.ts",

@@ -185,6 +185,10 @@ describe('status endpoint', () => {
     });
     expect(typeof body.uptimeSeconds).toBe('number');
 
+    const exposition = await fetch(`http://127.0.0.1:${proxy.status?.port}/metrics`);
+    expect(exposition.status).toBe(200);
+    expect(await exposition.text()).toContain('ostia_proxy_active_connections 1');
+
     const missing = await fetch(`http://127.0.0.1:${proxy.status?.port}/nope`);
     expect(missing.status).toBe(404);
 

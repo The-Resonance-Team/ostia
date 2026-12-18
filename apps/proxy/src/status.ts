@@ -1,12 +1,13 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createConnection } from 'node:net';
-import type { Metrics } from './metrics';
+import { renderMetrics, type Metrics } from './metrics';
 
 /** JSON status endpoint the control API reads through `GET /proxy/status`. */
 export type StatusServer = ReturnType<typeof Bun.serve>;
 
 export const STATUS_PATH = '/proxy/status';
 export const HEALTH_PATH = '/health';
+export const METRICS_PATH = '/metrics';
 
 function authorized(request: Request, token: string | null): boolean {
   if (token === null) return true;
@@ -50,6 +51,12 @@ export function serveStatus(
         return Response.json({
           status: 'ok',
           uptimeSeconds: metrics.snapshot().uptimeSeconds,
+        });
+      },
+      [METRICS_PATH]: (request: Request) => {
+        if (!authorized(request, token)) return new Response('Unauthorized', { status: 401 });
+        return new Response(renderMetrics(metrics.snapshot()), {
+          headers: { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' },
         });
       },
     },

@@ -65,6 +65,38 @@ export class Metrics {
   }
 }
 
+/**
+ * Renders the proxy counters as Prometheus text exposition.
+ *
+ * No target label: the upstream address is deployment configuration and the
+ * status listener is private, but a metric label is the wrong place for it.
+ * A non-null last error becomes `ostia_proxy_last_error 1`; the message stays
+ * in the JSON status and the logs.
+ */
+export function renderMetrics(metrics: ProxyMetrics): string {
+  const lines = [
+    '# HELP ostia_proxy_active_connections Currently open relay connections.',
+    '# TYPE ostia_proxy_active_connections gauge',
+    'ostia_proxy_active_connections ' + metrics.activeConnections,
+    '# HELP ostia_proxy_connections_total Relay connections accepted since start.',
+    '# TYPE ostia_proxy_connections_total counter',
+    'ostia_proxy_connections_total ' + metrics.totalConnections,
+    '# HELP ostia_proxy_bytes_from_client_total Bytes relayed from clients to the upstream.',
+    '# TYPE ostia_proxy_bytes_from_client_total counter',
+    'ostia_proxy_bytes_from_client_total ' + metrics.bytesFromClient,
+    '# HELP ostia_proxy_bytes_to_client_total Bytes relayed from the upstream to clients.',
+    '# TYPE ostia_proxy_bytes_to_client_total counter',
+    'ostia_proxy_bytes_to_client_total ' + metrics.bytesToClient,
+    '# HELP ostia_proxy_last_error Whether the last relay recorded an error.',
+    '# TYPE ostia_proxy_last_error gauge',
+    'ostia_proxy_last_error ' + (metrics.lastError === null ? 0 : 1),
+    '# HELP ostia_proxy_uptime_seconds Seconds since the proxy process started.',
+    '# TYPE ostia_proxy_uptime_seconds gauge',
+    'ostia_proxy_uptime_seconds ' + metrics.uptimeSeconds,
+  ];
+  return lines.join('\n') + '\n';
+}
+
 export function describeError(error: unknown): string {
   if (error instanceof AggregateError) return error.errors.map(describeError).join('; ');
   if (error instanceof Error) {
