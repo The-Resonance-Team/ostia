@@ -20,31 +20,33 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ env.RELEASE_SHA }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - run: bun run build
-      # TODO(Wave 8): publish immutable image digests or deployment IDs, an
-      # SBOM, provenance, schema versions, contract checksum and policy
-      # revision, then smoke the candidate in staging.
-      - name: Write the release manifest
-        run: |
-          mkdir -p .scratch/release
-          {
-            echo '{'
-            echo "  \"sha\": \"$(git rev-parse HEAD)\","
-            echo "  \"bun\": \"$(bun --version)\","
-            echo "  \"lockfile\": \"$(sha256sum bun.lock | cut -d' ' -f1)\","
-            echo '  "policyRevision": "unversioned"'
-            echo '}'
-          } > .scratch/release/manifest.json
-          cat .scratch/release/manifest.json
+      - name: Release manifest, SBOM and provenance
+        # SBOM source is the resolved bun.lock graph; the manifest also records
+        # the contract checksum, the access-flows policy revision and schema
+        # versions. The script refuses a SHA that is not the checked-out tree.
+        run: >-
+          bun scripts/release/manifest.mjs
+          --out .scratch/release
+          --sha "$RELEASE_SHA"
+          --repository "${{ github.repository }}"
+          --ref "${{ github.ref }}"
+          --workflow "${{ github.workflow }}"
+          --run-id "${{ github.run_id }}"
+          --run-attempt "${{ github.run_attempt }}"
+      - name: Access-flows policy gate
+        run: bun scripts/release/policy-gate.mjs --manifest .scratch/release/manifest.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-candidate-${{ github.run_id }}
