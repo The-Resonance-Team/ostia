@@ -462,7 +462,11 @@ rollback detail: reconcile both writers' effects before deciding.
   status for the stabilization window; owners are `platform-oncall` and
   `release-owner`.
 - #80 verifies, revokes what is left, and writes the handoff report
-  (`docs/migration/wave9/cutover-report.md`) with the tester's sign-off.
+  (`docs/migration/wave9/cutover-report.md`, from
+  [the template](../migration/wave9/cutover-report-template.md)) with the
+  tester's sign-off. Re-run the writer and collector probes and build the
+  skeleton from the completed ledger with
+  `bun scripts/cutover/post-cutover.mjs --ledger <ledger> --database-url "$DATABASE_URL" --report-out <report>`.
 - The final snapshot stays restorable for the retention window before it is
   deleted from the secret-managed bucket.
 
