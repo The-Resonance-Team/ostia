@@ -68,6 +68,7 @@
     "src/credentials/secret-document.spec.ts",
     "src/credentials/secret-document.ts",
     "src/credentials/verify-credential.dto.ts",
+    "src/flows/flow-config.spec.ts",
     "src/flows/flow-config.ts",
     "src/flows/flow-policy.spec.ts",
     "src/flows/flow-policy.ts",

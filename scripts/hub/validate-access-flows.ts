@@ -36,11 +36,16 @@ function previousFlowIds(source: unknown, path: string) {
   return ids;
 }
 
-function checkHistory(policies: Policies, flows: FlowConfig['flows'], errors: string[]) {
+function checkHistory(
+  policies: Policies,
+  flows: FlowConfig['flows'],
+  policySource: string,
+  errors: string[],
+) {
   const base = process.env.BASE_SHA || 'HEAD';
   // GitHub uses an all-zero before SHA for the first push of a branch.
   if (/^0+$/.test(base)) return;
-  const sha = git('rev-parse', '--verify', '--end-of-options', `${base}^{commit}`).trim();
+  const sha = git('merge-base', base, 'HEAD').trim();
   const paths = git('ls-tree', '-r', '--name-only', sha, '--', catalogPath, policyPath)
     .trim()
     .split('\n');
@@ -67,6 +72,23 @@ function checkHistory(policies: Policies, flows: FlowConfig['flows'], errors: st
     if (!Object.hasOwn(policies.retired, id))
       errors.push(`${policyPath}: retired entry ${id} must be retained`);
   }
+
+  // A policy revision is a version, not a comment: it never goes backwards,
+  // and any change to policies.yaml requires the next revision.
+  const previousRevision = previousPolicy.policyRevision;
+  if (typeof previousRevision === 'number') {
+    if (policies.policyRevision < previousRevision)
+      errors.push(
+        `${policyPath}: policyRevision ${policies.policyRevision} is lower than ${previousRevision}`,
+      );
+    else if (
+      policies.policyRevision === previousRevision &&
+      git('show', `${sha}:${policyPath}`) !== policySource
+    )
+      errors.push(
+        `${policyPath}: policy changed without bumping policyRevision ${previousRevision}`,
+      );
+  }
 }
 
 try {
@@ -76,7 +98,7 @@ try {
   ]);
   const { flows, policies } = loadFlowConfig(catalogSource, policySource);
   const errors: string[] = [];
-  checkHistory(policies, flows, errors);
+  checkHistory(policies, flows, policySource, errors);
   if (errors.length) throw new Error(errors.join('\n'));
   process.stdout.write(
     `Validated ${flows.size} Control access Flows and ${Object.keys(policies.rules).length} rules.\n`,

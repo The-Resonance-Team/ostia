@@ -29,6 +29,7 @@ const profileByCredential = {
 } as const;
 
 type Catalog = {
+  schemaVersion: number;
   profiles: Record<
     string,
     { mode: 'single-account' | 'balanced'; issuer: 'provider' | 'control'; input: string[] }
@@ -42,7 +43,9 @@ type Catalog = {
 
 export type Activation = { status: 'enabled' | 'disabled'; reason?: string };
 export type Policies = {
+  schemaVersion: number;
   policyRevision: number;
+  catalogValidation?: string[];
   defaults: Activation & { paths: { provisioning: Activation } };
   flows: Record<string, Activation & { paths?: Record<string, Activation> }>;
   retired: Record<string, { reason: string }>;
@@ -52,6 +55,31 @@ export type Policies = {
 
 export const catalogPath = 'config/access-flows/catalog.yaml';
 export const policyPath = 'config/access-flows/policies.yaml';
+
+/** The only catalog and policy schema version this runtime understands. */
+export const SUPPORTED_SCHEMA_VERSION = 1;
+
+/**
+ * The catalog validation contract a policy may declare.
+ *
+ * The policy lists these names; the loader implements exactly this set and
+ * rejects a declaration that drifts from it in either direction, so a policy
+ * cannot claim a check the validator does not run.
+ */
+export const CATALOG_CHECKS = [
+  'cover-every-registered-provider-capability',
+  'unique-stable-service-and-flow-ids',
+  'resolve-rule-and-handler-references',
+  'enabled-flows-require-verified-issuance-and-operation-handlers',
+  'enabled-metered-flows-require-provider-quota-evidence',
+  'removing-a-flow-requires-a-retired-entry',
+  'retired-flow-ids-cannot-be-reused',
+] as const;
+export type CatalogCheck = (typeof CATALOG_CHECKS)[number];
+
+/** Flows served by a handler that is not an access-key adapter. */
+const otherFlowHandlers: Record<string, string> = { 'mcp.remote-oauth': 'mcp-oauth-server' };
+
 const ajv = new Ajv({ allErrors: true, ownProperties: true, strict: true });
 const validateCatalog = ajv.compile<Catalog>(catalogSchema);
 const validatePolicies = ajv.compile<Policies>(policySchema);
@@ -185,6 +213,37 @@ function checkReferences(
   for (const retired of Object.keys(policies.retired)) {
     if (flows.has(retired))
       errors.push(`${policyPath}: retired Flow ID ${retired} is still in the catalog`);
+    if (policies.flows[retired])
+      errors.push(`${policyPath}: retired Flow ID ${retired} still has a Flow policy`);
+  }
+}
+
+/**
+ * The policy's version and validation contract.
+ *
+ * Both documents declare the schema version this runtime implements, and the
+ * policy's catalogValidation list is exactly the checks loadFlowConfig runs:
+ * a missing or unknown name is a configuration error, not a silently skipped
+ * check.
+ */
+function checkVersions(catalog: Catalog, policies: Policies, errors: string[]) {
+  if (
+    catalog.schemaVersion !== SUPPORTED_SCHEMA_VERSION ||
+    policies.schemaVersion !== SUPPORTED_SCHEMA_VERSION
+  )
+    errors.push(
+      `${catalogPath}: catalog and policy schemaVersion must both be ${SUPPORTED_SCHEMA_VERSION}`,
+    );
+  if (catalog.schemaVersion !== policies.schemaVersion)
+    errors.push(`${policyPath}: schemaVersion must match ${catalogPath}`);
+  const declared = policies.catalogValidation ?? [];
+  const implemented = new Set<string>(CATALOG_CHECKS);
+  for (const check of declared) {
+    if (!implemented.has(check)) errors.push(`${policyPath}: unknown catalog validation ${check}`);
+  }
+  for (const check of CATALOG_CHECKS) {
+    if (!declared.includes(check))
+      errors.push(`${policyPath}: catalogValidation must declare ${check}`);
   }
 }
 
@@ -194,6 +253,7 @@ export function loadFlowConfig(catalogSource: string, policySource: string) {
   const errors: string[] = [];
   const flows = collectFlows(catalog, errors);
   compareRegistry(catalog, errors);
+  checkVersions(catalog, policies, errors);
   checkReferences(catalog, policies, flows, errors);
   checkBindings(catalog, policies, errors);
   if (errors.length) throw new Error(errors.join('\n'));
@@ -280,10 +340,13 @@ function checkBindings(catalog: Catalog, policies: Policies, errors: string[]) {
       }
     }
   }
-  if (policies.flows['ai.inference']?.status === 'enabled') {
-    errors.push(
-      `${policyPath}: ai.inference requires an access-key inference handler and quota collector`,
-    );
+  for (const id of Object.keys(catalog.otherFlows)) {
+    const enabled = policies.flows[id]?.status === 'enabled';
+    if (enabled && !otherFlowHandlers[id]) {
+      errors.push(
+        `${policyPath}: ${id} requires a verified handler and quota evidence before it can be enabled`,
+      );
+    }
   }
 }
 

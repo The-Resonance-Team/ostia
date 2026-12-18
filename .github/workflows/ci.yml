@@ -198,8 +198,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The validator reads the base revision to keep retired IDs reserved.
+          fetch-depth: 0
       - uses: ./.github/actions/setup
-      - run: bun run check:access-flows
+      - name: Validate the Flow catalog, policy, reservations and coverage
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bun run check:access-flows
 
   environment-config:
     name: environment-config
