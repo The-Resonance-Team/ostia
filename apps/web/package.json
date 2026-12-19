@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3000",
-    "build": "next build",
-    "start": "next start -p 3000",
-    "typecheck": "next typegen && tsc --noEmit",
+    "dev": "bun --bun next dev -p 3000",
+    "build": "bun --bun next build",
+    "start": "bun --bun next start -p 3000",
+    "typecheck": "bun --bun next typegen && bun check",
     "lint": "oxlint --max-warnings=0",
     "check": "bun run lint && bun run typecheck",
     "test": "bun test src",
@@ -60,6 +60,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "^0.8.1",
     "@faker-js/faker": "^10.5.0",
     "@ostia/tsconfig": "workspace:*",
     "@playwright/test": "^1.66.0",
@@ -68,7 +69,6 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "oxlint": "catalog:",
-    "typescript": "catalog:",
-    "@antithesishq/bombadil": "^0.8.1"
+    "typescript": "catalog:"
   }
 }

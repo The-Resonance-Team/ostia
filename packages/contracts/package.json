@@ -7,11 +7,11 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "check": "tsc --noEmit",
-    "typecheck": "tsc --noEmit"
+    "check": "bun check",
+    "typecheck": "bun check"
   },
   "devDependencies": {
-    "typescript": "catalog:",
-    "@ostia/tsconfig": "workspace:*"
+    "@ostia/tsconfig": "workspace:*",
+    "typescript": "catalog:"
   }
 }

@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "bun --watch src/main.ts",
     "start": "bun src/main.ts",
-    "build": "tsc --noEmit",
-    "typecheck": "tsc --noEmit",
+    "build": "bun check",
+    "typecheck": "bun check",
     "lint": "oxlint --max-warnings=0",
     "check": "bun run lint && bun run typecheck",
     "test": "bun test test/proxy.test.ts test/lifecycle.test.ts"
