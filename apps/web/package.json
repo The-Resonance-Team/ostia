@@ -6,7 +6,7 @@
     "dev": "bun --bun next dev -p 3000",
     "build": "bun --bun next build",
     "start": "bun --bun next start -p 3000",
-    "typecheck": "bun --bun next typegen && bun check",
+    "typecheck": "bun --bun next typegen && bun check --no-script",
     "lint": "oxlint --max-warnings=0",
     "check": "bun run lint && bun run typecheck",
     "test": "bun test src",
