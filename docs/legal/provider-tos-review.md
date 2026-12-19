@@ -563,10 +563,12 @@ depend on an Always Free tenancy for durable infrastructure.
    already done, and ask for reinstatement or a data-export window.
 4. **Always Free only:** Oracle's FAQ says such customers "are not eligible for
    Oracle Support" and "will not be eligible to raise a service request in My
-   Oracle Support". Use the Chat link in the console menu bar and the
+   Oracle Support". Use the Chat link in the console menu bar that the FAQ
+   points to, the
    [Cloud Customer Connect forums](https://cloudcustomerconnect.oracle.com/resources/9c8fa8f96f/summary)
-   as the FAQ directs, reply to the notice if it has a reply path, and decide
-   separately whether upgrading to a paid account is justified.
+   for the community support the FAQ mentions, and the reply path on the notice
+   if it has one; decide separately whether upgrading to a paid account is
+   justified.
 5. **Ask for export access, not just reinstatement.** If the tenancy will be
    terminated, request a window to export data. Oracle's FAQ says reclaimed
    resources "can't be restored", so assume data loss once the tenancy closes.
