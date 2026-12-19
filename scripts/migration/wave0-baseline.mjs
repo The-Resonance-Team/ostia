@@ -1,9 +1,9 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Wave 0.1 baseline tooling for the Control extraction from Hub to Ostia.
 //
-//   node scripts/migration/wave0-baseline.mjs --paths   print the tracked path list at the pinned SHA
-//   node scripts/migration/wave0-baseline.mjs --drift   diff the pinned list against the plan baseline (651)
-//   node scripts/migration/wave0-baseline.mjs --check   verify the manifest (coverage, counts, drift) against the pinned SHA
+//   bun scripts/migration/wave0-baseline.mjs --paths   print the tracked path list at the pinned SHA
+//   bun scripts/migration/wave0-baseline.mjs --drift   diff the pinned list against the plan baseline (651)
+//   bun scripts/migration/wave0-baseline.mjs --check   verify the manifest (coverage, counts, drift) against the pinned SHA
 //
 // The Hub checkout is read from HUB_DIR and defaults to /home/xiro/workspace/hub.
 // The tool never writes to the Hub checkout.
