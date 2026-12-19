@@ -43,7 +43,7 @@ type Case = {
 const CASES: Case[] = [
   {
     name: 'a pinned request bypasses routing even with lower headroom',
-    quotas: { cloudflare: { limit: 100, used: 90 }, 'oracle-cloud': { limit: 100, used: 1 } },
+    quotas: { cloudflare: { limit: 100, used: 90 }, vercel: { limit: 100, used: 1 } },
     pin: 'cloudflare',
     expectedSends: ['cloudflare'],
     expected: { provider: 'cloudflare', reason: 'pinned', outcome: 'sent' },
@@ -51,62 +51,62 @@ const CASES: Case[] = [
   {
     name: 'a pinned request to an unconfigured Provider fails without sending',
     quotas: { cloudflare: { limit: 100, used: 0 } },
-    configured: ['oracle-cloud'],
+    configured: ['vercel'],
     pin: 'cloudflare',
     expectedSends: [],
     expected: { provider: 'cloudflare', reason: 'pinned', outcome: 'failed' },
   },
   {
     name: 'the highest headroom wins',
-    quotas: { cloudflare: { limit: 100, used: 80 }, 'oracle-cloud': { limit: 100, used: 10 } },
-    expectedSends: ['oracle-cloud'],
-    expected: { provider: 'oracle-cloud', reason: 'highest-headroom', outcome: 'sent' },
+    quotas: { cloudflare: { limit: 100, used: 80 }, vercel: { limit: 100, used: 10 } },
+    expectedSends: ['vercel'],
+    expected: { provider: 'vercel', reason: 'highest-headroom', outcome: 'sent' },
   },
   {
     name: 'a tie goes round-robin: the first request picks the first Provider',
-    quotas: { cloudflare: { limit: 10, used: 5 }, 'oracle-cloud': { limit: 10, used: 5 } },
+    quotas: { cloudflare: { limit: 10, used: 5 }, vercel: { limit: 10, used: 5 } },
     expectedSends: ['cloudflare'],
     expected: { provider: 'cloudflare', reason: 'highest-headroom', outcome: 'sent' },
   },
   {
     name: 'unknown quota counts as exhausted and is skipped',
-    quotas: { cloudflare: 'unknown', 'oracle-cloud': { limit: 100, used: 20 } },
-    expectedSends: ['oracle-cloud'],
-    expected: { provider: 'oracle-cloud', reason: 'highest-headroom', outcome: 'sent' },
+    quotas: { cloudflare: 'unknown', vercel: { limit: 100, used: 20 } },
+    expectedSends: ['vercel'],
+    expected: { provider: 'vercel', reason: 'highest-headroom', outcome: 'sent' },
   },
   {
     name: 'all exhausted fails instead of guessing',
-    quotas: { cloudflare: { limit: 10, used: 10 }, 'oracle-cloud': { limit: 10, used: 10 } },
+    quotas: { cloudflare: { limit: 10, used: 10 }, vercel: { limit: 10, used: 10 } },
     expectedSends: [],
     expected: { provider: null, reason: 'highest-headroom', outcome: 'failed' },
   },
   {
     name: 'a quota failure falls back to the next Provider',
-    quotas: { cloudflare: { limit: 100, used: 0 }, 'oracle-cloud': { limit: 100, used: 50 } },
+    quotas: { cloudflare: { limit: 100, used: 0 }, vercel: { limit: 100, used: 50 } },
     failing: { cloudflare: 'quota exceeded' },
-    expectedSends: ['cloudflare', 'oracle-cloud'],
+    expectedSends: ['cloudflare', 'vercel'],
     exhausted: ['cloudflare'],
-    expected: { provider: 'oracle-cloud', reason: 'fallback', outcome: 'sent' },
+    expected: { provider: 'vercel', reason: 'fallback', outcome: 'sent' },
   },
   {
     name: 'a 429 HTTP error falls back even when the message says nothing about quota',
-    quotas: { cloudflare: { limit: 100, used: 0 }, 'oracle-cloud': { limit: 100, used: 50 } },
+    quotas: { cloudflare: { limit: 100, used: 0 }, vercel: { limit: 100, used: 50 } },
     failingStatus: { cloudflare: 429 },
-    expectedSends: ['cloudflare', 'oracle-cloud'],
+    expectedSends: ['cloudflare', 'vercel'],
     exhausted: ['cloudflare'],
-    expected: { provider: 'oracle-cloud', reason: 'fallback', outcome: 'sent' },
+    expected: { provider: 'vercel', reason: 'fallback', outcome: 'sent' },
   },
   {
     name: 'a 402 payment-required error counts as quota and falls back',
-    quotas: { cloudflare: { limit: 100, used: 0 }, 'oracle-cloud': { limit: 100, used: 50 } },
+    quotas: { cloudflare: { limit: 100, used: 0 }, vercel: { limit: 100, used: 50 } },
     failingStatus: { cloudflare: 402 },
-    expectedSends: ['cloudflare', 'oracle-cloud'],
+    expectedSends: ['cloudflare', 'vercel'],
     exhausted: ['cloudflare'],
-    expected: { provider: 'oracle-cloud', reason: 'fallback', outcome: 'sent' },
+    expected: { provider: 'vercel', reason: 'fallback', outcome: 'sent' },
   },
   {
     name: 'a non-quota failure is recorded and not retried elsewhere',
-    quotas: { cloudflare: { limit: 100, used: 0 }, 'oracle-cloud': { limit: 100, used: 50 } },
+    quotas: { cloudflare: { limit: 100, used: 0 }, vercel: { limit: 100, used: 50 } },
     failing: { cloudflare: 'bad request: invalid payload' },
     expectedSends: ['cloudflare'],
     expected: { provider: 'cloudflare', reason: 'highest-headroom', outcome: 'failed' },
@@ -117,7 +117,7 @@ describe('Router', () => {
   test.each(CASES)('$name', async (testCase) => {
     const sends: ProviderName[] = [];
     const adapters = new NotificationAdapters(
-      (testCase.configured ?? ['cloudflare', 'oracle-cloud']).map((provider) =>
+      (testCase.configured ?? ['cloudflare', 'vercel']).map((provider) =>
         fakeAdapter(
           provider,
           sends,
@@ -233,7 +233,7 @@ describe('Router', () => {
           return { delivery: 'fixture delivery' };
         },
       };
-      const adapters = new NotificationAdapters([preferred, accountAdapter('oracle-cloud', seen)]);
+      const adapters = new NotificationAdapters([preferred, accountAdapter('vercel', seen)]);
       const source: QuotaUsageSource = {
         name: 'fixture',
         fetchUsage: async (_provider, _capability, label) => ({
@@ -312,7 +312,7 @@ describe('Router', () => {
     const sends: ProviderName[] = [];
     const adapters = new NotificationAdapters([
       fakeAdapter('cloudflare', sends),
-      fakeAdapter('oracle-cloud', sends),
+      fakeAdapter('vercel', sends),
     ]);
     const source: QuotaUsageSource = {
       name: 'table',
@@ -330,7 +330,7 @@ describe('Router', () => {
 
     expect([first.provider, second.provider, third.provider]).toEqual([
       'cloudflare',
-      'oracle-cloud',
+      'vercel',
       'cloudflare',
     ]);
   });
@@ -351,13 +351,13 @@ describe('Router', () => {
     await router.notify({ message: 'hello' });
 
     expect(counter.used('cloudflare', 'notifications')).toBe(1);
-    expect(counter.used('oracle-cloud', 'notifications')).toBe(0);
+    expect(counter.used('vercel', 'notifications')).toBe(0);
   });
 
   test('readiness reports one reason per supported candidate', async () => {
     const adapters = new NotificationAdapters([
       fakeAdapter('cloudflare', []),
-      fakeAdapter('oracle-cloud', []),
+      fakeAdapter('vercel', []),
       { ...fakeAdapter('resend', []), isConfigured: () => false },
     ]);
     const source: QuotaUsageSource = {
@@ -365,7 +365,7 @@ describe('Router', () => {
       fetchUsage: async (provider) =>
         provider === 'cloudflare'
           ? { limit: 10, used: 4, remaining: 6 }
-          : provider === 'oracle-cloud'
+          : provider === 'vercel'
             ? { limit: 10, used: 10, remaining: 0 }
             : undefined,
     };
@@ -378,17 +378,17 @@ describe('Router', () => {
     const reasons = Object.fromEntries(row!.candidates.map((item) => [item.provider, item.reason]));
 
     expect(reasons.cloudflare).toBe('ready');
-    expect(reasons['oracle-cloud']).toBe('allowance-exhausted');
+    expect(reasons['vercel']).toBe('allowance-exhausted');
     expect(reasons.resend).toBe('no-credentials');
     // Providers without a notification adapter are not candidates.
-    expect(reasons.vercel).toBeUndefined();
+    expect(reasons.aws).toBeUndefined();
     expect(row!.candidates).toHaveLength(3);
   });
 
   test('readiness marks candidates outside the global pin', async () => {
     const adapters = new NotificationAdapters([
       fakeAdapter('cloudflare', []),
-      fakeAdapter('oracle-cloud', []),
+      fakeAdapter('vercel', []),
     ]);
     const source: QuotaUsageSource = {
       name: 'pin',
@@ -409,7 +409,7 @@ describe('Router', () => {
 
     expect(row!.ready).toBe(true);
     expect(reasons.cloudflare).toBe('ready');
-    expect(reasons['oracle-cloud']).toBe('outside-pin');
+    expect(reasons['vercel']).toBe('outside-pin');
     rmSync(pinPath, { force: true });
   });
 

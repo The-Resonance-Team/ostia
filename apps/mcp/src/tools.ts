@@ -6,7 +6,7 @@ import type { ControlApiClient } from './control-client';
 export const providerName = z
   .string()
   .min(1)
-  .describe('Provider to pin the request to, e.g. cloudflare, oracle-cloud, vercel.');
+  .describe('Provider to pin the request to, e.g. cloudflare, vercel, firecrawl.');
 
 /** A JSON object: the shape both `input` and `options` take. */
 const jsonObject = z.record(z.string(), z.unknown());

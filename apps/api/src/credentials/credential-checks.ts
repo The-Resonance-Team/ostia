@@ -4,7 +4,7 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { dataFile } from '../data-dir';
-import { PROVIDER_NAMES, type ProviderName } from '../providers/provider';
+import { activeProviderNames, type ProviderName } from '../providers/provider';
 import { CapabilityAdapterRegistry } from '../providers/capability-adapter-registry';
 import type { InventoryReport } from '../providers/capability-adapter';
 import { masterKey } from './secret-document';
@@ -148,12 +148,10 @@ export class CredentialChecks {
   private async verify(scope: Scope): Promise<CredentialVerification> {
     const adapter = this.capabilities.find(scope.provider, scope.capability);
     if (!adapter) return outcome('unsupported', 'This provider has no adapter for this service.');
-    if (
-      !(
-        adapter.isConfigured?.(scope.account) ??
-        this.credentials.isConfigured(scope.provider, scope.capability, scope.account)
-      )
-    )
+    if (!(
+      adapter.isConfigured?.(scope.account) ??
+      this.credentials.isConfigured(scope.provider, scope.capability, scope.account)
+    ))
       return outcome('incomplete', 'Add the required credential fields and check again.');
     if (adapter.inventorySource === 'configuration')
       return outcome(
@@ -255,7 +253,7 @@ export class CredentialChecks {
     const offset = 4 * 60 * 60_000;
     const boundary = Math.floor((now + offset) / dayMs) * dayMs - offset;
     const due: Scope[] = [];
-    for (const provider of PROVIDER_NAMES) {
+    for (const provider of activeProviderNames) {
       const scopes = this.scopes(provider);
       if (!scopes.length) continue;
       // oxlint-disable-next-line eslint/no-await-in-loop
@@ -309,7 +307,7 @@ export class CredentialChecks {
 
   async list(): Promise<CredentialVerificationHistory[]> {
     const accounts = new Map(
-      PROVIDER_NAMES.flatMap((provider) =>
+      activeProviderNames.flatMap((provider) =>
         this.credentials
           .accounts(provider)
           .map(

@@ -20,6 +20,7 @@ import { OracleCloudProductsModule } from '../modules/oracle-cloud/products/orac
 import { UpstashConnectionModule } from '../modules/upstash/connection/upstash-connection.module';
 import { UpstashProductsModule } from '../modules/upstash/products/upstash-products.module';
 import { defineProvider, type ProviderRegistration } from './provider-registration';
+import { isDisabledProvider } from './provider';
 import { PROVIDERS } from './provider-catalog';
 
 /**
@@ -28,6 +29,11 @@ import { PROVIDERS } from './provider-catalog';
  * This array is the composition root's input: adding a Provider means adding
  * its registration (and, from Wave 3 on, its public module here), not editing
  * the directory. `OSTIA_PROVIDERS` narrows the list for a QA deployment.
+ *
+ * A Provider named in `DISABLED_PROVIDER_NAMES` is filtered out after its
+ * registration is built: the module mapping below stays intact, so removing
+ * the name from that list is the whole re-enable change
+ * (docs/architecture/module-boundaries.md).
  */
 export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS.map(({ name }) =>
   defineProvider({
@@ -84,14 +90,16 @@ export const PROVIDER_REGISTRATIONS: readonly ProviderRegistration[] = PROVIDERS
       modules: [SentryModule],
     }),
   }),
-);
+).filter(({ name }) => !isDisabledProvider(name));
 
 /**
  * The registrations a deployment enables.
  *
  * With no selection every registration is enabled; `OSTIA_PROVIDERS` is a
  * comma-separated allowlist, and the Cloudflare-only QA switch narrows it
- * further. An unknown name is an error, not a silently empty directory.
+ * further. An unknown name is an error, not a silently empty directory, and a
+ * temporarily disabled Provider is refused explicitly so the allowlist can
+ * never re-enable it by accident.
  */
 export function enabledProviderRegistrations(
   env: Record<string, string | undefined> = process.env,
@@ -107,6 +115,11 @@ export function enabledProviderRegistrations(
   if (selected.length === 0) return [...registrations];
   const known = new Set<string>(registrations.map(({ name }) => name));
   for (const name of selected) {
+    if (isDisabledProvider(name)) {
+      throw new Error(
+        `Provider "${name}" is temporarily disabled and cannot be enabled with OSTIA_PROVIDERS (see docs/architecture/module-boundaries.md)`,
+      );
+    }
     if (!known.has(name)) throw new Error(`Unknown Provider "${name}" in OSTIA_PROVIDERS`);
   }
   return registrations.filter(({ name }) => selected.includes(name));

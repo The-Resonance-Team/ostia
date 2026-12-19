@@ -5,7 +5,7 @@ import { CredentialChecks } from '../credentials/credential-checks';
 import { RedactionService } from '../credentials/redaction.service';
 import { getHostedState } from '../hosted-state';
 import { CAPABILITIES } from '../providers/capability';
-import { PROVIDER_NAMES } from '../providers/provider';
+import { activeProviderNames } from '../providers/provider';
 import { QuotaTracker } from '../quotas/quota-tracker';
 import { Observations } from './observations';
 
@@ -80,7 +80,7 @@ export class QuotaSampler implements OnModuleInit, OnModuleDestroy {
   }
 
   private hasConfiguredAccount(): boolean {
-    return PROVIDER_NAMES.some((provider) =>
+    return activeProviderNames.some((provider) =>
       this.credentials
         .accounts(provider)
         .some((account) =>

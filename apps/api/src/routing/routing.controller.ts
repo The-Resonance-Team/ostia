@@ -112,8 +112,13 @@ export class RoutingController {
    */
   @Get('adapter-surfaces')
   surfaces(): Promise<AdapterSurface[]> {
+    // A disabled Provider keeps its adapters and stored Credentials, but it is
+    // not served: leave it out of the surface directory.
+    const adapters = this.capabilities
+      .list()
+      .filter(({ provider }) => isActiveProviderName(provider));
     return Promise.all(
-      this.capabilities.list().flatMap((adapter) =>
+      adapters.flatMap((adapter) =>
         this.credentials.accounts(adapter.provider).map(async (account) => {
           const configured =
             adapter.isConfigured?.(account) ??
