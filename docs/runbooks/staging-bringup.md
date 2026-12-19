@@ -561,12 +561,14 @@ exchanges the identity code and hands a single-use code to the tenant host
 
 ### E3. Two-user sign-in test (alice/bob)
 
-First the automated host-isolation test, locally only: it drops and rebuilds
-its database, so never point it at staging.
+First the automated host-isolation test, locally only: the API fixture drops
+and rebuilds its own database on the server `DATABASE_URL` points at, so never
+point it at staging. Use a local PostgreSQL where the role can create
+databases:
 
 ```sh
 cd apps/web
-DATABASE_URL="$DATABASE_URL" bun run test:e2e
+DATABASE_URL='postgres://ostia:ostia@127.0.0.1:5432/ostia_test' bun run test:e2e auth-hosts.spec.ts
 ```
 
 It signs alice into `alice.ostia.test` and bob into `bob.ostia.test` (Playwright
