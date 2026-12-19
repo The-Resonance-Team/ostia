@@ -1,13 +1,13 @@
 # Provider ToS review: third-party account control
 
-| Field    | Value                                                                 |
-| -------- | --------------------------------------------------------------------- |
-| Ticket   | The-Resonance-Team/ostia#88 (map #1)                                    |
-| Owner    | Legal / Platform                                                      |
-| Written  | 2026-12-19                                                            |
-| Scope    | The 17 Providers in the Ostia Provider catalog                         |
-| Trigger  | A tenancy was locked after Oracle declined a request                    |
-| Deliverable | This file, `docs/legal/provider-tos-review.md`                     |
+| Field       | Value                                                |
+| ----------- | ---------------------------------------------------- |
+| Ticket      | The-Resonance-Team/ostia#88 (map #1)                 |
+| Owner       | Legal / Platform                                     |
+| Written     | 2026-12-19                                           |
+| Scope       | The 17 Providers in the Ostia Provider catalog       |
+| Trigger     | A tenancy was locked after Oracle declined a request |
+| Deliverable | This file, `docs/legal/provider-tos-review.md`       |
 
 ## Why this review exists
 
@@ -68,25 +68,25 @@ the Provider supports it.
 
 ## Risk summary
 
-| Provider      | Third-party control allowed? | Risk   | Required pattern                                                                 |
-| ------------- | ---------------------------- | ------ | -------------------------------------------------------------------------------- |
-| Cloudflare    | Yes, with conditions         | Medium | OAuth app or scoped API token; user-owned account; no account creation or pooling |
+| Provider      | Third-party control allowed? | Risk   | Required pattern                                                                                                  |
+| ------------- | ---------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| Cloudflare    | Yes, with conditions         | Medium | OAuth app or scoped API token; user-owned account; no account creation or pooling                                 |
 | Oracle Cloud  | Restricted                   | High   | User-owned paid tenancy; least-privilege signing key; no shared tenancy; no durable infrastructure on Always Free |
-| Vercel        | Yes, with conditions         | Medium | OAuth integration or scoped token; unique per-user credentials                   |
-| Firecrawl     | Restricted                   | High   | Written commercial authorization; per-user key                                   |
-| Context7      | Yes, with conditions         | Medium | Per-user Upstash/Context7 key through MCP; no key pooling                         |
-| Neon          | Yes                          | Low    | OAuth or org-scoped API key per user                                              |
-| Supabase      | Yes, with conditions         | Medium | Per-user personal access token; never expose the service to third parties; reseller path if Ostia provisions |
-| Turso         | Unverified                   | High   | Do not integrate until written terms are obtained                                 |
-| Upstash       | Yes, with conditions         | Medium | Per-user API key; no automated signup; one free account per person                |
-| Resend        | Yes, with conditions         | Medium | Per-user API key and user-owned sending domain                                    |
-| AWS           | Yes, with conditions         | Medium | Cross-account role with ExternalId or Identity Center; no root keys               |
-| Google Cloud  | Yes, with conditions         | Medium | OAuth or Workload Identity Federation; minimal service-account roles              |
-| Azure         | Yes, with conditions         | Medium | Multi-tenant Entra app with admin consent; per-subscription service principal     |
-| GitHub        | Yes                          | Low    | GitHub App installation tokens with fine-grained permissions                      |
-| Grafana Cloud | Yes, with conditions         | Medium | Service-account token per org; no resale or competing product                    |
-| MongoDB Atlas | Yes, with conditions         | Medium | Per-user programmatic key, org/project scoped, IP access list                     |
-| Sentry        | Restricted                   | High   | Per-customer org with its own token; written clarification or partner agreement   |
+| Vercel        | Yes, with conditions         | Medium | OAuth integration or scoped token; unique per-user credentials                                                    |
+| Firecrawl     | Restricted                   | High   | Written commercial authorization; per-user key                                                                    |
+| Context7      | Yes, with conditions         | Medium | Per-user Upstash/Context7 key through MCP; no key pooling                                                         |
+| Neon          | Yes                          | Low    | OAuth or org-scoped API key per user                                                                              |
+| Supabase      | Yes, with conditions         | Medium | Per-user personal access token; never expose the service to third parties; reseller path if Ostia provisions      |
+| Turso         | Unverified                   | High   | Do not integrate until written terms are obtained                                                                 |
+| Upstash       | Yes, with conditions         | Medium | Per-user API key; no automated signup; one free account per person                                                |
+| Resend        | Yes, with conditions         | Medium | Per-user API key and user-owned sending domain                                                                    |
+| AWS           | Yes, with conditions         | Medium | Cross-account role with ExternalId or Identity Center; no root keys                                               |
+| Google Cloud  | Yes, with conditions         | Medium | OAuth or Workload Identity Federation; minimal service-account roles                                              |
+| Azure         | Yes, with conditions         | Medium | Multi-tenant Entra app with admin consent; per-subscription service principal                                     |
+| GitHub        | Yes                          | Low    | GitHub App installation tokens with fine-grained permissions                                                      |
+| Grafana Cloud | Yes, with conditions         | Medium | Service-account token per org; no resale or competing product                                                     |
+| MongoDB Atlas | Yes, with conditions         | Medium | Per-user programmatic key, org/project scoped, IP access list                                                     |
+| Sentry        | Restricted                   | High   | Per-customer org with its own token; written clarification or partner agreement                                   |
 
 Counts: allowed 13 (11 with conditions, 2 plain), restricted 3, unverified 1.
 Risk: 2 low, 11 medium, 4 high.
@@ -99,6 +99,7 @@ Risk: 2 low, 11 medium, 4 high.
 - **Sources:** [Self-Serve Subscription Agreement](https://www.cloudflare.com/terms/),
   [Website Terms](https://www.cloudflare.com/website-terms/).
 - **Quotes:**
+
   > "If you permit third parties to access your Cloudflare account (e.g., by
   > providing your API token or using OAuth), you do so at your sole risk and
   > Cloudflare will not be directly or indirectly responsible or liable to you
@@ -116,6 +117,7 @@ Risk: 2 low, 11 medium, 4 high.
   third party" and "(e) introduce software or automated agents or scripts into
   the Services so as to produce multiple accounts, generate automated searches,
   requests or queries, or to strip or mine data from the Services".
+
 - **Verdict:** third-party access is explicitly contemplated, with the risk on
   the user. Allowed with conditions.
 - **Risk:** medium.
@@ -133,6 +135,7 @@ Risk: 2 low, 11 medium, 4 high.
   [Oracle Cloud Free Tier FAQ](https://www.oracle.com/cloud/free/faq/),
   [Oracle Terms of Use](https://www.oracle.com/legal/terms/).
 - **Quotes (CSA):**
+
   > "Except as permitted by this Agreement or Your order, You may not, and may
   > not cause or permit others to: ... (c) license, sell, transfer, assign,
   > distribute, outsource, permit timesharing or service bureau use of,
@@ -149,7 +152,9 @@ Risk: 2 low, 11 medium, 4 high.
   "to perform cyber currency or crypto currency mining" and for "network
   discovery, port and service identification, vulnerability scanning, password
   cracking or remote access testing".
+
 - **Quotes (Free Tier FAQ):**
+
   > "One Oracle Cloud Free Trial or Always Free account is permitted per
   > person."
 
@@ -160,6 +165,7 @@ Risk: 2 low, 11 medium, 4 high.
 
   > "Customers using only Always Free resources are not eligible for Oracle
   > Support."
+
 - **Verdict:** restricted for Ostia's managed model. A user's own paid tenancy
   with a user-owned key can be argued to be the user's agent, but the
   "service bureau"/"make available to any third party" clause, the one-account
@@ -179,6 +185,7 @@ Risk: 2 low, 11 medium, 4 high.
 - **Sources:** [Terms of Service](https://vercel.com/legal/terms),
   [Acceptable Use Policy](https://vercel.com/legal/acceptable-use-policy).
 - **Quotes:**
+
   > "Each user must have unique login credentials that must not be shared by
   > multiple users."
 
@@ -191,6 +198,7 @@ Risk: 2 low, 11 medium, 4 high.
   The AUP prohibits "using automation to interact with Vercel's website, create
   multiple accounts, extract data, submit requests or queries, or search
   requests", and the terms prohibit sublicensing or reselling the Services.
+
 - **Verdict:** allowed with conditions. Third-party tools are explicitly
   contemplated, but credentials must stay unique per person.
 - **Risk:** medium.
@@ -204,6 +212,7 @@ Risk: 2 low, 11 medium, 4 high.
 - **Auth Ostia uses:** API key.
 - **Sources:** [Terms of Service](https://www.firecrawl.dev/terms-of-service).
 - **Quotes:**
+
   > "Use the Services for any commercial purposes except as expressly
   > authorized by Firecrawl" (listed prohibited activity).
 
@@ -226,6 +235,7 @@ Risk: 2 low, 11 medium, 4 high.
   [Context7 Addendum (PDF)](https://upstash.com/trust/context7addendum.pdf).
   The page at https://context7.com/terms returned no readable terms content.
 - **Quotes (addendum):**
+
   > "Maintain security of account credentials and API keys, and promptly report
   > any suspected breaches"
 
@@ -235,6 +245,7 @@ Risk: 2 low, 11 medium, 4 high.
   Upstash's terms also say "One person or legal entity may maintain no more
   than one free account" and "Your login may only be used by one person - i.e.,
   a single login may not be shared by multiple people."
+
 - **Verdict:** allowed with conditions. Context7 is itself an MCP product and
   the addendum governs integrations, so an MCP-based third-party app is the
   intended shape.
@@ -248,11 +259,13 @@ Risk: 2 low, 11 medium, 4 high.
 - **Auth Ostia uses:** Bearer API key.
 - **Sources:** [Terms of Service](https://neon.com/terms-of-service).
 - **Quotes:**
+
   > "Application Programming Interface (API) access: Public product APIs can
   > be accessed using an API key or through Oauth authorization."
 
   The agreement is the Databricks platform agreement (Neon is a Databricks
   company), with the usual customer-responsibility and security sections.
+
 - **Verdict:** allowed. API access by key or OAuth is explicitly described.
 - **Risk:** low.
 - **Required pattern:** OAuth where available, otherwise an org-scoped API key
@@ -265,12 +278,14 @@ Risk: 2 low, 11 medium, 4 high.
   storage data plane.
 - **Sources:** [Terms of Service](https://supabase.com/terms).
 - **Quotes:**
+
   > "Customer shall not at any time, directly or indirectly, and shall not
   > permit any Authorized Users to: ... (ii) rent, lease, lend, sell, license,
   > sublicense, assign, distribute, publish, transfer, or otherwise make
   > available the Services or Documentation to any third party"
 
   The agreement also defines Authorized Users and a reseller purchase path.
+
 - **Verdict:** allowed with conditions. A user's own project and organization
   are fine; exposing Supabase to people outside the customer's organization is
   not.
@@ -303,6 +318,7 @@ Risk: 2 low, 11 medium, 4 high.
   Bearer for the Redis REST data plane.
 - **Sources:** [Terms of Service](https://upstash.com/trust/terms).
 - **Quotes:**
+
   > "One person or legal entity may maintain no more than one free account."
 
   > "Your login may only be used by one person - i.e., a single login may not
@@ -314,6 +330,7 @@ Risk: 2 low, 11 medium, 4 high.
   > "You agree not to reproduce, duplicate, copy, reverse engineer, sell, resell
   > or exploit any portion of the Service, use of the Service, or access to the
   > Service without Upstash's express written permission."
+
 - **Verdict:** allowed with conditions. A user's own key in a user's own
   account is fine; automated signup and shared logins are not.
 - **Risk:** medium.
@@ -326,12 +343,14 @@ Risk: 2 low, 11 medium, 4 high.
 - **Auth Ostia uses:** API key.
 - **Sources:** [Terms of Service](https://resend.com/legal/terms-of-service).
 - **Quotes:**
+
   > "You are responsible for maintaining the confidentiality of your account
   > and password, including but not limited to the restriction of access to
   > your computer and/or account."
 
   The terms also allow Resend to modify or discontinue the Free Tier at any
   time and to convert it to paid if usage exceeds limits.
+
 - **Verdict:** allowed with conditions. The terms are generic SaaS terms and
   put the account holder in control.
 - **Risk:** medium.
@@ -346,6 +365,7 @@ Risk: 2 low, 11 medium, 4 high.
 - **Sources:** [AWS Customer Agreement](https://aws.amazon.com/agreement/),
   [AWS Acceptable Use Policy](https://aws.amazon.com/aup/).
 - **Quotes:**
+
   > "AWS log-in credentials and private keys generated by the Services are for
   > your internal use only and you will not sell, transfer or sublicense them to
   > any other entity or person, except that you may disclose your private key to
@@ -359,6 +379,7 @@ Risk: 2 low, 11 medium, 4 high.
   The AUP prohibits use "for any illegal or fraudulent activity", "to violate
   the rights of others" or "to violate the security, integrity, or availability
   of any user, network, computer or communications system".
+
 - **Verdict:** allowed with conditions. Ostia can be the user's "agent ...
   performing work on your behalf", but the key must never be resold or
   transferred.
@@ -373,6 +394,7 @@ Risk: 2 low, 11 medium, 4 high.
 - **Sources:** [Google Cloud Platform Terms](https://cloud.google.com/terms/),
   [Cloud Acceptable Use Policy](https://cloud.google.com/terms/aup).
 - **Quotes:**
+
   > "Customer must have an Account to use the Services and is responsible for
   > the information it provides to create the Account, the security of its
   > passwords for the Account (including any keys for Google APIs) and for any
@@ -381,6 +403,7 @@ Risk: 2 low, 11 medium, 4 high.
   The AUP prohibits using the Services "to alter, disable, interfere with or
   circumvent any aspect of the Services, Software, or the equipment used to
   provide the Services".
+
 - **Verdict:** allowed with conditions.
 - **Risk:** medium.
 - **Required pattern:** OAuth or Workload Identity Federation where possible;
@@ -394,6 +417,7 @@ Risk: 2 low, 11 medium, 4 high.
 - **Sources:** [Microsoft Services Agreement](https://www.microsoft.com/servicesagreement/),
   [Microsoft Product Terms for Online Services](https://www.microsoft.com/licensing/terms/product/ForOnlineServices/All).
 - **Quotes (Product Terms, Acceptable Use Policy):**
+
   > "Neither Customer, nor those that access an Online Service through
   > Customer, may use an Online Service: ... to mine cryptocurrency; ... to
   > replicate product functionality; ... to scrape or use other data extraction
@@ -401,6 +425,7 @@ Risk: 2 low, 11 medium, 4 high.
 
   The Services Agreement has a dedicated "Using Third-Party Apps and Services"
   section.
+
 - **Verdict:** allowed with conditions.
 - **Risk:** medium.
 - **Required pattern:** a multi-tenant Entra ID app with admin consent and a
@@ -413,6 +438,7 @@ Risk: 2 low, 11 medium, 4 high.
 - **Sources:** [Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service),
   [Acceptable Use Policies](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies).
 - **Quotes:**
+
   > "You agree to these Terms of Service, plus this Section H, when using any
   > of GitHub's APIs (Application Programming Interface), including use of the
   > API through a third party product that accesses GitHub."
@@ -423,6 +449,7 @@ Risk: 2 low, 11 medium, 4 high.
 
   > "Your login may only be used by one person - i.e., a single login may not
   > be shared by multiple people."
+
 - **Verdict:** allowed. GitHub explicitly writes its API terms for third-party
   products.
 - **Risk:** low.
@@ -435,6 +462,7 @@ Risk: 2 low, 11 medium, 4 high.
 - **Auth Ostia uses:** Bearer token.
 - **Sources:** [Terms of Service](https://grafana.com/legal/terms/).
 - **Quotes:**
+
   > "Use the Service for (a) any unauthorized purpose including unauthorized
   > framing, pen testing, performing any security testing, load testing,
   > simulation of, or linking to, the Service without our express written
@@ -457,11 +485,13 @@ Risk: 2 low, 11 medium, 4 high.
 - **Sources:** [MongoDB Cloud Terms of Service](https://www.mongodb.com/legal/terms-and-conditions/cloud),
   [Acceptable Use Policy](https://www.mongodb.com/legal/acceptable-use-policy).
 - **Quotes:**
+
   > "You are responsible for all activities in your account, regardless of
   > whether undertaken by you, your employees or a third party (including
   > contractors or agents)."
 
   > "You will not disclose your user credentials to any unauthorized persons."
+
 - **Verdict:** allowed with conditions. A user who authorizes Ostia has made it
   an authorized party, but the credential stays the user's.
 - **Risk:** medium.
@@ -473,6 +503,7 @@ Risk: 2 low, 11 medium, 4 high.
 - **Auth Ostia uses:** Bearer token.
 - **Sources:** [Terms of Service](https://sentry.io/terms/).
 - **Quotes:**
+
   > "Customer will not (and will not authorize anyone else to) do any of the
   > following: (a) provide access to (except for Users), distribute, sell or
   > sublicense the Service to a third party, (b) use the Service on behalf of,
@@ -481,6 +512,7 @@ Risk: 2 low, 11 medium, 4 high.
 
   > "Each User must keep login credentials confidential and not share them with
   > anyone else."
+
 - **Verdict:** restricted. Clause (b) is the problem: a managed SaaS that
   operates Sentry for many customers can be read as using Sentry "on behalf of
   ... third parties". A per-customer org with the customer's own token is the
@@ -489,6 +521,80 @@ Risk: 2 low, 11 medium, 4 high.
 - **Required pattern:** per-Workspace Sentry organization and internal
   integration token; never a shared Sentry account; obtain Sentry's written
   confirmation or a partner agreement before onboarding users.
+
+## Oracle Cloud (OCI): lock analysis, appeal and contingency
+
+### What is known
+
+- A tenancy was locked after Oracle declined a request. The notice itself is
+  not in this repository, and it must not be added here: this repository is
+  public. Keep the notice, tenancy identifiers and support-request numbers in
+  the private operations record.
+- The public Oracle terms list the behaviours that can lead to suspension or
+  termination. Which one Oracle cited is not established; the notice has to be
+  read against the list below.
+
+### Terms that plausibly explain a lock
+
+| Possible trigger                         | Source clause                                                                                                                                                             | Why it could apply                                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Multiple free accounts                   | Free Tier FAQ: "One Oracle Cloud Free Trial or Always Free account is permitted per person." and "Creating or attempting to create multiple free accounts is prohibited." | Any second free tenancy, even for testing, is a stated violation.                                                                   |
+| Idle or abandoned account                | Free Tier FAQ: "Accounts left idle for 30 days or more may be deemed abandoned and become eligible for suspension or termination."                                        | A tenancy used only occasionally for Hub infrastructure can look abandoned.                                                         |
+| Acceptable Use violation                 | CSA 1.3: no crypto mining; no network discovery, vulnerability scanning, password cracking or remote access testing                                                       | Crypto mining and network testing are explicit prohibitions; a scanner or load test pointed at Oracle infrastructure would qualify. |
+| Commercial exploitation / service bureau | CSA 3.4: "permit timesharing or service bureau use of, commercially exploit, or make available the Services to any third party"                                           | Running production SaaS for other people on an Always Free tenancy is the pattern this clause targets.                              |
+| Identity or payment problem              | CSA 9.3: "You provided false account or payment information or Your digital payment method is refused."                                                                   | A declined or unverifiable card, or inconsistent signup details, can trigger suspension.                                            |
+| Capacity or quota overrun                | Free Tier FAQ: paid resources are reclaimed when the trial expires ("your paid resources have been reclaimed (terminated)"); Always Free limits apply per service         | Resources beyond the Always Free allowance, or spread over several regions, can be reclaimed.                                       |
+
+The safety conclusion does not depend on which row is true: Ostia must not
+depend on an Always Free tenancy for durable infrastructure.
+
+### Appeal path
+
+1. **Preserve evidence first.** Copy the notice email, the tenancy and
+   compartment OCIDs, the support-request numbers and any case IDs into the
+   private operations record. Do not paste them into this repository.
+2. **Recover admin access.** Sign in with the tenancy administrator identity.
+   If the identity domain administrator is the blocked account, use another
+   administrator or the recovery email on the tenancy before contacting
+   Oracle, so the request comes from a verified admin.
+3. **Paid or upgraded tenancy:** open a service request at
+   [support.oracle.com](https://support.oracle.com) in the closest
+   account-management category, state the business use and the remediation
+   already done, and ask for reinstatement or a data-export window.
+4. **Always Free only:** Oracle's FAQ says such customers "are not eligible for
+   Oracle Support" and "will not be eligible to raise a service request in My
+   Oracle Support". Use the Chat link in the console menu bar and the
+   [Cloud Customer Connect forums](https://cloudcustomerconnect.oracle.com/resources/9c8fa8f96f/summary)
+   as the FAQ directs, reply to the notice if it has a reply path, and decide
+   separately whether upgrading to a paid account is justified.
+5. **Ask for export access, not just reinstatement.** If the tenancy will be
+   terminated, request a window to export data. Oracle's FAQ says reclaimed
+   resources "can't be restored", so assume data loss once the tenancy closes.
+6. **Do not create a replacement free account.** That would repeat the
+   multiple-accounts violation. Move to a paid tenancy or another Provider.
+
+### Contingency: what must be re-homed
+
+If the tenancy is lost, these Hub-infrastructure components go with it:
+
+| Component hosted in the tenancy                                                       | Impact                                        | Re-home plan                                                                                      | First action now                                      |
+| ------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| MySQL HeatWave database (Hub metadata)                                                | Hub state unavailable                         | Managed Postgres or MySQL outside OCI; Ostia already targets Postgres, and a migration job exists | Take a logical dump and copy it to non-OCI storage    |
+| Vault secret and KMS key                                                              | Secrets sealed with the key are unrecoverable | New secret store and new key; rotate every secret that was stored there                           | Inventory the secrets, then rotate                    |
+| ONS topic, Events rule, budget guard function                                         | Notifications and auto-stop stop working      | Direct email/Discord/Telegram alerts from the new host                                            | Recreate alerts on the new host                       |
+| Control-plane compute (Prometheus, Grafana, Alertmanager, cloudflared, GitHub runner) | Monitoring, ingress and CI runner down        | Homelab or another host; re-register the runner                                                   | Keep a copy of dashboards and alert rules outside OCI |
+| Tunnel ingress (cloudflared)                                                          | Public entry point down                       | New tunnel on the new host with new credentials                                                   | Export DNS records and tunnel config                  |
+| Micro instances (homepage, Excalidraw, Uptime Kuma, subnet router)                    | Convenience services                          | Rebuild on homelab or drop                                                                        | Decide which are worth keeping                        |
+| Block volume and its backups                                                          | Instance data                                 | Instance data should already be reproducible                                                      | Verify the R2 restic copy covers what matters         |
+| Object Storage bucket (Terraform state)                                               | IaC state lost                                | Rebuild state from the new infrastructure                                                         | Keep a periodic copy outside OCI                      |
+| OCIR image, APM domain, log group                                                     | Build and observability plumbing              | Recreate on the target platform                                                                   | Nothing urgent                                        |
+
+The critical gap is the MySQL database: its backups are written to OCI Object
+Storage in the same tenancy (a mirror script), so losing the tenancy loses the
+database and its backups together. The control-plane instance has a restic copy
+in R2 outside OCI; the database does not. An external logical dump is the first
+and most important action, for both the OCI incident and the planned Hub
+shutdown.
 
 ## Open questions
 
