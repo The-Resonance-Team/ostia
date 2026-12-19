@@ -2,7 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { DEFAULT_ACCOUNT, type AccountName } from '../credentials/credentials';
 import { getHostedState, type QuotaState } from '../hosted-state';
 import type { Capability } from '../providers/capability';
-import { PROVIDER_NAMES, type ProviderName } from '../providers/provider';
+import { activeProviderNames, type ProviderName } from '../providers/provider';
 import { TtlCache } from '../shared/ttl-cache';
 import { ProviderAllowances } from './provider-allowances';
 import type { QuotaSnapshot, QuotaUsage, QuotaUsageSource } from './quota';
@@ -79,7 +79,7 @@ export class QuotaTracker {
 
   /** Read all requested capabilities against the same account directory and counters. */
   snapshotsFor(capabilities: readonly Capability[]): Promise<QuotaSnapshot[]> {
-    const accounts = PROVIDER_NAMES.flatMap((provider) =>
+    const accounts = activeProviderNames.flatMap((provider) =>
       this.accountDirectory(provider).map((account) => ({ provider, account })),
     );
     return this.readSnapshots(

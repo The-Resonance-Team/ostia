@@ -32,6 +32,24 @@ export const PROVIDER_NAMES = [
 
 export type ProviderName = (typeof PROVIDER_NAMES)[number];
 
+/**
+ * Providers withdrawn from service while their code stays in the repository.
+ *
+ * A disabled Provider keeps its catalog entry, modules, adapters, contract
+ * tests and UI components, but it is not registered in the API composition
+ * root: it is absent from the Provider directory, its routes are not mounted
+ * and `OSTIA_PROVIDERS` cannot enable it. This is a code change, not a
+ * runtime toggle - see docs/architecture/module-boundaries.md for the reason
+ * and the re-enable procedure.
+ *
+ * Oracle Cloud is disabled after Oracle locked the maintainer tenancy:
+ * docs/legal/provider-tos-review.md has the lock analysis.
+ */
+export const DISABLED_PROVIDER_NAMES = ['oracle-cloud'] as const;
+
+/** A Provider name that is temporarily withdrawn from service. */
+export type DisabledProviderName = (typeof DISABLED_PROVIDER_NAMES)[number];
+
 /** The Capability set is the stable public vocabulary (ADR 0008). */
 export const CAPABILITIES = [
   'notifications',

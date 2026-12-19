@@ -14,7 +14,7 @@ import { dataFile } from '../data-dir';
 import { getHostedState } from '../hosted-state';
 import { CredentialAdapters } from '../credentials/credential-adapters';
 import { DEFAULT_ACCOUNT } from '../credentials/credentials';
-import { PROVIDER_NAMES, isProviderName, type ProviderName } from '../providers/provider';
+import { activeProviderNames, isProviderName, type ProviderName } from '../providers/provider';
 
 type Change = Omit<ControlChange, 'id' | 'createdAt'>;
 type LimitEntry = { subject: string; limit: string | null };
@@ -92,7 +92,7 @@ export class Observations implements OnModuleDestroy {
             accountKey ?? null,
           ) as (Omit<Entry, 'measurement'> & { measurement: string | null })[]);
     const labels = new Map<string, string>(
-      PROVIDER_NAMES.flatMap((provider) =>
+      activeProviderNames.flatMap((provider) =>
         this.credentials
           .accounts(provider)
           .map(
@@ -215,8 +215,10 @@ export class Observations implements OnModuleDestroy {
         );
       }
       return db
-        .query(`SELECT component, status, summary, checked_at AS checkedAt
-        FROM health_observations ORDER BY id DESC LIMIT 60`)
+        .query(
+          `SELECT component, status, summary, checked_at AS checkedAt
+        FROM health_observations ORDER BY id DESC LIMIT 60`,
+        )
         .all() as HealthSignal[];
     })();
   }
@@ -260,9 +262,11 @@ export class Observations implements OnModuleDestroy {
         );
       }
       return db
-        .query(`SELECT id, category, subject, before_value AS "before",
+        .query(
+          `SELECT id, category, subject, before_value AS "before",
         after_value AS "after", actor, created_at AS createdAt FROM control_changes
-        ORDER BY id DESC LIMIT 100`)
+        ORDER BY id DESC LIMIT 100`,
+        )
         .all() as ControlChange[];
     })();
   }

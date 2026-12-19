@@ -9,6 +9,7 @@ import {
   providerDirectoryHref,
   scopedHref,
 } from '@/lib/control-links';
+import { isProviderDisabled } from '@/lib/provider-availability';
 
 /**
  * The old provider and service pages now live under Connections. Each legacy
@@ -75,7 +76,10 @@ export function ProviderDetailRedirect() {
   const provider = PROVIDER_NAMES.find((name) => name === params.get('provider'));
   const scope = new URLSearchParams(params.toString());
   scope.delete('provider');
-  const path = provider ? providerDetailPath(provider) : providerDirectoryHref;
+  const path =
+    provider && !isProviderDisabled(provider)
+      ? providerDetailPath(provider)
+      : providerDirectoryHref;
   const href = `${path}${scope.size ? `?${scope}` : ''}`;
   return <QueryRedirect href={href} label="Open Provider" preserveHash />;
 }

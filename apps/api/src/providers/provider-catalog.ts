@@ -35,6 +35,9 @@ export const PROVIDERS: readonly ProviderEntry[] = [
     ],
   },
   {
+    // Temporarily withdrawn from the composition root but kept in the catalog
+    // so its modules, adapters and tests can be re-enabled
+    // (docs/architecture/module-boundaries.md).
     // VCN + load balancer (network), ADB/MySQL/NoSQL (database), block volume
     // and Object Storage (storage), A1 and micro instances (compute),
     // Notifications (notifications) and Monitoring.

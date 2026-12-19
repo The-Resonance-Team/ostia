@@ -26,8 +26,13 @@ const DATABASE_URL = process.env.DATABASE_URL;
  *
  * The ported feature specs (overview, quotas, analytics, connections,
  * access-keys) stay in e2e/ but are parked: their screens are wired in
- * Waves 2-5. Add each one to testMatch when its screen lands. The Oracle
- * Cloud and Upstash specs run with the Wave 4 provider work.
+ * Waves 2-5. Add each one to testMatch when its screen lands. The Upstash
+ * spec runs with the Wave 4 provider work.
+ *
+ * Oracle Cloud is temporarily disabled
+ * (docs/architecture/module-boundaries.md): oracle-cloud.spec.ts stays in
+ * e2e/ but is parked until the Provider is re-enabled, because its provider
+ * routes are not served.
  */
 export default defineConfig({
   testDir: './e2e',
@@ -36,7 +41,6 @@ export default defineConfig({
     'shell.spec.ts',
     'cloudflare-connection.spec.ts',
     'cloudflare-products.spec.ts',
-    'oracle-cloud.spec.ts',
     'upstash.spec.ts',
     'wave4-2-providers.spec.ts',
     'overview.spec.ts',

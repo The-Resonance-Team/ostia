@@ -17,6 +17,7 @@ import { connectionStatus, connectionStatuses } from '@/lib/connection-status';
 export { connectionStatus, connectionStatuses };
 import { providerDetailHref } from '@/lib/control-links';
 import { providerLabel } from '@/lib/operations-display';
+import { isProviderDisabled } from '@/lib/provider-availability';
 
 export type Connection = Required<InventoryQuery> & {
   provider: ProviderName;
@@ -45,17 +46,20 @@ export async function loadConnections(signal: AbortSignal) {
       .then((rows) => ({ rows }))
       .catch(() => ({ rows: [], unavailable: true as const })),
   ]);
+  // A disabled Provider keeps stored Credentials, but it is not served: its
+  // Accounts and connections stay out of the UI
+  // (docs/architecture/module-boundaries.md).
+  const served = <T extends { provider: string }>(rows: readonly T[]) =>
+    rows.filter(({ provider }) => !isProviderDisabled(provider));
+  const accounts = served(settings.credentials.accounts);
   return {
-    accounts: settings.credentials.accounts,
+    accounts,
     ...(settings.credentials.cloudflare ? { cloudflare: settings.credentials.cloudflare } : {}),
-    providers: [...new Set(settings.credentials.accounts.map(({ provider }) => provider))].toSorted(
-      (a, b) => providerLabel(a).localeCompare(providerLabel(b)),
+    providers: [...new Set(accounts.map(({ provider }) => provider))].toSorted((a, b) =>
+      providerLabel(a).localeCompare(providerLabel(b)),
     ),
-    connections: connectionList(
-      settings,
-      surfaces,
-      verification.rows,
-      !('unavailable' in verification),
+    connections: served(
+      connectionList(settings, surfaces, verification.rows, !('unavailable' in verification)),
     ),
     verificationUnavailable: 'unavailable' in verification,
   };

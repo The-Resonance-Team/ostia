@@ -195,7 +195,7 @@ describe('control MCP smoke test', () => {
     // The inventory lists the Provider catalog, not a fixed few; assert the
     // providers the other tests rely on are there without pinning every name.
     expect(providers.map((provider) => provider.name)).toEqual(
-      expect.arrayContaining(['cloudflare', 'oracle-cloud', 'vercel']),
+      expect.arrayContaining(['cloudflare', 'vercel']),
     );
     for (const provider of providers) {
       expect(Object.keys(provider).toSorted()).toEqual(['capabilities', 'configured', 'name']);
