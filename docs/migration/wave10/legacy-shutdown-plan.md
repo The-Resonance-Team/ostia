@@ -37,9 +37,10 @@ Out of scope, with reasons:
   the ONS topic, the Vault vault, Terraform state, the base Cloudflare tunnel,
   the root lint/format/hooks, `@hub/tsconfig`). Control uses parts of it; Hub
   keeps it. Each stays item is a row marked `stays` in the inventory.
-- Deleting the Hub `control/` source tree itself. The source plan says that is
-  a separate cleanup PR after the references are gone; section 4 (P5 step 10)
-  prepares it.
+- Deleting the Hub `control/` source tree itself. The source plan says to
+  update the Hub references before proposing to delete `control/`; this plan
+  keeps the deletion in a separate cleanup PR after the references are gone
+  (section 4, P5 step 10).
 - Ostia's beta expansion, billing and subscriptions. They are the other half of
   Wave 10 and have their own map.
 
@@ -437,8 +438,9 @@ Requirements:
   not unless the project is kept.
 - It redirects `/` and every old dashboard path to the docs root. It must not
   proxy or expose any API path.
-- It has an owner (Product/maintainer), a review date (annual) and a rollback
-  (remove the rule).
+- It has a host and an owner: it answers on `<control-domain>` and
+  Product/maintainer owns it (A-06), with a review date (annual) and a
+  rollback (remove the rule). DG-11 records where the rule is served.
 - It is verified from a private browser: `curl -sI 'https://<control-domain>/'`.
 
 Evidence: the curl headers, the rule export and the owner in the gate record.
@@ -473,6 +475,12 @@ Fill every placeholder from the secret store or the private record, never
 from this repository. Every command is read-only until the step says
 otherwise. Record timestamps and command output in the private record.
 
+Every delete step is guarded: list the resource first, confirm its exact name
+or ID against the P1 snapshot, record both next to the archive row, and keep
+the tool's interactive confirmation (never pipe `yes` into a delete). Run a
+`--dry-run` first where the tool has one. The MySQL user changes and the Vault
+deletion also need the tenancy owner's recorded approval.
+
 ### Before the day
 
 - [ ] Gate DG-01 to DG-12 all pass, with links in the gate record.
@@ -502,12 +510,12 @@ otherwise. Record timestamps and command output in the private record.
 - [ ] Verify: `curl -sI 'https://<control-domain>/'`.
 - [ ] Remove the domain from the Vercel project.
 - [ ] Export the MCP grants from MCP Access, then revoke them all.
-- [ ] Delete the MCP Worker secrets: `wrangler secret list --name control-center-mcp` (names first).
-- [ ] Delete the Vercel bypass, `CRON_SECRET`, `PROXY_STATUS_TOKEN` and the state secret in both stores.
+- [ ] Delete the MCP Worker secrets: `wrangler secret list --name control-center-mcp` first, record the names, then delete each (`wrangler secret delete --name control-center-mcp '<secret-name>'`).
+- [ ] Delete the Vercel bypass, `CRON_SECRET`, `PROXY_STATUS_TOKEN` and the state secret in both stores: `vercel env ls hub-control` and `wrangler secret list` first, record the names, then delete each from its store.
 - [ ] Confirm the gateway key count is zero: `wrangler d1 execute hub-control-state --remote --command "SELECT count(*) FROM access_keys WHERE revoked_at IS NULL"` (adjust to the real schema; never paste a secret).
 - [ ] Confirm R2 and other native tokens are revoked with Provider evidence.
-- [ ] Drop Control MySQL users or rotate the admin password: `mysql -h 127.0.0.1 -P 3307 -u '<user>' -p`.
-- [ ] Schedule the Vault secret deletion: `oci vault secret schedule-secret-deletion --secret-id '<secret-ocid>' ...`.
+- [ ] Review the MySQL users first (`SELECT user, host FROM mysql.user;` through `mysql -h 127.0.0.1 -P 3307 -u '<user>' -p`), record the list, then drop only the Control users or rotate the admin password with the tenancy owner's approval.
+- [ ] Schedule the Vault secret deletion (OCID and deletion date from the private record): `oci vault secret schedule-secret-deletion --secret-id '<secret-ocid>' --time-of-deletion '<retention-end-date>'` (check the flags with `--help`).
 - [ ] Test that an old credential fails (401/403) and record it.
 
 ### Afternoon (archive and delete, about 3 hours)
@@ -515,11 +523,11 @@ otherwise. Record timestamps and command output in the private record.
 - [ ] D1 dump and restore test: `wrangler d1 export hub-control-state --remote --output '<archive-dir>/d1.sql'`.
 - [ ] KV key export: `wrangler kv key list --namespace-id '<oauth-kv-namespace-id>'`.
 - [ ] Write the archive manifest (sha256, bytes, owner, TTL).
-- [ ] Delete the MCP Worker and KV namespace.
-- [ ] Delete the state Worker and the D1 database (only after the verified dump).
-- [ ] Delete the Access OIDC app.
-- [ ] Delete the Vercel project.
-- [ ] Remove the tunnel route and the tunnel deployment.
+- [ ] Delete the MCP Worker and KV namespace: confirm the Worker name and KV ID from the P1 snapshot, record them, then delete (the KV delete asks for confirmation).
+- [ ] Delete the state Worker and the D1 database only after the verified dump and restore test: confirm the D1 ID from the P1 snapshot, record it, then delete (the D1 delete asks for confirmation).
+- [ ] Delete the Access OIDC app: confirm its config export is in the archive, record the app name, then delete.
+- [ ] Delete the Vercel project: confirm the redirect answers on `<control-domain>` and the deployment archive row exists, then delete.
+- [ ] Remove the tunnel route and the tunnel deployment: export the tunnel config, confirm zero connections, then remove the route and delete the tunnel (the delete asks for confirmation).
 - [ ] Delete `control-quota-review.yml` and open the Hub PR removing the Control steps and references (H-01 to H-09).
 - [ ] Final sweep (see below).
 
@@ -581,7 +589,7 @@ counts below sum to 659.
 
 | Manifest section     | Paths   | Shutdown relevance                    | Inventory rows                 |
 | -------------------- | ------- | ------------------------------------- | ------------------------------ |
-| Control root         | 2       | Docs only                             | H-07, H-08                     |
+| Control root         | 2       | Docs only                             | H-07                           |
 | API tooling          | 6       | Build config for the Vercel function  | H-01, B-05                     |
 | API access-keys      | 8       | Gateway keys and native R2 tokens     | D-04                           |
 | API app              | 10      | Vercel function and hosted state      | B-05, F-01, F-02               |
@@ -702,7 +710,7 @@ Items from the external baseline's "Not in the repository" table:
    number and the owner (DG-12).
 7. **Ostia successor for the quota source review.** If Ostia does not run it,
    retiring the weekly Hub workflow is a policy decision, not a shutdown step
-   (C-03).
+   (C-03). Product/maintainer decides.
 8. **D1 data beyond migration.** The decision log, quota history and audit
    records may have value beyond the beta; the product owner decides whether
    the archive covers them or only the credential metadata (P4).
