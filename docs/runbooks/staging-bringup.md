@@ -1016,10 +1016,11 @@ gh issue view 64 --repo The-Resonance-Team/ostia
 
 ### I6. License gap G0 - Ostia LICENSE and NOTICE
 
-The Wave 0.4 inventory records G0: Ostia has no LICENSE or NOTICE, while 10
-dependency entries are Apache-2.0 and need notice aggregation
-([inventory](../migration/wave0/04-fixtures-policy-licenses.md)). Decide the
-license, add it and the notice pipeline.
+The Wave 0.4 inventory records G0: Ostia has no LICENSE or aggregated NOTICE,
+while 10 dependency entries are Apache-2.0 and need notice aggregation
+([inventory](../migration/wave0/04-fixtures-policy-licenses.md)). The root
+`NOTICE` file exists but is not generated from the dependency inventory.
+Decide the license, add the LICENSE and wire the notice pipeline.
 
 - **Owner:** Product owner
 - **Evidence:** the LICENSE/NOTICE files and the inventory row updated.
