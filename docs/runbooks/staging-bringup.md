@@ -64,17 +64,17 @@ Effort is indicative engineering time, excluding provider waits (DNS
 propagation, account review, PostgreSQL provisioning); cutover day is one
 scheduled window.
 
-| Phase | Scope                       | Owner                                 | Estimated effort     | Unblocks                          |
-| ----- | --------------------------- | ------------------------------------- | -------------------- | --------------------------------- |
-| A     | Accounts and access         | Maintainer                            | 0.5-1 day            | B, C, D, E; every later phase     |
-| B     | Domain and DNS              | Platform + Maintainer                 | 0.5 day              | E, G; cutover steps 1 and 4       |
-| C     | Platform                    | Platform + Maintainer                 | 1-2 days             | G, H; Wave 8 production readiness |
-| D     | Keyrings                    | Maintainer                            | 0.5 day              | G4, H step 2                      |
-| E     | Identity                    | Maintainer + Tester                   | 0.5-1 day            | G3, H step 1                      |
-| F     | Product gaps before cutover | Platform (worker) + Platform (API)    | 3-5 days             | H step 3.7, smoke check 9, I1     |
-| G     | Drills                      | Platform (release)                    | 1-2 days             | H; Wave 8 gate                    |
-| H     | Cutover day                 | Product owner + Platform + Tester     | one window           | I; Wave 9 gate (#18)              |
-| I     | After                       | Product owner + Maintainer + Platform | 0.5 day + follow-ups | Wave 10                           |
+| Phase | Scope                       | Owner                                  | Estimated effort     | Unblocks                                     |
+| ----- | --------------------------- | -------------------------------------- | -------------------- | -------------------------------------------- |
+| A     | Accounts and access         | Maintainer                             | 0.5-1 day            | B, C, D, E; every later phase                |
+| B     | Domain and DNS              | Platform + Maintainer                  | 0.5 day              | E, G; cutover steps 1 and 4                  |
+| C     | Platform                    | Platform + Maintainer                  | 1-2 days             | G, H; Wave 8 production readiness            |
+| D     | Keyrings                    | Maintainer                             | 0.5 day              | G4, H step 2                                 |
+| E     | Identity                    | Maintainer + Tester                    | 0.5-1 day            | G3, H step 1                                 |
+| F     | Product gaps before cutover | Platform (worker) + Platform (release) | 3-5 days             | H steps 2.10, 3.4, 3.7; smoke checks 8-9; I1 |
+| G     | Drills                      | Platform (release)                     | 1-2 days             | H; Wave 8 gate                               |
+| H     | Cutover day                 | Product owner + Platform + Tester      | one window           | I; Wave 9 gate (#18)                         |
+| I     | After                       | Product owner + Maintainer + Platform  | 0.5 day + follow-ups | Wave 10                                      |
 
 ## Map PENDING coverage
 
@@ -89,10 +89,10 @@ several workstreams are split into the rows they name.
 | M1  | Staging bring-up: domain, DNS, identity provider, wildcard TLS, managed PostgreSQL with PITR (Not yet specified #1; Wave 1 gate; Wave 7 #1 and #6; Wave 8 gate staging part) | B1-B5, C1-C2, E1-E4, G2 | Platform (release) + Maintainer   | Phase B-E evidence files; G2 verdict             | Cutover steps 1 and 4; Wave 8 gate |
 | M2  | Managed point-in-time restore drill with RTO/RPO (Wave 7 #2; Wave 8 gate production drill)                                                                                   | G1                      | Platform (release)                | Dated drill record with RTO and RPO              | H preconditions; Wave 8 gate       |
 | M3  | Real source keys, snapshot export key and Ostia KMS keyring (Wave 7 #3)                                                                                                      | D1-D3                   | Maintainer                        | Ledger operator-input rows with availability     | G4; H step 2                       |
-| M4  | Scheduler single-writer lock in the product (Wave 7 #4; Not yet specified #3, scheduler half; Wave 9.3)                                                                      | F1                      | Platform (worker)                 | Preflight scheduler-writer PASS; contention log  | H step 3.7; smoke check 9; I1      |
+| M4  | Scheduler single-writer lock in the product (Wave 7 #4; Not yet specified #3, scheduler half; Wave 9.3, scheduler-lock part)                                                 | F1                      | Platform (worker)                 | Preflight scheduler-writer PASS; contention log  | H step 3.7; smoke check 9; I1      |
 | M5  | Native revocations and key reissue at cutover (Wave 7 #5; Not yet specified #3, key-reissue half)                                                                            | H3, H5                  | Maintainer + Platform (release)   | Ledger rows revoked at each issuer with evidence | H checkpoint 5; I1                 |
 | M6  | Production-scale measurement (Wave 7 #7)                                                                                                                                     | G6                      | Platform (release)                | Staging durations table                          | I8; H                              |
-| M7  | Cutover day execution: staging rehearsal, credentials, tester sign-off (Wave 8 gate; Wave 9.3)                                                                               | G4, H1-H6               | Product owner + Platform + Tester | Wave 7 staging report; checkpoints 1-5; sign-off | Wave 9 gate (#18); Wave 10         |
+| M7  | Cutover day execution: staging rehearsal, credentials, tester sign-off (Wave 9.3, cutover-day part)                                                                          | G4, H1-H6               | Product owner + Platform + Tester | Wave 7 staging report; checkpoints 1-5; sign-off | Wave 9 gate (#18); Wave 10         |
 | M8  | Invite or self-signup for beta, and abuse limits (Not yet specified #2)                                                                                                      | E5, I9                  | Product owner                     | Admission decision; abuse-policy revision        | Beta opening; Wave 10              |
 | M9  | SLO and cost targets after the spike results (Not yet specified #4)                                                                                                          | I8                      | Product owner + Platform          | Updated SLO/cost decision                        | Wave 10 planning                   |
 | M10 | Oracle Cloud scope of the 8 drift paths from Wave 0.1 (Not yet specified #5)                                                                                                 | I10                     | Platform (API/data)               | Provenance mapping update                        | Release completeness               |
