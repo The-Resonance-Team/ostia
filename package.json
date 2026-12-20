@@ -10,16 +10,16 @@
       "db/import"
     ],
     "catalog": {
-      "typescript": "7.0.2",
-      "oxlint": "1.97.0",
-      "@types/bun": "1.4.5",
+      "typescript": "7.1.2",
+      "oxlint": "1.98.0",
+      "@types/bun": "1.5.0",
       "@types/node": "26.6.12",
       "zod": "4.6.7",
       "react": "19.3.1",
       "react-dom": "19.3.1",
-      "@types/react": "19.3.3",
+      "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",
-      "wrangler": "4.173.1"
+      "wrangler": "4.176.0"
     }
   },
   "scripts": {
@@ -45,7 +45,7 @@
     "lint-staged": "^17.7.0",
     "oxlint": "catalog:",
     "prettier": "^3.10.3",
-    "turbo": "2.11.14",
+    "turbo": "2.11.17",
     "typescript": "catalog:"
   }
 }
