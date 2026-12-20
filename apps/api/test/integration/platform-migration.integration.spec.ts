@@ -24,6 +24,28 @@ describe.skipIf(!url)('Expand/contract migration against PostgreSQL', () => {
   let db: TestDatabase;
   let database: SqlDatabase;
 
+  // audit_events forces row-level security, so a global count is the sum of
+  // each Workspace's own view: a raw SELECT only sees every row when the
+  // connected role bypasses RLS (the CI superuser does, a local
+  // non-superuser does not).
+  async function auditCounts() {
+    const workspaces = (await db.sql.unsafe('SELECT id FROM workspaces')) as Array<{ id: string }>;
+    const counts = { total: 0, keyed: 0, missing: 0 };
+    for (const { id } of workspaces) {
+      const [row] = await db.withWorkspace(id, (tenant) =>
+        tenant.unsafe<{ total: string; keyed: string; missing: string }>(
+          `SELECT count(*)::int AS total, count(event_key)::int AS keyed,
+                  count(*) FILTER (WHERE event_key IS NULL)::int AS missing
+             FROM audit_events`,
+        ),
+      );
+      counts.total += Number(row!.total);
+      counts.keyed += Number(row!.keyed);
+      counts.missing += Number(row!.missing);
+    }
+    return counts;
+  }
+
   beforeAll(async () => {
     db = await createTestDatabase(url!);
     await db.applyMigrations();
@@ -89,10 +111,8 @@ describe.skipIf(!url)('Expand/contract migration against PostgreSQL', () => {
       ),
     );
     expect(row!.event_key).toMatch(/^audit:/);
-    const keys = (await db.sql.unsafe(
-      'SELECT count(*)::int AS missing FROM audit_events WHERE event_key IS NULL',
-    )) as Array<{ missing: string }>;
-    expect(Number(keys[0]!.missing)).toBe(0);
+    const counts = await auditCounts();
+    expect(counts.missing).toBe(0);
   });
 
   test('new tables are tenant-isolated under row-level security', async () => {
@@ -163,10 +183,8 @@ describe.skipIf(!url)('Expand/contract migration against PostgreSQL', () => {
   });
 
   test('the contract step closes the old app shape and keeps existing keys', async () => {
-    const before = (await db.sql.unsafe(
-      'SELECT count(*)::int AS total, count(event_key)::int AS keyed FROM audit_events',
-    )) as Array<{ total: string; keyed: string }>;
-    expect(Number(before[0]!.total)).toBe(Number(before[0]!.keyed));
+    const before = await auditCounts();
+    expect(before.total).toBe(before.keyed);
 
     await db.sql.unsafe(readFileSync(CONTRACT, 'utf8'));
 
@@ -193,12 +211,8 @@ describe.skipIf(!url)('Expand/contract migration against PostgreSQL', () => {
         action: 'new.write',
       }),
     ).toEqual({ recorded: true });
-    const after = (await db.sql.unsafe(
-      `SELECT count(*)::int AS total, count(event_key)::int AS keyed,
-              count(*) FILTER (WHERE event_key IS NULL)::int AS missing
-         FROM audit_events`,
-    )) as Array<{ total: string; keyed: string; missing: string }>;
-    expect(Number(after[0]!.missing)).toBe(0);
-    expect(Number(after[0]!.total)).toBe(Number(before[0]!.total) + 1);
+    const after = await auditCounts();
+    expect(after.missing).toBe(0);
+    expect(after.total).toBe(before.total + 1);
   });
 });
