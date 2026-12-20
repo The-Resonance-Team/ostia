@@ -572,13 +572,16 @@ describe('R2 grant lifecycle', () => {
   });
 
   test('a key with an unconfirmed revoke cannot rotate', async () => {
-    const { r2, fixture } = start();
+    const { r2, fixture, audit } = start();
     const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
     fixture.state.keepTokenOnDelete = true;
     await expect(r2.revoke(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow(
       'Cloudflare did not confirm the revoke',
     );
     await expect(r2.rotate(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow('unconfirmed revoke');
+    expect(
+      audit.events.find(({ action }) => action === 'r2.grant.lifecycle-conflict')!.metadata,
+    ).toMatchObject({ operation: 'rotate', outcome: 'lost' });
   });
 
   test('a rotate that loses the version race creates no token and fails cleanly', async () => {
@@ -599,7 +602,12 @@ describe('R2 grant lifecycle', () => {
     const record = keys.rows.find(({ id }) => id === issued.key.id)!;
     expect(record.revokedAt).toBeString();
     expect(record.pendingToken).toBeUndefined();
-    expect(audit.events.map(({ action }) => action)).toContain('r2.grant.lifecycle-conflict');
+    const conflict = audit.events.find(({ action }) => action === 'r2.grant.lifecycle-conflict')!;
+    expect(conflict.metadata).toMatchObject({
+      operation: 'rotate',
+      attemptedVersion: 1,
+      outcome: 'lost',
+    });
   });
 
   test('a revoke that loses the version race never deletes the rotated token', async () => {
@@ -622,11 +630,16 @@ describe('R2 grant lifecycle', () => {
     const record = keys.rows.find(({ id }) => id === issued.key.id)!;
     expect(record.revokedAt).toBeNull();
     expect(record.supersededBy).toBe(rotated!.key.id);
-    expect(audit.events.map(({ action }) => action)).toContain('r2.grant.lifecycle-conflict');
+    const conflict = audit.events.find(({ action }) => action === 'r2.grant.lifecycle-conflict')!;
+    expect(conflict.metadata).toMatchObject({
+      operation: 'revoke',
+      attemptedVersion: 1,
+      outcome: 'lost',
+    });
   });
 
   test('a revoke refuses to reconcile a rotation that is still in flight', async () => {
-    const { r2, keys } = start();
+    const { r2, keys, audit } = start();
     const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
     const record = keys.rows[0]!;
     await keys.updateLifecycle(WORKSPACE, record.id, record.version, {
@@ -643,6 +656,22 @@ describe('R2 grant lifecycle', () => {
     await expect(r2.revoke(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow(
       'rotation is in progress',
     );
+    expect(
+      audit.events.find(({ action }) => action === 'r2.grant.lifecycle-conflict')!.metadata,
+    ).toMatchObject({ operation: 'revoke', attemptedVersion: 2, outcome: 'lost' });
+  });
+
+  test('a rotate refused by a revoke in progress is audited as a conflict', async () => {
+    const { r2, keys, audit } = start();
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    const record = keys.rows[0]!;
+    await keys.updateLifecycle(WORKSPACE, record.id, record.version, {
+      revokeRequestedAt: new Date().toISOString(),
+    });
+    await expect(r2.rotate(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow('revoke in progress');
+    expect(
+      audit.events.find(({ action }) => action === 'r2.grant.lifecycle-conflict')!.metadata,
+    ).toMatchObject({ operation: 'rotate', attemptedVersion: 2, outcome: 'lost' });
   });
 
   test('a revoke the provider did not confirm stays pending and a retry confirms it', async () => {
@@ -689,6 +718,8 @@ describe('R2 direct issue intents', () => {
     expect(result).toEqual({ resolved: 1, unresolved: 0 });
     expect(fixture.state.tokens).toHaveLength(0);
     expect(keys.intents).toHaveLength(0);
+    // Idempotent: a second reconcile has nothing left to resolve.
+    expect(await r2.reconcileIssues(WORKSPACE, ACTOR)).toEqual({ resolved: 0, unresolved: 0 });
 
     const unresolved = audit.events.find(({ action }) => action === 'r2.grant.issue-unresolved')!;
     expect(unresolved.actor).toEqual(ACTOR);
@@ -772,6 +803,26 @@ describe('R2 direct issue intents', () => {
     expect(
       audit.events.find(({ action }) => action === 'r2.grant.issue-reconciled')!.metadata,
     ).toMatchObject({ outcome: 'not-created' });
+  });
+
+  test('a reconcile whose token revoke is unconfirmed keeps the intent', async () => {
+    const { r2, keys, fixture } = start({}, 50);
+    fixture.state.createTokenThenFail = true;
+    fixture.state.hang('POST /accounts/' + PRODUCTS_ACCOUNT + '/tokens');
+    await expect(r2.issue(WORKSPACE, ACTOR, keyRequest())).rejects.toThrow(
+      'Cloudflare could not issue the R2 key',
+    );
+    expect(keys.intents).toHaveLength(1);
+    // The provider accepts the delete but the token stays listed: the intent
+    // must survive so the next reconcile can finish the revoke.
+    fixture.state.keepTokenOnDelete = true;
+    expect(await r2.reconcileIssues(WORKSPACE, ACTOR)).toEqual({ resolved: 0, unresolved: 1 });
+    expect(fixture.state.tokens).toHaveLength(1);
+    expect(keys.intents[0]!.status).toBe('unresolved');
+    fixture.state.keepTokenOnDelete = false;
+    expect(await r2.reconcileIssues(WORKSPACE, ACTOR)).toEqual({ resolved: 1, unresolved: 0 });
+    expect(fixture.state.tokens).toHaveLength(0);
+    expect(keys.intents).toHaveLength(0);
   });
 });
 

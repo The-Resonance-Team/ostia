@@ -243,10 +243,14 @@ export class R2Access {
     if (record.pendingToken) {
       // A fresh intent may belong to a rotation that is still registering its
       // token; only an abandoned one is reconciled here.
-      if (!rotationIsStale(record))
+      if (!rotationIsStale(record)) {
+        // The rotation holds a live claim: this revoke lost before touching
+        // the provider, and the loss is audited like any other.
+        await this.auditConflict('revoke', workspaceId, actor, record);
         throw new ConflictException(
           'A rotation is in progress for this key; retry when it finishes',
         );
+      }
       record = await this.reconcileRotation(workspaceId, access, record);
     }
     if (record.revokeRequestedAt === undefined) {
@@ -312,10 +316,14 @@ export class R2Access {
     let record = await this.keys.get(workspaceId, keyId);
     if (!record) throw new NotFoundException('Access key not found');
     if (record.revokedAt) throw new ConflictException('This key is already revoked');
-    if (record.revocation)
+    if (record.revocation) {
+      await this.auditConflict('rotate', workspaceId, actor, record);
       throw new ConflictException('This key has an unconfirmed revoke; retry the revoke first');
-    if (record.revokeRequestedAt)
+    }
+    if (record.revokeRequestedAt) {
+      await this.auditConflict('rotate', workspaceId, actor, record);
       throw new ConflictException('This key has a revoke in progress; retry when it finishes');
+    }
     if (record.supersededBy) throw new ConflictException('This key was already rotated');
     const access = await this.access.resolve(workspaceId, actor, record.account);
     if (access.accountId !== record.accountId)
