@@ -147,6 +147,12 @@ export class CloudflareProductsController {
     return await this.r2.issue(this.workspace(), this.actor(), keyRequest(input));
   }
 
+  @Post('r2/keys/reconcile')
+  @Header('Cache-Control', 'private, no-store')
+  async r2ReconcileKeys(): Promise<{ resolved: number; unresolved: number }> {
+    return await this.r2.reconcileIssues(this.workspace(), this.actor());
+  }
+
   @Delete('r2/keys/:id')
   @Header('Cache-Control', 'private, no-store')
   async r2Revoke(@Param('id') id: string): Promise<R2AccessKeySummary> {

@@ -27,6 +27,7 @@ import {
   type R2KeyRecord,
   type R2KeyStore,
   type R2TokenIntent,
+  type R2TokenIntentRecord,
 } from './r2-key-store';
 
 /** The permission group Cloudflare grants for each R2 key permission. */
@@ -68,7 +69,9 @@ export type R2GrantAuditAction =
   | 'r2.grant.revoked'
   | 'r2.grant.revoke-pending'
   | 'r2.grant.rotation-reconciled'
-  | 'r2.grant.lifecycle-conflict';
+  | 'r2.grant.lifecycle-conflict'
+  | 'r2.grant.issue-unresolved'
+  | 'r2.grant.issue-reconciled';
 
 export type R2IssueHooks = {
   /** The token name; a Run passes a name it has already recorded. */
@@ -96,6 +99,24 @@ function message(error: unknown): string {
 function wholeSeconds(value: string): string {
   return new Date(value).toISOString().replace(/\.\d{3}Z$/u, 'Z');
 }
+
+/**
+ * A token write the provider refused outright: no token can exist, so the
+ * recorded intent is cleared instead of kept for a reconcile.
+ */
+function isDefiniteTokenRefusal(error: unknown): boolean {
+  return (
+    error instanceof CloudflareApiError &&
+    (error.kind === 'unauthorized' ||
+      error.kind === 'forbidden' ||
+      error.status === 400 ||
+      error.status === 409 ||
+      error.status === 422)
+  );
+}
+
+/** The evidence window of an intent: the issue time recoverToken matches on. */
+const INTENT_EVIDENCE_MS = 60_000;
 
 /** Whether a recorded rotation is old enough that it cannot still be registering. */
 function rotationIsStale(record: R2KeyRecord): boolean {
@@ -517,6 +538,7 @@ export class R2Access {
       throw new BadGatewayException(
         'Cloudflare does not offer this R2 permission group for the account',
       );
+    const keyId = hooks.keyId ?? randomUUID();
     const tokenName = hooks.tokenName ?? `Ostia ${request.label} ${randomUUID().slice(0, 8)}`;
     const expiresAt = wholeSeconds(request.expiresAt);
     const intent: R2TokenIntent = {
@@ -528,18 +550,40 @@ export class R2Access {
       startedAt: Date.now(),
     };
     await hooks.beforeCreate?.(intent);
-    const result = await this.createToken(
-      access,
-      tokenName,
-      expiresAt,
-      policy.policyResource,
-      group.groupId,
-    );
+    // A Run carries the intent in its Run record; the direct path records one
+    // here before the provider write, so an ambiguous timeout is never a guess.
+    const recorded =
+      hooks.beforeCreate === undefined
+        ? await this.keys.saveIntent({
+            id: keyId,
+            workspaceId,
+            account: access.account,
+            accountId: access.accountId,
+            request,
+            intent,
+            actorKind: actor.kind,
+            actorId: actor.id,
+            status: 'pending',
+          })
+        : undefined;
+    let result: { id: string; value: string };
+    try {
+      result = await this.createToken(
+        access,
+        tokenName,
+        expiresAt,
+        policy.policyResource,
+        group.groupId,
+      );
+    } catch (error) {
+      if (recorded) await this.settleFailedIssue(workspaceId, actor, recorded, error);
+      throw new BadGatewayException(`Cloudflare could not issue the R2 key. ${message(error)}`);
+    }
     const now = new Date().toISOString();
     let record: R2KeyRecord;
     try {
       record = await this.keys.insert({
-        id: hooks.keyId ?? randomUUID(),
+        id: keyId,
         workspaceId,
         account: access.account,
         accountId: access.accountId,
@@ -562,10 +606,23 @@ export class R2Access {
     } catch (error) {
       if (hooks.onRecordFailure !== 'leave') {
         // The token exists before the record does: revoke it rather than leak it.
-        await this.deleteToken(access, result.id);
+        const outcome = await this.deleteToken(access, result.id);
+        if (recorded) {
+          if (outcome === 'confirmed') await this.keys.clearIntent(workspaceId, recorded.id);
+          else
+            await this.keepIntentUnresolved(
+              workspaceId,
+              actor,
+              recorded,
+              'The token revoke was not confirmed',
+            );
+        }
       }
       throw error;
     }
+    // The grant owns the token now: a leftover intent is reconciled by
+    // ownership, never by revoking a registered key.
+    if (recorded) await this.keys.clearIntent(workspaceId, recorded.id).catch(() => undefined);
     try {
       await this.auditGrant('r2.grant.issued', workspaceId, actor, record, {
         policyResource: policy.policyResource,
@@ -640,6 +697,38 @@ export class R2Access {
       if (answer.result.length === 0 || (totalPages !== undefined && page >= totalPages)) break;
     }
     return found.size === 1 ? { accountId: access.accountId, tokenId: [...found][0]! } : undefined;
+  }
+
+  /**
+   * Reconciles direct token writes whose outcome is unknown.
+   *
+   * An intent is matched upstream by its exact policy identity: a token found
+   * and not owned by a grant is revoked; one already registered is only
+   * cleared; no match inside the evidence window closes as not created. A
+   * provider or listing failure keeps the intent unresolved.
+   */
+  async reconcileIssues(
+    workspaceId: string,
+    actor: AuditActor,
+  ): Promise<{ resolved: number; unresolved: number }> {
+    const records = await this.keys.listIntents(workspaceId);
+    let resolved = 0;
+    for (const record of records) {
+      // A pending intent inside the lease may still be in flight.
+      if (
+        record.status === 'pending' &&
+        Date.now() <= Date.parse(record.createdAt) + ROTATION_LEASE_MS
+      )
+        continue;
+      try {
+        const access = await this.access.resolve(workspaceId, actor, record.account);
+        if (access.accountId !== record.accountId) continue;
+        if (await this.reconcileIssue(workspaceId, actor, access, record)) resolved += 1;
+      } catch {
+        // A connection or provider failure is not evidence; keep the intent.
+      }
+    }
+    return { resolved, unresolved: records.length - resolved };
   }
 
   /**
@@ -731,6 +820,10 @@ export class R2Access {
     };
   }
 
+  /**
+   * One token write. The classified provider error is left intact so a caller
+   * can tell a definite refusal from an ambiguous one before wrapping it.
+   */
   private async createToken(
     access: CloudflareAccountAccess,
     name: string,
@@ -738,34 +831,146 @@ export class R2Access {
     resource: string,
     groupId: string,
   ): Promise<{ id: string; value: string }> {
-    let answer: { result: { id: string; value: string } };
-    try {
-      answer = await this.http.request<{ id: string; value: string }>(
-        access,
-        `/accounts/${access.accountId}/tokens`,
-        'Cloudflare token creation',
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            name,
-            expires_on: expiresAt,
-            policies: [
-              {
-                effect: 'allow',
-                resources: { [resource]: '*' },
-                permission_groups: [{ id: groupId }],
-              },
-            ],
-          }),
-        },
-      );
-    } catch (error) {
-      throw new BadGatewayException(`Cloudflare could not issue the R2 key. ${message(error)}`);
-    }
+    const answer = await this.http.request<{ id: string; value: string }>(
+      access,
+      `/accounts/${access.accountId}/tokens`,
+      'Cloudflare token creation',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          expires_on: expiresAt,
+          policies: [
+            {
+              effect: 'allow',
+              resources: { [resource]: '*' },
+              permission_groups: [{ id: groupId }],
+            },
+          ],
+        }),
+      },
+    );
     if (!TOKEN_ID.test(answer.result.id) || !answer.result.value)
-      throw new BadGatewayException('Cloudflare returned an invalid token');
+      throw new Error('Cloudflare returned an invalid token');
     return answer.result;
+  }
+
+  /**
+   * Keeps a failed direct issue as evidence.
+   *
+   * A definite refusal means no token exists, so the intent is cleared. Any
+   * other answer may have created one: the intent is marked unresolved and a
+   * reconcile finds the token by it.
+   */
+  private async settleFailedIssue(
+    workspaceId: string,
+    actor: AuditActor,
+    record: R2TokenIntentRecord,
+    error: unknown,
+  ): Promise<void> {
+    if (isDefiniteTokenRefusal(error)) {
+      await this.keys.clearIntent(workspaceId, record.id);
+      return;
+    }
+    await this.keepIntentUnresolved(workspaceId, actor, record, message(error));
+  }
+
+  private async keepIntentUnresolved(
+    workspaceId: string,
+    actor: AuditActor,
+    record: R2TokenIntentRecord,
+    error: string,
+  ): Promise<void> {
+    const updated = await this.keys.updateIntent(workspaceId, record.id, record.version, {
+      status: 'unresolved',
+      error,
+    });
+    if (updated)
+      await this.auditIssueIntent('r2.grant.issue-unresolved', workspaceId, actor, updated, {
+        outcome: 'unresolved',
+        error,
+      }).catch(() => undefined);
+  }
+
+  /** One intent against provider evidence; true when it is settled. */
+  private async reconcileIssue(
+    workspaceId: string,
+    actor: AuditActor,
+    access: CloudflareAccountAccess,
+    record: R2TokenIntentRecord,
+  ): Promise<boolean> {
+    const recovered = await this.recoverToken(access, record.intent);
+    if (recovered) {
+      const owner = await this.keys.findByAccessKeyId(workspaceId, recovered.tokenId);
+      if (owner) {
+        // The token already became a grant: never revoke a registered key.
+        await this.keys.clearIntent(workspaceId, record.id);
+        await this.auditIssueIntent('r2.grant.issue-reconciled', workspaceId, actor, record, {
+          outcome: 'registered',
+          grantId: owner.id,
+          tokenId: recovered.tokenId,
+        });
+        return true;
+      }
+      const outcome = await this.deleteToken(access, recovered.tokenId);
+      if (outcome !== 'confirmed') {
+        await this.keepIntentUnresolved(
+          workspaceId,
+          actor,
+          record,
+          `The token revoke was not confirmed (${outcome})`,
+        );
+        return false;
+      }
+      await this.keys.clearIntent(workspaceId, record.id);
+      await this.auditIssueIntent('r2.grant.issue-reconciled', workspaceId, actor, record, {
+        outcome: 'revoked',
+        tokenId: recovered.tokenId,
+      });
+      return true;
+    }
+    // No exact match. The evidence window is all recoverToken can ever match,
+    // so once it closes, absence is the answer rather than an unfinished token.
+    if (Date.now() > record.intent.startedAt + INTENT_EVIDENCE_MS) {
+      await this.keys.clearIntent(workspaceId, record.id);
+      await this.auditIssueIntent('r2.grant.issue-reconciled', workspaceId, actor, record, {
+        outcome: 'not-created',
+      });
+      return true;
+    }
+    return false;
+  }
+
+  /** Audit of one direct-issue intent: issuer, scope, actor, version, outcome. */
+  private async auditIssueIntent(
+    action: 'r2.grant.issue-unresolved' | 'r2.grant.issue-reconciled',
+    workspaceId: string,
+    actor: AuditActor,
+    record: R2TokenIntentRecord,
+    extra: Record<string, unknown> = {},
+  ): Promise<void> {
+    await this.audit.record({
+      workspaceId,
+      eventKey: `r2-token-intent:${workspaceId}:${record.id}:${action}`,
+      actor,
+      action,
+      subject: record.id,
+      metadata: {
+        issuer: 'cloudflare',
+        scope: {
+          accountId: record.accountId,
+          bucket: record.request.bucket,
+          jurisdiction: record.request.jurisdiction,
+          permission: record.request.permission,
+        },
+        actor: { kind: actor.kind, id: actor.id },
+        keyVersion: 1,
+        keyId: record.id,
+        tokenName: record.intent.name,
+        ...extra,
+      },
+    });
   }
 
   /**

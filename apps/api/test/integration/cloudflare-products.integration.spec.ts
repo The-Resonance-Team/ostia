@@ -103,12 +103,28 @@ class EnabledCatalog extends R2ProductCatalog {
   }
 }
 
-function start(options: CloudflareProductsFixtureOptions = {}) {
+function start(options: CloudflareProductsFixtureOptions = {}, requestTimeoutMs?: number) {
   const fixture = cloudflareProductsFixture(options);
   const server = serveFake(fixture.handler);
   servers.push(server);
   const http = new CloudflareProductsHttp({
-    fetch: server.fetch,
+    // The token POST carries no caller signal, so a test timeout aborts the
+    // fetch itself: the caller sees an ambiguous failure, never a rejection.
+    fetch:
+      requestTimeoutMs === undefined
+        ? server.fetch
+        : async (input, init) => {
+            const controller = new AbortController();
+            const timer = setTimeout(
+              () => controller.abort(new DOMException('timed out', 'TimeoutError')),
+              requestTimeoutMs,
+            );
+            try {
+              return await server.fetch(input, { ...init, signal: controller.signal });
+            } finally {
+              clearTimeout(timer);
+            }
+          },
     baseUrl: `${server.origin}/client/v4`,
   });
   const access = new CloudflareProductAccess({
@@ -647,6 +663,118 @@ describe('R2 grant lifecycle', () => {
   });
 });
 
+describe('R2 direct issue intents', () => {
+  test('an ambiguous token POST timeout is recorded, not orphaned, and reconcile revokes it', async () => {
+    const { r2, keys, fixture, audit } = start({}, 50);
+    // Cloudflare creates the token, then the answer never arrives.
+    fixture.state.createTokenThenFail = true;
+    fixture.state.hang('POST /accounts/' + PRODUCTS_ACCOUNT + '/tokens');
+    await expect(r2.issue(WORKSPACE, ACTOR, keyRequest())).rejects.toThrow(
+      'Cloudflare could not issue the R2 key',
+    );
+    // No grant was registered, but the token exists upstream: the intent is
+    // the only evidence and it must survive the failure.
+    expect(keys.rows).toHaveLength(0);
+    expect(keys.intents).toHaveLength(1);
+    expect(keys.intents[0]).toMatchObject({
+      id: keys.intents[0]!.id,
+      status: 'unresolved',
+      accountId: PRODUCTS_ACCOUNT,
+      request: { bucket: 'reports', jurisdiction: 'default', permission: 'read' },
+    });
+    expect(keys.intents[0]!.error).toBeString();
+    expect(fixture.state.tokens).toHaveLength(1);
+
+    const result = await r2.reconcileIssues(WORKSPACE, ACTOR);
+    expect(result).toEqual({ resolved: 1, unresolved: 0 });
+    expect(fixture.state.tokens).toHaveLength(0);
+    expect(keys.intents).toHaveLength(0);
+
+    const unresolved = audit.events.find(({ action }) => action === 'r2.grant.issue-unresolved')!;
+    expect(unresolved.actor).toEqual(ACTOR);
+    expect(unresolved.metadata).toMatchObject({
+      issuer: 'cloudflare',
+      keyVersion: 1,
+      scope: {
+        accountId: PRODUCTS_ACCOUNT,
+        bucket: 'reports',
+        jurisdiction: 'default',
+        permission: 'read',
+      },
+      actor: { kind: 'operator_user', id: 'fixture-operator' },
+      outcome: 'unresolved',
+    });
+    const reconciled = audit.events.find(({ action }) => action === 'r2.grant.issue-reconciled')!;
+    expect(reconciled.metadata).toMatchObject({ outcome: 'revoked', keyVersion: 1 });
+  });
+
+  test('a successful issue clears its intent', async () => {
+    const { r2, keys } = start();
+    await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    expect(keys.rows).toHaveLength(1);
+    expect(keys.intents).toHaveLength(0);
+  });
+
+  test('reconcile never revokes a token a grant already owns', async () => {
+    const { r2, keys, fixture } = start();
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    const token = fixture.state.tokens[0]!;
+    // Simulate a crash after the grant insert and before the intent was
+    // cleared: the leftover intent names the registered token.
+    await keys.saveIntent({
+      id: issued.key.id,
+      workspaceId: WORKSPACE,
+      account: 'default',
+      accountId: PRODUCTS_ACCOUNT,
+      request: keyRequest(),
+      intent: {
+        accountId: PRODUCTS_ACCOUNT,
+        name: token.name,
+        resource: Object.keys(token.policies[0]!.resources)[0]!,
+        groupId: token.policies[0]!.permission_groups[0]!.id,
+        expiresAt: token.expires_on,
+        startedAt: Date.now() - 1_000,
+      },
+      actorKind: ACTOR.kind,
+      actorId: ACTOR.id,
+      status: 'unresolved',
+    });
+    const result = await r2.reconcileIssues(WORKSPACE, ACTOR);
+    expect(result).toEqual({ resolved: 1, unresolved: 0 });
+    expect(fixture.state.tokens).toHaveLength(1);
+    expect(keys.rows[0]!.revokedAt).toBeNull();
+    expect(keys.intents).toHaveLength(0);
+  });
+
+  test('no token match after the evidence window closes as not created', async () => {
+    const { r2, keys, audit } = start();
+    await keys.saveIntent({
+      id: '99999999-9999-4999-8999-999999999999',
+      workspaceId: WORKSPACE,
+      account: 'default',
+      accountId: PRODUCTS_ACCOUNT,
+      request: keyRequest(),
+      intent: {
+        accountId: PRODUCTS_ACCOUNT,
+        name: 'Ostia never created',
+        resource: 'com.cloudflare.edge.r2.bucket.' + PRODUCTS_ACCOUNT + '_default_reports',
+        groupId: READ_GROUP_ID,
+        expiresAt: new Date(Date.now() + 86_400_000).toISOString().replace(/\.\d{3}Z$/u, 'Z'),
+        startedAt: Date.now() - 61_000,
+      },
+      actorKind: ACTOR.kind,
+      actorId: ACTOR.id,
+      status: 'unresolved',
+    });
+    const result = await r2.reconcileIssues(WORKSPACE, ACTOR);
+    expect(result).toEqual({ resolved: 1, unresolved: 0 });
+    expect(keys.intents).toHaveLength(0);
+    expect(
+      audit.events.find(({ action }) => action === 'r2.grant.issue-reconciled')!.metadata,
+    ).toMatchObject({ outcome: 'not-created' });
+  });
+});
+
 describe('R2 new-bucket Runs', () => {
   test('the checked-in catalog disables the new-bucket path', async () => {
     const { bucketRuns, catalog } = start();
@@ -926,6 +1054,50 @@ describe.skipIf(!url)('Cloudflare R2 stores against PostgreSQL', () => {
     expect(updated).toMatchObject({ status: 'compensated', version: 2, tokenId: 'f'.repeat(32) });
     const cleared = await runs.update(WORKSPACE, created.record.id, 2, { tokenId: undefined });
     expect(cleared?.tokenId).toBeUndefined();
+  });
+
+  test('the token intent store keeps one write until it is reconciled', async () => {
+    const keys = new PostgresR2KeyStore(database);
+    const saved = await keys.saveIntent({
+      id: '77777777-7777-4777-8777-777777777777',
+      workspaceId: WORKSPACE,
+      account: 'default',
+      accountId: 'a'.repeat(32),
+      request: {
+        bucket: 'store-bucket',
+        jurisdiction: 'default',
+        permission: 'read',
+        label: 'store intent',
+        expiresAt: '2027-01-01T00:00:00.000Z',
+      },
+      intent: {
+        accountId: 'a'.repeat(32),
+        name: 'Ostia store intent',
+        resource: 'com.cloudflare.edge.r2.bucket.' + 'a'.repeat(32) + '_default_store-bucket',
+        groupId: '1'.repeat(32),
+        expiresAt: '2027-01-01T00:00:00Z',
+        startedAt: Date.now(),
+      },
+      actorKind: 'operator_user',
+      actorId: 'fixture-operator',
+      status: 'pending',
+    });
+    expect(await keys.getIntent(WORKSPACE_B, saved.id)).toBeUndefined();
+    expect(await keys.listIntents(WORKSPACE, 'pending')).toHaveLength(1);
+    const marked = await keys.updateIntent(WORKSPACE, saved.id, saved.version, {
+      status: 'unresolved',
+      error: 'timeout',
+    });
+    expect(marked).toMatchObject({
+      status: 'unresolved',
+      error: 'timeout',
+      version: saved.version + 1,
+    });
+    expect(
+      await keys.updateIntent(WORKSPACE, saved.id, saved.version, { status: 'pending' }),
+    ).toBeUndefined();
+    await keys.clearIntent(WORKSPACE, saved.id);
+    expect(await keys.listIntents(WORKSPACE)).toEqual([]);
   });
 
   test('grant lifecycle audit is recorded in the issuing Workspace only', async () => {

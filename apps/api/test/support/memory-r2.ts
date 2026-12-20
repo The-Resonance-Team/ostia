@@ -3,6 +3,9 @@ import type {
   R2KeyLifecyclePatch,
   R2KeyRecord,
   R2KeyStore,
+  R2TokenIntentInput,
+  R2TokenIntentPatch,
+  R2TokenIntentRecord,
 } from '../../src/modules/cloudflare/products/r2-key-store';
 
 /**
@@ -13,6 +16,7 @@ import type {
  */
 export class MemoryR2KeyStore implements R2KeyStore {
   rows: R2KeyRecord[] = [];
+  intents: R2TokenIntentRecord[] = [];
   /** Makes the next insert fail, to prove a token is not leaked with no record. */
   failInsert = false;
   /**
@@ -65,6 +69,53 @@ export class MemoryR2KeyStore implements R2KeyStore {
     return this.rows
       .filter((row) => row.workspaceId === workspaceId && row.accessKeyId === accessKeyId)
       .sort((a, b) => b.keyVersion - a.keyVersion)[0];
+  }
+
+  async saveIntent(value: R2TokenIntentInput) {
+    const now = new Date().toISOString();
+    const record: R2TokenIntentRecord = { ...value, createdAt: now, updatedAt: now, version: 1 };
+    this.intents.push(record);
+    return record;
+  }
+
+  async getIntent(workspaceId: string, id: string) {
+    return this.intents.find((row) => row.workspaceId === workspaceId && row.id === id);
+  }
+
+  async listIntents(workspaceId: string, status?: 'pending' | 'unresolved') {
+    return this.intents.filter(
+      (row) => row.workspaceId === workspaceId && (status === undefined || row.status === status),
+    );
+  }
+
+  async updateIntent(
+    workspaceId: string,
+    id: string,
+    expectedVersion: number,
+    patch: R2TokenIntentPatch,
+  ) {
+    const index = this.intents.findIndex((row) => row.workspaceId === workspaceId && row.id === id);
+    if (index < 0) return undefined;
+    const row = this.intents[index]!;
+    if (row.version !== expectedVersion) return undefined;
+    const next = {
+      ...row,
+      ...(patch.status !== undefined && { status: patch.status }),
+      updatedAt: new Date().toISOString(),
+      version: row.version + 1,
+    } as Record<string, unknown>;
+    if ('error' in patch) {
+      if (patch.error === undefined) delete next.error;
+      else next.error = patch.error;
+    }
+    this.intents[index] = next as unknown as R2TokenIntentRecord;
+    return next as unknown as R2TokenIntentRecord;
+  }
+
+  async clearIntent(workspaceId: string, id: string) {
+    this.intents = this.intents.filter(
+      (row) => !(row.workspaceId === workspaceId && row.id === id),
+    );
   }
 }
 
