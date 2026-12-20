@@ -103,12 +103,28 @@ class EnabledCatalog extends R2ProductCatalog {
   }
 }
 
-function start(options: CloudflareProductsFixtureOptions = {}) {
+function start(options: CloudflareProductsFixtureOptions = {}, requestTimeoutMs?: number) {
   const fixture = cloudflareProductsFixture(options);
   const server = serveFake(fixture.handler);
   servers.push(server);
   const http = new CloudflareProductsHttp({
-    fetch: server.fetch,
+    // The token POST carries no caller signal, so a test timeout aborts the
+    // fetch itself: the caller sees an ambiguous failure, never a rejection.
+    fetch:
+      requestTimeoutMs === undefined
+        ? server.fetch
+        : async (input, init) => {
+            const controller = new AbortController();
+            const timer = setTimeout(
+              () => controller.abort(new DOMException('timed out', 'TimeoutError')),
+              requestTimeoutMs,
+            );
+            try {
+              return await server.fetch(input, { ...init, signal: controller.signal });
+            } finally {
+              clearTimeout(timer);
+            }
+          },
     baseUrl: `${server.origin}/client/v4`,
   });
   const access = new CloudflareProductAccess({
@@ -556,13 +572,106 @@ describe('R2 grant lifecycle', () => {
   });
 
   test('a key with an unconfirmed revoke cannot rotate', async () => {
-    const { r2, fixture } = start();
+    const { r2, fixture, audit } = start();
     const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
     fixture.state.keepTokenOnDelete = true;
     await expect(r2.revoke(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow(
       'Cloudflare did not confirm the revoke',
     );
     await expect(r2.rotate(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow('unconfirmed revoke');
+    expect(
+      audit.events.find(({ action }) => action === 'r2.grant.lifecycle-conflict')!.metadata,
+    ).toMatchObject({ operation: 'rotate', outcome: 'lost' });
+  });
+
+  test('a rotate that loses the version race creates no token and fails cleanly', async () => {
+    const { r2, keys, fixture, audit } = start();
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    let revoked: Awaited<ReturnType<typeof r2.revoke>> | undefined;
+    // Interleave a full revoke inside rotate's read-then-write window.
+    keys.beforeUpdate = async (patch) => {
+      if (patch.pendingToken !== undefined)
+        revoked = await r2.revoke(WORKSPACE, ACTOR, issued.key.id);
+    };
+    await expect(r2.rotate(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow(
+      'grant changed while rotation was starting',
+    );
+    expect(revoked?.revokedAt).toBeString();
+    // The winner revoked the original token; the loser wrote no second one.
+    expect(fixture.state.tokens).toHaveLength(0);
+    const record = keys.rows.find(({ id }) => id === issued.key.id)!;
+    expect(record.revokedAt).toBeString();
+    expect(record.pendingToken).toBeUndefined();
+    const conflict = audit.events.find(({ action }) => action === 'r2.grant.lifecycle-conflict')!;
+    expect(conflict.metadata).toMatchObject({
+      operation: 'rotate',
+      attemptedVersion: 1,
+      outcome: 'lost',
+    });
+  });
+
+  test('a revoke that loses the version race never deletes the rotated token', async () => {
+    const { r2, keys, fixture, audit } = start();
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    let rotated: Awaited<ReturnType<typeof r2.rotate>> | undefined;
+    // Interleave a full rotate inside revoke's read-then-write window.
+    keys.beforeUpdate = async (patch) => {
+      if (patch.revokeRequestedAt !== undefined)
+        rotated = await r2.rotate(WORKSPACE, ACTOR, issued.key.id);
+    };
+    await expect(r2.revoke(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow(
+      'grant changed while revoking it',
+    );
+    expect(rotated?.key.accessKeyId).toBeString();
+    // The loser must not mis-reconcile the winner's new key.
+    expect(fixture.state.tokens.map(({ id }) => id).sort()).toEqual(
+      [issued.key.accessKeyId, rotated!.key.accessKeyId].sort(),
+    );
+    const record = keys.rows.find(({ id }) => id === issued.key.id)!;
+    expect(record.revokedAt).toBeNull();
+    expect(record.supersededBy).toBe(rotated!.key.id);
+    const conflict = audit.events.find(({ action }) => action === 'r2.grant.lifecycle-conflict')!;
+    expect(conflict.metadata).toMatchObject({
+      operation: 'revoke',
+      attemptedVersion: 1,
+      outcome: 'lost',
+    });
+  });
+
+  test('a revoke refuses to reconcile a rotation that is still in flight', async () => {
+    const { r2, keys, audit } = start();
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    const record = keys.rows[0]!;
+    await keys.updateLifecycle(WORKSPACE, record.id, record.version, {
+      rotateRequestedAt: new Date().toISOString(),
+      pendingToken: {
+        accountId: PRODUCTS_ACCOUNT,
+        name: 'Ostia in-flight rotation',
+        resource: 'com.cloudflare.edge.r2.bucket.' + PRODUCTS_ACCOUNT + '_default_reports',
+        groupId: READ_GROUP_ID,
+        expiresAt: new Date(Date.now() + 86_400_000).toISOString().replace(/\.\d{3}Z$/u, 'Z'),
+        startedAt: Date.now(),
+      },
+    });
+    await expect(r2.revoke(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow(
+      'rotation is in progress',
+    );
+    expect(
+      audit.events.find(({ action }) => action === 'r2.grant.lifecycle-conflict')!.metadata,
+    ).toMatchObject({ operation: 'revoke', attemptedVersion: 2, outcome: 'lost' });
+  });
+
+  test('a rotate refused by a revoke in progress is audited as a conflict', async () => {
+    const { r2, keys, audit } = start();
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    const record = keys.rows[0]!;
+    await keys.updateLifecycle(WORKSPACE, record.id, record.version, {
+      revokeRequestedAt: new Date().toISOString(),
+    });
+    await expect(r2.rotate(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow('revoke in progress');
+    expect(
+      audit.events.find(({ action }) => action === 'r2.grant.lifecycle-conflict')!.metadata,
+    ).toMatchObject({ operation: 'rotate', attemptedVersion: 2, outcome: 'lost' });
   });
 
   test('a revoke the provider did not confirm stays pending and a retry confirms it', async () => {
@@ -580,6 +689,140 @@ describe('R2 grant lifecycle', () => {
     expect(retried.revokedAt).toBeString();
     expect(retried.revokeConfirmedAt).toBeString();
     expect(retried.revocation).toBeUndefined();
+  });
+});
+
+describe('R2 direct issue intents', () => {
+  test('an ambiguous token POST timeout is recorded, not orphaned, and reconcile revokes it', async () => {
+    const { r2, keys, fixture, audit } = start({}, 50);
+    // Cloudflare creates the token, then the answer never arrives.
+    fixture.state.createTokenThenFail = true;
+    fixture.state.hang('POST /accounts/' + PRODUCTS_ACCOUNT + '/tokens');
+    await expect(r2.issue(WORKSPACE, ACTOR, keyRequest())).rejects.toThrow(
+      'Cloudflare could not issue the R2 key',
+    );
+    // No grant was registered, but the token exists upstream: the intent is
+    // the only evidence and it must survive the failure.
+    expect(keys.rows).toHaveLength(0);
+    expect(keys.intents).toHaveLength(1);
+    expect(keys.intents[0]).toMatchObject({
+      id: keys.intents[0]!.id,
+      status: 'unresolved',
+      accountId: PRODUCTS_ACCOUNT,
+      request: { bucket: 'reports', jurisdiction: 'default', permission: 'read' },
+    });
+    expect(keys.intents[0]!.error).toBeString();
+    expect(fixture.state.tokens).toHaveLength(1);
+
+    const result = await r2.reconcileIssues(WORKSPACE, ACTOR);
+    expect(result).toEqual({ resolved: 1, unresolved: 0 });
+    expect(fixture.state.tokens).toHaveLength(0);
+    expect(keys.intents).toHaveLength(0);
+    // Idempotent: a second reconcile has nothing left to resolve.
+    expect(await r2.reconcileIssues(WORKSPACE, ACTOR)).toEqual({ resolved: 0, unresolved: 0 });
+
+    const unresolved = audit.events.find(({ action }) => action === 'r2.grant.issue-unresolved')!;
+    expect(unresolved.actor).toEqual(ACTOR);
+    expect(unresolved.metadata).toMatchObject({
+      issuer: 'cloudflare',
+      keyVersion: 1,
+      scope: {
+        accountId: PRODUCTS_ACCOUNT,
+        bucket: 'reports',
+        jurisdiction: 'default',
+        permission: 'read',
+      },
+      actor: { kind: 'operator_user', id: 'fixture-operator' },
+      outcome: 'unresolved',
+    });
+    const reconciled = audit.events.find(({ action }) => action === 'r2.grant.issue-reconciled')!;
+    expect(reconciled.metadata).toMatchObject({ outcome: 'revoked', keyVersion: 1 });
+  });
+
+  test('a successful issue clears its intent', async () => {
+    const { r2, keys } = start();
+    await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    expect(keys.rows).toHaveLength(1);
+    expect(keys.intents).toHaveLength(0);
+  });
+
+  test('reconcile never revokes a token a grant already owns', async () => {
+    const { r2, keys, fixture } = start();
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    const token = fixture.state.tokens[0]!;
+    // Simulate a crash after the grant insert and before the intent was
+    // cleared: the leftover intent names the registered token.
+    await keys.saveIntent({
+      id: issued.key.id,
+      workspaceId: WORKSPACE,
+      account: 'default',
+      accountId: PRODUCTS_ACCOUNT,
+      request: keyRequest(),
+      intent: {
+        accountId: PRODUCTS_ACCOUNT,
+        name: token.name,
+        resource: Object.keys(token.policies[0]!.resources)[0]!,
+        groupId: token.policies[0]!.permission_groups[0]!.id,
+        expiresAt: token.expires_on,
+        startedAt: Date.now() - 1_000,
+      },
+      actorKind: ACTOR.kind,
+      actorId: ACTOR.id,
+      status: 'unresolved',
+    });
+    const result = await r2.reconcileIssues(WORKSPACE, ACTOR);
+    expect(result).toEqual({ resolved: 1, unresolved: 0 });
+    expect(fixture.state.tokens).toHaveLength(1);
+    expect(keys.rows[0]!.revokedAt).toBeNull();
+    expect(keys.intents).toHaveLength(0);
+  });
+
+  test('no token match after the evidence window closes as not created', async () => {
+    const { r2, keys, audit } = start();
+    await keys.saveIntent({
+      id: '99999999-9999-4999-8999-999999999999',
+      workspaceId: WORKSPACE,
+      account: 'default',
+      accountId: PRODUCTS_ACCOUNT,
+      request: keyRequest(),
+      intent: {
+        accountId: PRODUCTS_ACCOUNT,
+        name: 'Ostia never created',
+        resource: 'com.cloudflare.edge.r2.bucket.' + PRODUCTS_ACCOUNT + '_default_reports',
+        groupId: READ_GROUP_ID,
+        expiresAt: new Date(Date.now() + 86_400_000).toISOString().replace(/\.\d{3}Z$/u, 'Z'),
+        startedAt: Date.now() - 61_000,
+      },
+      actorKind: ACTOR.kind,
+      actorId: ACTOR.id,
+      status: 'unresolved',
+    });
+    const result = await r2.reconcileIssues(WORKSPACE, ACTOR);
+    expect(result).toEqual({ resolved: 1, unresolved: 0 });
+    expect(keys.intents).toHaveLength(0);
+    expect(
+      audit.events.find(({ action }) => action === 'r2.grant.issue-reconciled')!.metadata,
+    ).toMatchObject({ outcome: 'not-created' });
+  });
+
+  test('a reconcile whose token revoke is unconfirmed keeps the intent', async () => {
+    const { r2, keys, fixture } = start({}, 50);
+    fixture.state.createTokenThenFail = true;
+    fixture.state.hang('POST /accounts/' + PRODUCTS_ACCOUNT + '/tokens');
+    await expect(r2.issue(WORKSPACE, ACTOR, keyRequest())).rejects.toThrow(
+      'Cloudflare could not issue the R2 key',
+    );
+    expect(keys.intents).toHaveLength(1);
+    // The provider accepts the delete but the token stays listed: the intent
+    // must survive so the next reconcile can finish the revoke.
+    fixture.state.keepTokenOnDelete = true;
+    expect(await r2.reconcileIssues(WORKSPACE, ACTOR)).toEqual({ resolved: 0, unresolved: 1 });
+    expect(fixture.state.tokens).toHaveLength(1);
+    expect(keys.intents[0]!.status).toBe('unresolved');
+    fixture.state.keepTokenOnDelete = false;
+    expect(await r2.reconcileIssues(WORKSPACE, ACTOR)).toEqual({ resolved: 1, unresolved: 0 });
+    expect(fixture.state.tokens).toHaveLength(0);
+    expect(keys.intents).toHaveLength(0);
   });
 });
 
@@ -786,6 +1029,7 @@ describe.skipIf(!url)('Cloudflare R2 stores against PostgreSQL', () => {
     revokedAt: null,
     issuer: 'cloudflare',
     keyVersion: 1,
+    version: 1,
   });
 
   const runRecord = (workspaceId: string): R2RunRecord => ({
@@ -825,12 +1069,18 @@ describe.skipIf(!url)('Cloudflare R2 stores against PostgreSQL', () => {
     expect(await keys.get(WORKSPACE, key.id)).toMatchObject({ bucket: 'store-bucket' });
     expect(await keys.get(WORKSPACE_B, key.id)).toBeUndefined();
     expect(await keys.list(WORKSPACE_B)).toEqual([]);
-    const revoked = await keys.updateLifecycle(WORKSPACE, key.id, {
+    const revoked = await keys.updateLifecycle(WORKSPACE, key.id, key.version, {
       revokedAt: '2026-12-16T01:00:00.000Z',
       revokeConfirmedAt: '2026-12-16T01:00:00.000Z',
     });
     expect(revoked?.revokedAt).toBe('2026-12-16T01:00:00.000Z');
     expect(revoked?.revokeConfirmedAt).toBe('2026-12-16T01:00:00.000Z');
+    expect(revoked?.version).toBe(key.version + 1);
+    expect(
+      await keys.updateLifecycle(WORKSPACE, key.id, key.version, {
+        revocation: 'pending-provider',
+      }),
+    ).toBeUndefined();
     expect(await keys.findByAccessKeyId(WORKSPACE, key.accessKeyId)).toMatchObject({
       id: key.id,
       keyVersion: 1,
@@ -855,6 +1105,50 @@ describe.skipIf(!url)('Cloudflare R2 stores against PostgreSQL', () => {
     expect(updated).toMatchObject({ status: 'compensated', version: 2, tokenId: 'f'.repeat(32) });
     const cleared = await runs.update(WORKSPACE, created.record.id, 2, { tokenId: undefined });
     expect(cleared?.tokenId).toBeUndefined();
+  });
+
+  test('the token intent store keeps one write until it is reconciled', async () => {
+    const keys = new PostgresR2KeyStore(database);
+    const saved = await keys.saveIntent({
+      id: '77777777-7777-4777-8777-777777777777',
+      workspaceId: WORKSPACE,
+      account: 'default',
+      accountId: 'a'.repeat(32),
+      request: {
+        bucket: 'store-bucket',
+        jurisdiction: 'default',
+        permission: 'read',
+        label: 'store intent',
+        expiresAt: '2027-01-01T00:00:00.000Z',
+      },
+      intent: {
+        accountId: 'a'.repeat(32),
+        name: 'Ostia store intent',
+        resource: 'com.cloudflare.edge.r2.bucket.' + 'a'.repeat(32) + '_default_store-bucket',
+        groupId: '1'.repeat(32),
+        expiresAt: '2027-01-01T00:00:00Z',
+        startedAt: Date.now(),
+      },
+      actorKind: 'operator_user',
+      actorId: 'fixture-operator',
+      status: 'pending',
+    });
+    expect(await keys.getIntent(WORKSPACE_B, saved.id)).toBeUndefined();
+    expect(await keys.listIntents(WORKSPACE, 'pending')).toHaveLength(1);
+    const marked = await keys.updateIntent(WORKSPACE, saved.id, saved.version, {
+      status: 'unresolved',
+      error: 'timeout',
+    });
+    expect(marked).toMatchObject({
+      status: 'unresolved',
+      error: 'timeout',
+      version: saved.version + 1,
+    });
+    expect(
+      await keys.updateIntent(WORKSPACE, saved.id, saved.version, { status: 'pending' }),
+    ).toBeUndefined();
+    await keys.clearIntent(WORKSPACE, saved.id);
+    expect(await keys.listIntents(WORKSPACE)).toEqual([]);
   });
 
   test('grant lifecycle audit is recorded in the issuing Workspace only', async () => {

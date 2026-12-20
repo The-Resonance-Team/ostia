@@ -73,6 +73,8 @@ export type CloudflareProductsState = {
   dnsRecords: Record<string, { id: string; type: string; name: string; content: string }[]>;
   /** Fail the next N requests whose "METHOD path" starts with the key. */
   faults: Map<string, number>;
+  /** Hold the next N requests whose "METHOD path" starts with the key, never answering. */
+  hangs: Map<string, number>;
   /** When a token POST fails, still create the token first (an ambiguous upstream fault). */
   createTokenThenFail: boolean;
   /** When a bucket POST fails, still create the bucket first (an ambiguous upstream fault). */
@@ -80,6 +82,7 @@ export type CloudflareProductsState = {
   /** A token DELETE answers success but the token stays listed (unconfirmed revoke). */
   keepTokenOnDelete: boolean;
   fail(prefix: string, times?: number): void;
+  hang(prefix: string, times?: number): void;
   clearFaults(): void;
 };
 
@@ -163,14 +166,19 @@ export function cloudflareProductsFixture(
     })),
     dnsRecords: {},
     faults: new Map(),
+    hangs: new Map(),
     createTokenThenFail: false,
     createBucketThenFail: false,
     keepTokenOnDelete: false,
     fail(prefix: string, times = 1) {
       this.faults.set(prefix, times);
     },
+    hang(prefix: string, times = 1) {
+      this.hangs.set(prefix, times);
+    },
     clearFaults() {
       this.faults.clear();
+      this.hangs.clear();
     },
   };
 
@@ -205,6 +213,22 @@ export function cloudflareProductsFixture(
 
       const path = url.pathname.replace(/^\/client\/v4/u, '');
       const method = request.method;
+      for (const [prefix, remaining] of state.hangs) {
+        if (!`${method} ${path}`.startsWith(prefix)) continue;
+        if (remaining <= 1) state.hangs.delete(prefix);
+        else state.hangs.set(prefix, remaining - 1);
+        // A write that reached the provider but never answers: the token is
+        // created, the caller only sees its own timeout.
+        if (method === 'POST' && path.endsWith('/tokens') && state.createTokenThenFail) {
+          const body = (await request.json()) as Omit<StoredToken, 'id' | 'issued_on'>;
+          state.tokens.push({
+            ...body,
+            id: hex(state.tokens.length + 9),
+            issued_on: new Date().toISOString(),
+          });
+        }
+        return await new Promise<Response>(() => {});
+      }
       for (const [prefix, remaining] of state.faults) {
         if (`${method} ${path}`.startsWith(prefix)) {
           if (remaining <= 1) state.faults.delete(prefix);

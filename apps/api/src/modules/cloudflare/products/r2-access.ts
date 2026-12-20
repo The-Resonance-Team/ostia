@@ -27,6 +27,7 @@ import {
   type R2KeyRecord,
   type R2KeyStore,
   type R2TokenIntent,
+  type R2TokenIntentRecord,
 } from './r2-key-store';
 
 /** The permission group Cloudflare grants for each R2 key permission. */
@@ -38,6 +39,12 @@ const PERMISSION_GROUPS: Readonly<Record<R2KeyPermission, string>> = {
 const JURISDICTIONS: readonly R2Jurisdiction[] = ['default', 'eu', 'us', 'fedramp'];
 const BUCKET_NAME = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/u;
 const TOKEN_ID = /^[a-f0-9]{32}$/iu;
+/**
+ * How long a recorded rotation intent may be in flight before another
+ * operation may reconcile it. Inside the lease the token may be about to be
+ * registered, so revoking it would kill a live key.
+ */
+const ROTATION_LEASE_MS = 5 * 60_000;
 
 /** The S3 endpoint of a bucket in one jurisdiction. */
 export function r2Endpoint(accountId: string, jurisdiction: R2Jurisdiction): string {
@@ -61,7 +68,10 @@ export type R2GrantAuditAction =
   | 'r2.grant.rotated'
   | 'r2.grant.revoked'
   | 'r2.grant.revoke-pending'
-  | 'r2.grant.rotation-reconciled';
+  | 'r2.grant.rotation-reconciled'
+  | 'r2.grant.lifecycle-conflict'
+  | 'r2.grant.issue-unresolved'
+  | 'r2.grant.issue-reconciled';
 
 export type R2IssueHooks = {
   /** The token name; a Run passes a name it has already recorded. */
@@ -88,6 +98,30 @@ function message(error: unknown): string {
 /** Cloudflare account tokens require a UTC timestamp with whole seconds. */
 function wholeSeconds(value: string): string {
   return new Date(value).toISOString().replace(/\.\d{3}Z$/u, 'Z');
+}
+
+/**
+ * A token write the provider refused outright: no token can exist, so the
+ * recorded intent is cleared instead of kept for a reconcile.
+ */
+function isDefiniteTokenRefusal(error: unknown): boolean {
+  return (
+    error instanceof CloudflareApiError &&
+    (error.kind === 'unauthorized' ||
+      error.kind === 'forbidden' ||
+      error.status === 400 ||
+      error.status === 409 ||
+      error.status === 422)
+  );
+}
+
+/** The evidence window of an intent: the issue time recoverToken matches on. */
+const INTENT_EVIDENCE_MS = 60_000;
+
+/** Whether a recorded rotation is old enough that it cannot still be registering. */
+function rotationIsStale(record: R2KeyRecord): boolean {
+  const requested = Date.parse(record.rotateRequestedAt ?? '');
+  return !Number.isFinite(requested) || requested <= Date.now() - ROTATION_LEASE_MS;
 }
 
 function stateOf(record: R2KeyRecord): R2GrantState {
@@ -206,33 +240,63 @@ export class R2Access {
     const access = await this.access.resolve(workspaceId, actor, record.account);
     if (access.accountId !== record.accountId)
       throw new BadRequestException('Reconnect the original Cloudflare account to revoke this key');
-    if (record.pendingToken) record = await this.reconcileRotation(workspaceId, access, record);
-    const requestedAt = record.revokeRequestedAt ?? new Date().toISOString();
-    await this.keys.updateLifecycle(workspaceId, keyId, { revokeRequestedAt: requestedAt });
+    if (record.pendingToken) {
+      // A fresh intent may belong to a rotation that is still registering its
+      // token; only an abandoned one is reconciled here.
+      if (!rotationIsStale(record)) {
+        // The rotation holds a live claim: this revoke lost before touching
+        // the provider, and the loss is audited like any other.
+        await this.auditConflict('revoke', workspaceId, actor, record);
+        throw new ConflictException(
+          'A rotation is in progress for this key; retry when it finishes',
+        );
+      }
+      record = await this.reconcileRotation(workspaceId, access, record);
+    }
+    if (record.revokeRequestedAt === undefined) {
+      const requested = await this.keys.updateLifecycle(workspaceId, keyId, record.version, {
+        revokeRequestedAt: new Date().toISOString(),
+      });
+      if (!requested) {
+        await this.auditConflict('revoke', workspaceId, actor, record);
+        throw new ConflictException('The grant changed while revoking it; reload and retry');
+      }
+      record = requested;
+    }
     const outcome = await this.deleteToken(access, record.accessKeyId);
     const now = new Date().toISOString();
-    const updated =
+    const patch =
       outcome === 'confirmed'
-        ? await this.keys.updateLifecycle(workspaceId, keyId, {
-            revokedAt: now,
-            revokeConfirmedAt: now,
-            revocation: undefined,
-          })
-        : await this.keys.updateLifecycle(workspaceId, keyId, { revocation: outcome });
+        ? { revokedAt: now, revokeConfirmedAt: now, revocation: undefined }
+        : { revocation: outcome };
+    let updated = await this.keys.updateLifecycle(workspaceId, keyId, record.version, patch);
+    if (!updated) {
+      // Another transition won while the provider delete ran. The provider
+      // answer is still true, so apply it to the current record once.
+      const current = await this.keys.get(workspaceId, keyId);
+      updated = current?.revokedAt
+        ? current
+        : current
+          ? await this.keys.updateLifecycle(workspaceId, keyId, current.version, patch)
+          : undefined;
+      if (!updated) {
+        await this.auditConflict('revoke-confirmation', workspaceId, actor, record);
+        throw new ConflictException('The grant changed while recording the revoke; retry');
+      }
+    }
     if (outcome !== 'confirmed') {
-      if (updated)
-        await this.auditGrant('r2.grant.revoke-pending', workspaceId, actor, updated, {
-          attempt: requestedAt,
-          reason: outcome,
-        });
+      await this.auditGrant('r2.grant.revoke-pending', workspaceId, actor, updated, {
+        attempt: record.revokeRequestedAt,
+        reason: outcome,
+      });
       throw new BadGatewayException(
         'Cloudflare did not confirm the revoke. The key stays listed for a retry.',
       );
     }
-    await this.auditGrant('r2.grant.revoked', workspaceId, actor, updated!, {
-      attempt: requestedAt,
+    await this.auditGrant('r2.grant.revoked', workspaceId, actor, updated, {
+      attempt: record.revokeRequestedAt,
     });
-    return summary(updated!);
+    return summary(updated);
   }
 
   /**
@@ -252,8 +316,14 @@ export class R2Access {
     let record = await this.keys.get(workspaceId, keyId);
     if (!record) throw new NotFoundException('Access key not found');
     if (record.revokedAt) throw new ConflictException('This key is already revoked');
-    if (record.revocation)
+    if (record.revocation) {
+      await this.auditConflict('rotate', workspaceId, actor, record);
       throw new ConflictException('This key has an unconfirmed revoke; retry the revoke first');
+    }
+    if (record.revokeRequestedAt) {
+      await this.auditConflict('rotate', workspaceId, actor, record);
+      throw new ConflictException('This key has a revoke in progress; retry when it finishes');
+    }
     if (record.supersededBy) throw new ConflictException('This key was already rotated');
     const access = await this.access.resolve(workspaceId, actor, record.account);
     if (access.accountId !== record.accountId)
@@ -286,18 +356,31 @@ export class R2Access {
       expiresAt: wholeSeconds(expiresAt),
       startedAt: Date.now(),
     };
-    await this.keys.updateLifecycle(workspaceId, keyId, {
+    // The intent write is the rotation's claim: it must still be the record we
+    // read, or a concurrent revoke already changed the grant.
+    const pending = await this.keys.updateLifecycle(workspaceId, keyId, record.version, {
       rotateRequestedAt: new Date().toISOString(),
       pendingToken: intent,
     });
+    if (!pending) {
+      await this.auditConflict('rotate', workspaceId, actor, record);
+      throw new ConflictException('The grant changed while rotation was starting; retry');
+    }
 
-    const result = await this.createToken(
-      access,
-      intent.name,
-      intent.expiresAt,
-      intent.resource,
-      intent.groupId,
-    );
+    let result: { id: string; value: string };
+    try {
+      result = await this.createToken(
+        access,
+        intent.name,
+        intent.expiresAt,
+        intent.resource,
+        intent.groupId,
+      );
+    } catch (error) {
+      // The intent is recorded, so a token the ambiguous write created is found
+      // and revoked by the next rotate or revoke instead of being orphaned.
+      throw new BadGatewayException(`Cloudflare could not issue the R2 key. ${message(error)}`);
+    }
     const now = new Date().toISOString();
     let next: R2KeyRecord;
     try {
@@ -317,36 +400,37 @@ export class R2Access {
         revokedAt: null,
         issuer: 'cloudflare',
         keyVersion: record.keyVersion + 1,
+        version: 1,
         actorKind: actor.kind,
         actorId: actor.id,
         handoffAt: now,
         rotatedFrom: record.id,
       });
     } catch (error) {
-      await this.closePendingRotation(workspaceId, access, record, result.id);
+      await this.closePendingRotation(workspaceId, access, pending, result.id);
       throw error;
     }
+    let finalized: R2KeyRecord;
     try {
-      await this.keys.updateLifecycle(workspaceId, keyId, {
+      const updated = await this.keys.updateLifecycle(workspaceId, keyId, pending.version, {
         supersededBy: next.id,
         rotateRequestedAt: undefined,
         pendingToken: undefined,
       });
+      if (!updated) throw new ConflictException('The grant changed while rotation was finishing');
+      finalized = updated;
     } catch (error) {
       const outcome = await this.deleteToken(access, next.accessKeyId);
       const at = new Date().toISOString();
       await this.keys.updateLifecycle(
         workspaceId,
         next.id,
+        next.version,
         outcome === 'confirmed'
           ? { revokedAt: at, revokeConfirmedAt: at }
           : { revocation: outcome },
       );
-      if (outcome === 'confirmed')
-        await this.keys.updateLifecycle(workspaceId, keyId, {
-          rotateRequestedAt: undefined,
-          pendingToken: undefined,
-        });
+      if (outcome === 'confirmed') await this.clearPendingRotation(workspaceId, keyId, intent);
       throw error;
     }
     try {
@@ -363,12 +447,13 @@ export class R2Access {
       await this.keys.updateLifecycle(
         workspaceId,
         next.id,
+        next.version,
         outcome === 'confirmed'
           ? { revokedAt: at, revokeConfirmedAt: at }
           : { revocation: outcome },
       );
       if (outcome === 'confirmed')
-        await this.keys.updateLifecycle(workspaceId, keyId, {
+        await this.keys.updateLifecycle(workspaceId, keyId, finalized.version, {
           supersededBy: undefined,
           rotateRequestedAt: undefined,
           pendingToken: undefined,
@@ -461,6 +546,7 @@ export class R2Access {
       throw new BadGatewayException(
         'Cloudflare does not offer this R2 permission group for the account',
       );
+    const keyId = hooks.keyId ?? randomUUID();
     const tokenName = hooks.tokenName ?? `Ostia ${request.label} ${randomUUID().slice(0, 8)}`;
     const expiresAt = wholeSeconds(request.expiresAt);
     const intent: R2TokenIntent = {
@@ -472,18 +558,40 @@ export class R2Access {
       startedAt: Date.now(),
     };
     await hooks.beforeCreate?.(intent);
-    const result = await this.createToken(
-      access,
-      tokenName,
-      expiresAt,
-      policy.policyResource,
-      group.groupId,
-    );
+    // A Run carries the intent in its Run record; the direct path records one
+    // here before the provider write, so an ambiguous timeout is never a guess.
+    const recorded =
+      hooks.beforeCreate === undefined
+        ? await this.keys.saveIntent({
+            id: keyId,
+            workspaceId,
+            account: access.account,
+            accountId: access.accountId,
+            request,
+            intent,
+            actorKind: actor.kind,
+            actorId: actor.id,
+            status: 'pending',
+          })
+        : undefined;
+    let result: { id: string; value: string };
+    try {
+      result = await this.createToken(
+        access,
+        tokenName,
+        expiresAt,
+        policy.policyResource,
+        group.groupId,
+      );
+    } catch (error) {
+      if (recorded) await this.settleFailedIssue(workspaceId, actor, recorded, error);
+      throw new BadGatewayException(`Cloudflare could not issue the R2 key. ${message(error)}`);
+    }
     const now = new Date().toISOString();
     let record: R2KeyRecord;
     try {
       record = await this.keys.insert({
-        id: hooks.keyId ?? randomUUID(),
+        id: keyId,
         workspaceId,
         account: access.account,
         accountId: access.accountId,
@@ -498,6 +606,7 @@ export class R2Access {
         revokedAt: null,
         issuer: 'cloudflare',
         keyVersion: 1,
+        version: 1,
         actorKind: actor.kind,
         actorId: actor.id,
         handoffAt: now,
@@ -505,10 +614,23 @@ export class R2Access {
     } catch (error) {
       if (hooks.onRecordFailure !== 'leave') {
         // The token exists before the record does: revoke it rather than leak it.
-        await this.deleteToken(access, result.id);
+        const outcome = await this.deleteToken(access, result.id);
+        if (recorded) {
+          if (outcome === 'confirmed') await this.keys.clearIntent(workspaceId, recorded.id);
+          else
+            await this.keepIntentUnresolved(
+              workspaceId,
+              actor,
+              recorded,
+              'The token revoke was not confirmed',
+            );
+        }
       }
       throw error;
     }
+    // The grant owns the token now: a leftover intent is reconciled by
+    // ownership, never by revoking a registered key.
+    if (recorded) await this.keys.clearIntent(workspaceId, recorded.id).catch(() => undefined);
     try {
       await this.auditGrant('r2.grant.issued', workspaceId, actor, record, {
         policyResource: policy.policyResource,
@@ -516,13 +638,13 @@ export class R2Access {
     } catch (error) {
       // A grant is never active without its audit record.
       const outcome = await this.deleteToken(access, result.id);
-      await this.keys.updateLifecycle(
-        workspaceId,
-        record.id,
+      const at = new Date().toISOString();
+      const patch =
         outcome === 'confirmed'
-          ? { revokedAt: new Date().toISOString(), revokeConfirmedAt: new Date().toISOString() }
-          : { revocation: outcome },
-      );
+          ? { revokedAt: at, revokeConfirmedAt: at }
+          : { revocation: outcome };
+      const current = await this.keys.get(workspaceId, record.id);
+      if (current) await this.keys.updateLifecycle(workspaceId, record.id, current.version, patch);
       throw error;
     }
     return {
@@ -586,6 +708,38 @@ export class R2Access {
   }
 
   /**
+   * Reconciles direct token writes whose outcome is unknown.
+   *
+   * An intent is matched upstream by its exact policy identity: a token found
+   * and not owned by a grant is revoked; one already registered is only
+   * cleared; no match inside the evidence window closes as not created. A
+   * provider or listing failure keeps the intent unresolved.
+   */
+  async reconcileIssues(
+    workspaceId: string,
+    actor: AuditActor,
+  ): Promise<{ resolved: number; unresolved: number }> {
+    const records = await this.keys.listIntents(workspaceId);
+    let resolved = 0;
+    for (const record of records) {
+      // A pending intent inside the lease may still be in flight.
+      if (
+        record.status === 'pending' &&
+        Date.now() <= Date.parse(record.createdAt) + ROTATION_LEASE_MS
+      )
+        continue;
+      try {
+        const access = await this.access.resolve(workspaceId, actor, record.account);
+        if (access.accountId !== record.accountId) continue;
+        if (await this.reconcileIssue(workspaceId, actor, access, record)) resolved += 1;
+      } catch {
+        // A connection or provider failure is not evidence; keep the intent.
+      }
+    }
+    return { resolved, unresolved: records.length - resolved };
+  }
+
+  /**
    * Deletes one token and confirms it natively: only a 404 on read proves the
    * token is gone. A successful delete whose read still lists it, or whose read
    * is ambiguous, stays pending for a retry.
@@ -627,21 +781,32 @@ export class R2Access {
     reason: string,
   ): Promise<R2RevokeOutcome> {
     const outcome = await this.deleteToken(access, tokenId);
-    const record = await this.keys.findByAccessKeyId(workspaceId, tokenId);
+    let record = await this.keys.findByAccessKeyId(workspaceId, tokenId);
     if (!record || record.revokedAt) return outcome;
     const now = new Date().toISOString();
     if (outcome !== 'confirmed') {
-      await this.keys.updateLifecycle(workspaceId, record.id, { revocation: outcome });
+      await this.keys.updateLifecycle(workspaceId, record.id, record.version, {
+        revocation: outcome,
+      });
       return outcome;
     }
-    const updated = await this.keys.updateLifecycle(workspaceId, record.id, {
+    const patch = {
       revokedAt: now,
       revokeConfirmedAt: now,
       revocation: undefined,
       rotateRequestedAt: undefined,
       pendingToken: undefined,
-    });
-    if (updated) await this.auditGrant('r2.grant.revoked', workspaceId, actor, updated, { reason });
+    };
+    let updated = await this.keys.updateLifecycle(workspaceId, record.id, record.version, patch);
+    if (!updated) {
+      // A concurrent transition won; re-read once and close it on the fresh version.
+      record = (await this.keys.get(workspaceId, record.id)) ?? record;
+      if (!record.revokedAt)
+        updated = await this.keys.updateLifecycle(workspaceId, record.id, record.version, patch);
+      else updated = record;
+    }
+    if (updated && !updated.revokedAt)
+      await this.auditGrant('r2.grant.revoked', workspaceId, actor, updated, { reason });
     return outcome;
   }
 
@@ -663,6 +828,10 @@ export class R2Access {
     };
   }
 
+  /**
+   * One token write. The classified provider error is left intact so a caller
+   * can tell a definite refusal from an ambiguous one before wrapping it.
+   */
   private async createToken(
     access: CloudflareAccountAccess,
     name: string,
@@ -670,34 +839,146 @@ export class R2Access {
     resource: string,
     groupId: string,
   ): Promise<{ id: string; value: string }> {
-    let answer: { result: { id: string; value: string } };
-    try {
-      answer = await this.http.request<{ id: string; value: string }>(
-        access,
-        `/accounts/${access.accountId}/tokens`,
-        'Cloudflare token creation',
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            name,
-            expires_on: expiresAt,
-            policies: [
-              {
-                effect: 'allow',
-                resources: { [resource]: '*' },
-                permission_groups: [{ id: groupId }],
-              },
-            ],
-          }),
-        },
-      );
-    } catch (error) {
-      throw new BadGatewayException(`Cloudflare could not issue the R2 key. ${message(error)}`);
-    }
+    const answer = await this.http.request<{ id: string; value: string }>(
+      access,
+      `/accounts/${access.accountId}/tokens`,
+      'Cloudflare token creation',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          expires_on: expiresAt,
+          policies: [
+            {
+              effect: 'allow',
+              resources: { [resource]: '*' },
+              permission_groups: [{ id: groupId }],
+            },
+          ],
+        }),
+      },
+    );
     if (!TOKEN_ID.test(answer.result.id) || !answer.result.value)
-      throw new BadGatewayException('Cloudflare returned an invalid token');
+      throw new Error('Cloudflare returned an invalid token');
     return answer.result;
+  }
+
+  /**
+   * Keeps a failed direct issue as evidence.
+   *
+   * A definite refusal means no token exists, so the intent is cleared. Any
+   * other answer may have created one: the intent is marked unresolved and a
+   * reconcile finds the token by it.
+   */
+  private async settleFailedIssue(
+    workspaceId: string,
+    actor: AuditActor,
+    record: R2TokenIntentRecord,
+    error: unknown,
+  ): Promise<void> {
+    if (isDefiniteTokenRefusal(error)) {
+      await this.keys.clearIntent(workspaceId, record.id);
+      return;
+    }
+    await this.keepIntentUnresolved(workspaceId, actor, record, message(error));
+  }
+
+  private async keepIntentUnresolved(
+    workspaceId: string,
+    actor: AuditActor,
+    record: R2TokenIntentRecord,
+    error: string,
+  ): Promise<void> {
+    const updated = await this.keys.updateIntent(workspaceId, record.id, record.version, {
+      status: 'unresolved',
+      error,
+    });
+    if (updated)
+      await this.auditIssueIntent('r2.grant.issue-unresolved', workspaceId, actor, updated, {
+        outcome: 'unresolved',
+        error,
+      }).catch(() => undefined);
+  }
+
+  /** One intent against provider evidence; true when it is settled. */
+  private async reconcileIssue(
+    workspaceId: string,
+    actor: AuditActor,
+    access: CloudflareAccountAccess,
+    record: R2TokenIntentRecord,
+  ): Promise<boolean> {
+    const recovered = await this.recoverToken(access, record.intent);
+    if (recovered) {
+      const owner = await this.keys.findByAccessKeyId(workspaceId, recovered.tokenId);
+      if (owner) {
+        // The token already became a grant: never revoke a registered key.
+        await this.keys.clearIntent(workspaceId, record.id);
+        await this.auditIssueIntent('r2.grant.issue-reconciled', workspaceId, actor, record, {
+          outcome: 'registered',
+          grantId: owner.id,
+          tokenId: recovered.tokenId,
+        });
+        return true;
+      }
+      const outcome = await this.deleteToken(access, recovered.tokenId);
+      if (outcome !== 'confirmed') {
+        await this.keepIntentUnresolved(
+          workspaceId,
+          actor,
+          record,
+          `The token revoke was not confirmed (${outcome})`,
+        );
+        return false;
+      }
+      await this.keys.clearIntent(workspaceId, record.id);
+      await this.auditIssueIntent('r2.grant.issue-reconciled', workspaceId, actor, record, {
+        outcome: 'revoked',
+        tokenId: recovered.tokenId,
+      });
+      return true;
+    }
+    // No exact match. The evidence window is all recoverToken can ever match,
+    // so once it closes, absence is the answer rather than an unfinished token.
+    if (Date.now() > record.intent.startedAt + INTENT_EVIDENCE_MS) {
+      await this.keys.clearIntent(workspaceId, record.id);
+      await this.auditIssueIntent('r2.grant.issue-reconciled', workspaceId, actor, record, {
+        outcome: 'not-created',
+      });
+      return true;
+    }
+    return false;
+  }
+
+  /** Audit of one direct-issue intent: issuer, scope, actor, version, outcome. */
+  private async auditIssueIntent(
+    action: 'r2.grant.issue-unresolved' | 'r2.grant.issue-reconciled',
+    workspaceId: string,
+    actor: AuditActor,
+    record: R2TokenIntentRecord,
+    extra: Record<string, unknown> = {},
+  ): Promise<void> {
+    await this.audit.record({
+      workspaceId,
+      eventKey: `r2-token-intent:${workspaceId}:${record.id}:${action}`,
+      actor,
+      action,
+      subject: record.id,
+      metadata: {
+        issuer: 'cloudflare',
+        scope: {
+          accountId: record.accountId,
+          bucket: record.request.bucket,
+          jurisdiction: record.request.jurisdiction,
+          permission: record.request.permission,
+        },
+        actor: { kind: actor.kind, id: actor.id },
+        keyVersion: 1,
+        keyId: record.id,
+        tokenName: record.intent.name,
+        ...extra,
+      },
+    });
   }
 
   /**
@@ -719,11 +1000,30 @@ export class R2Access {
       );
     }
     if (recovered) {
+      const owner = await this.keys.findByAccessKeyId(workspaceId, recovered.tokenId);
+      if (owner) {
+        // The token already became a grant (a crash after its insert): never
+        // revoke a live key, only drop the stale intent.
+        const cleared = await this.keys.updateLifecycle(workspaceId, record.id, record.version, {
+          rotateRequestedAt: undefined,
+          pendingToken: undefined,
+        });
+        if (!cleared)
+          throw new ConflictException('The grant changed while reconciling the rotation');
+        await this.auditGrant(
+          'r2.grant.rotation-reconciled',
+          workspaceId,
+          { kind: 'system', id: 'r2-grant-rotation' },
+          cleared,
+          { recovered: true, outcome: 'registered', tokenId: recovered.tokenId },
+        );
+        return cleared;
+      }
       const outcome = await this.deleteToken(access, recovered.tokenId);
       if (outcome !== 'confirmed')
         throw new ConflictException('The previous rotation token could not be revoked; retry');
     }
-    const updated = await this.keys.updateLifecycle(workspaceId, record.id, {
+    const updated = await this.keys.updateLifecycle(workspaceId, record.id, record.version, {
       rotateRequestedAt: undefined,
       pendingToken: undefined,
     });
@@ -735,7 +1035,7 @@ export class R2Access {
       updated,
       { recovered: recovered !== undefined },
     );
-    return updated!;
+    return updated;
   }
 
   /**
@@ -751,11 +1051,36 @@ export class R2Access {
     tokenId: string,
   ): Promise<void> {
     const outcome = await this.deleteToken(access, tokenId);
-    if (outcome === 'confirmed')
-      await this.keys.updateLifecycle(workspaceId, record.id, {
-        rotateRequestedAt: undefined,
-        pendingToken: undefined,
-      });
+    if (outcome === 'confirmed' && record.pendingToken)
+      await this.clearPendingRotation(workspaceId, record.id, record.pendingToken);
+  }
+
+  /** Clears one rotation intent only while the record still carries it. */
+  private async clearPendingRotation(
+    workspaceId: string,
+    keyId: string,
+    intent: R2TokenIntent,
+  ): Promise<void> {
+    const current = await this.keys.get(workspaceId, keyId);
+    if (!current || current.revokedAt || current.pendingToken?.name !== intent.name) return;
+    await this.keys.updateLifecycle(workspaceId, keyId, current.version, {
+      rotateRequestedAt: undefined,
+      pendingToken: undefined,
+    });
+  }
+
+  /** Records a lost lifecycle race: the loser applied no provider change. */
+  private async auditConflict(
+    operation: 'rotate' | 'revoke' | 'revoke-confirmation',
+    workspaceId: string,
+    actor: AuditActor,
+    record: R2KeyRecord,
+  ): Promise<void> {
+    await this.auditGrant('r2.grant.lifecycle-conflict', workspaceId, actor, record, {
+      operation,
+      outcome: 'lost',
+      attemptedVersion: record.version,
+    }).catch(() => undefined);
   }
 
   private async auditGrant(
