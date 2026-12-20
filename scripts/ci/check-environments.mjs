@@ -77,6 +77,31 @@ for (const key of manifest.requiredKeys) {
   }
 }
 
+// The identity-provider callback is served on the apex (ADR 0022): the API's
+// /auth/callback route requires the apex host, so the redirect URL shares the
+// web origin's host and never the API host.
+for (const name of environments) {
+  const redirect = examples[name].get('OAUTH_REDIRECT_URL');
+  const web = examples[name].get('OSTIA_WEB_URL');
+  if (!redirect || !web) continue;
+  let redirectUrl;
+  let webUrl;
+  try {
+    redirectUrl = new URL(redirect);
+    webUrl = new URL(web);
+  } catch {
+    continue; // the URL check above already reports a malformed value
+  }
+  if (redirectUrl.host !== webUrl.host) {
+    problems.push(
+      name + ' OAUTH_REDIRECT_URL must be on the apex ' + webUrl.host + ', got ' + redirectUrl.host,
+    );
+  }
+  if (redirectUrl.pathname !== '/auth/callback') {
+    problems.push(name + ' OAUTH_REDIRECT_URL must be /auth/callback, got ' + redirectUrl.pathname);
+  }
+}
+
 const width = Math.max(...rows.map((row) => row.key.length));
 console.log('Environment separation (' + environments.join(' vs ') + '):');
 for (const row of rows) {
