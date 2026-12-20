@@ -32,34 +32,53 @@ jobs:
     name: lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
       - uses: ./.github/actions/setup
-      - run: bun run lint
+      - name: Lint the affected workspaces
+        run: bunx turbo run lint --affected --summarize
+      - name: Check the workspace dependency graph
+        run: bun run check:dependencies
 
   typecheck:
     name: typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
       - uses: ./.github/actions/setup
-      - run: bun run typecheck
+      - name: Typecheck the affected workspaces
+        run: bunx turbo run typecheck --affected --summarize
+      - name: Check the API typecheck scope
+        run: bun run check:api-scope
 
   unit:
     name: unit
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
       - uses: ./.github/actions/setup
-      - run: bun run test
+      - name: Test the affected workspaces
+        run: bunx turbo run test --affected --summarize
 
   provider-fixtures:
     name: provider-fixtures
@@ -185,15 +204,27 @@ jobs:
     name: build-deployables
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
       - uses: ./.github/actions/setup
       - name: Every app is a complete deployable
         run: bun scripts/ci/check-deployables.mjs
-      - name: Build every workspace
-        run: bun run build
+      - name: Build the affected workspaces
+        run: bunx turbo run build --affected --summarize
+      - name: Upload the Turbo run summary
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: turbo-summary-build
+          path: .turbo/runs
+          if-no-files-found: ignore
+          retention-days: 7
 
   access-flows:
     name: access-flows

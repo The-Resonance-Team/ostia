@@ -1,24 +1,50 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
+  "envMode": "strict",
+  "globalEnv": ["CI", "NODE_ENV"],
+  "cacheMaxAge": "14d",
+  "cacheMaxSize": "10GB",
+  "futureFlags": {
+    "errorsOnlyShowHash": true,
+    "githubActionsRemoteBaseRefFallback": true,
+    "pruneIncludesGlobalFiles": true,
+    "affectedUsingTaskInputs": true,
+    "watchUsingTaskInputs": true,
+    "filterUsingTasks": true
+  },
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
       "outputs": []
+    },
+    "@ostia/web#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"]
     },
     "check": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
+      "outputs": []
+    },
+    "typecheck": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
+      "outputs": []
+    },
+    "lint": {
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
       "outputs": []
     },
     "test": {
       "dependsOn": ["^build"],
       "cache": false
     },
-    "typecheck": {
-      "dependsOn": ["^build"],
-      "outputs": []
-    },
-    "lint": {
-      "outputs": []
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["*"]
     }
   }
 }
