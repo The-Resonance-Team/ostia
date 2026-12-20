@@ -819,6 +819,13 @@ bun scripts/observability/synthetic-smoke.mjs \
   --session-cookie "$COOKIE" --database-url "$DATABASE_URL"
 ```
 
+The queue/backup exporter is optional in this drill: it supplies
+`ostia_job_*`, `ostia_quota_collector_*` and `ostia_backup_*` (the backup
+timestamp through the textfile collector) for the alert rules marked
+PENDING(queue-exporter) or PENDING(backup-evidence) in the
+[observability runbook](./observability.md). Deploy it when those rules must be
+live; without it, keep them PENDING with their owner named.
+
 - **Owner:** Platform (release)
 - **Evidence:** the dashboards imported (screenshot), the alert routes without
   placeholder webhooks, and the synthetic smoke output.
