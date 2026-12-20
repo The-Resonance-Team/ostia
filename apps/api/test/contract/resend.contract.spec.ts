@@ -91,6 +91,12 @@ describe('Resend contract (provider send → stored email)', () => {
     expect(report.account).toBe('default');
     expect(report.domains.map((domain) => domain.name)).toEqual(['example.com']);
     expect(report.warnings).toEqual([]);
+    // The emulator does not scope domains per token, so the request proves the key.
+    expect(emulator.requests.at(-1)).toMatchObject({
+      method: 'GET',
+      path: '/domains',
+      authorization: `Bearer ${TABLE.default.apiKey}`,
+    });
   });
 
   test('a recipient the emulator disallows is a 403 rejection that is not replayed', async () => {
