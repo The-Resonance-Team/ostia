@@ -32,15 +32,19 @@ describe.skipIf(!url)('Audit pipeline against PostgreSQL', () => {
   let audit: AuditLog;
   let outbox: AuditOutbox;
 
-  async function outboxRows(eventKey: string) {
-    const rows = (await db.sql.unsafe(
-      'SELECT attempts, delivered_at, payload FROM audit_outbox WHERE event_key = $1',
-      [eventKey],
-    )) as Array<{
-      attempts: number;
-      delivered_at: string | null;
-      payload: { metadata: Record<string, unknown> };
-    }>;
+  // The outbox is tenant-scoped and forces row-level security, so a read
+  // outside a Workspace transaction sees nothing unless the connected role
+  // bypasses RLS (the CI superuser does, a local non-superuser does not).
+  async function outboxRows(workspaceId: string, eventKey: string) {
+    const rows = await db.withWorkspace(workspaceId, (tenant) =>
+      tenant.unsafe<{
+        attempts: number;
+        delivered_at: string | null;
+        payload: { metadata: Record<string, unknown> };
+      }>('SELECT attempts, delivered_at, payload FROM audit_outbox WHERE event_key = $1', [
+        eventKey,
+      ]),
+    );
     return rows[0];
   }
 
@@ -92,15 +96,18 @@ describe.skipIf(!url)('Audit pipeline against PostgreSQL', () => {
         note: 'visible',
       },
     });
-    const rows = (await db.sql.unsafe('SELECT metadata FROM audit_events WHERE event_key = $1', [
-      'audit-test:redact',
-    ])) as Array<{ metadata: Record<string, unknown> }>;
+    const rows = await db.withWorkspace(WORKSPACE_A, (tenant) =>
+      tenant.unsafe<{ metadata: Record<string, unknown> }>(
+        'SELECT metadata FROM audit_events WHERE event_key = $1',
+        ['audit-test:redact'],
+      ),
+    );
     expect(rows[0]!.metadata).toMatchObject({
       apiToken: '[REDACTED]',
       nested: { password: '[REDACTED]' },
       note: 'visible',
     });
-    const outboxRow = await outboxRows('audit-test:redact');
+    const outboxRow = await outboxRows(WORKSPACE_A, 'audit-test:redact');
     expect(JSON.stringify(outboxRow)).not.toContain('fake-secret-token');
     expect(JSON.stringify(outboxRow)).not.toContain('fake-password');
   });
@@ -121,8 +128,8 @@ describe.skipIf(!url)('Audit pipeline against PostgreSQL', () => {
       leaseSeconds: 5,
     });
     expect(first.failed).toBe(1);
-    expect((await outboxRows('audit-test:retry'))?.attempts).toBe(1);
-    expect((await outboxRows('audit-test:retry'))?.delivered_at).toBeNull();
+    expect((await outboxRows(WORKSPACE_A, 'audit-test:retry'))?.attempts).toBe(1);
+    expect((await outboxRows(WORKSPACE_A, 'audit-test:retry'))?.delivered_at).toBeNull();
 
     const second = await outbox.dispatch(recorder.sink, {
       worker: 'dispatcher-2',
@@ -130,7 +137,7 @@ describe.skipIf(!url)('Audit pipeline against PostgreSQL', () => {
       leaseSeconds: 5,
     });
     expect(second.delivered).toBeGreaterThanOrEqual(1);
-    expect((await outboxRows('audit-test:retry'))?.delivered_at).not.toBeNull();
+    expect((await outboxRows(WORKSPACE_A, 'audit-test:retry'))?.delivered_at).not.toBeNull();
     expect(recorder.unique.has('audit-test:retry')).toBe(true);
   });
 
@@ -144,9 +151,11 @@ describe.skipIf(!url)('Audit pipeline against PostgreSQL', () => {
     const recorder = recordingSink();
     await outbox.dispatch(recorder.sink, { worker: 'dispatcher-3', leaseSeconds: 5 });
     // Simulate a crash after delivery, before the delivered mark.
-    await db.sql.unsafe(
-      `UPDATE audit_outbox SET delivered_at = NULL, claimed_by = NULL, claimed_until = NULL
-        WHERE event_key = 'audit-test:duplicate'`,
+    await db.withWorkspace(WORKSPACE_B, (tenant) =>
+      tenant.unsafe(
+        `UPDATE audit_outbox SET delivered_at = NULL, claimed_by = NULL, claimed_until = NULL
+          WHERE event_key = 'audit-test:duplicate'`,
+      ),
     );
     await outbox.dispatch(recorder.sink, { worker: 'dispatcher-4', leaseSeconds: 5 });
     expect(recorder.deliveries.filter((key) => key === 'audit-test:duplicate')).toHaveLength(2);
@@ -165,9 +174,11 @@ describe.skipIf(!url)('Audit pipeline against PostgreSQL', () => {
         throw new Error('state change failed');
       }),
     ).rejects.toThrow('state change failed');
-    const rows = (await db.sql.unsafe(
-      "SELECT count(*)::int AS count FROM audit_events WHERE event_key = 'audit-test:rollback'",
-    )) as Array<{ count: string }>;
+    const rows = await db.withWorkspace(WORKSPACE_A, (tenant) =>
+      tenant.unsafe<{ count: string }>(
+        "SELECT count(*)::int AS count FROM audit_events WHERE event_key = 'audit-test:rollback'",
+      ),
+    );
     expect(Number(rows[0]!.count)).toBe(0);
   });
 });
