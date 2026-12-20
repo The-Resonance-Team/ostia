@@ -27,7 +27,9 @@ describe.skipIf(!url)('Expand/contract migration against PostgreSQL', () => {
   // audit_events forces row-level security, so a global count is the sum of
   // each Workspace's own view: a raw SELECT only sees every row when the
   // connected role bypasses RLS (the CI superuser does, a local
-  // non-superuser does not).
+  // non-superuser does not). The explicit workspace predicate keeps the sum a
+  // partition when RLS is bypassed: without it a privileged role would see
+  // every row from each Workspace and count the table once per Workspace.
   async function auditCounts() {
     const workspaces = (await db.sql.unsafe('SELECT id FROM workspaces')) as Array<{ id: string }>;
     const counts = { total: 0, keyed: 0, missing: 0 };
@@ -36,7 +38,9 @@ describe.skipIf(!url)('Expand/contract migration against PostgreSQL', () => {
         tenant.unsafe<{ total: string; keyed: string; missing: string }>(
           `SELECT count(*)::int AS total, count(event_key)::int AS keyed,
                   count(*) FILTER (WHERE event_key IS NULL)::int AS missing
-             FROM audit_events`,
+             FROM audit_events
+            WHERE workspace_id = $1`,
+          [id],
         ),
       );
       counts.total += Number(row!.total);
