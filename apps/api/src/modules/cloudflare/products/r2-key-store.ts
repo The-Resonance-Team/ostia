@@ -37,6 +37,8 @@ export type R2KeyRecord = {
   readonly revokedAt: string | null;
   readonly issuer: 'cloudflare';
   readonly keyVersion: number;
+  /** The optimistic-concurrency version of this record. */
+  readonly version: number;
   readonly actorKind?: string;
   readonly actorId?: string;
   readonly handoffAt?: string;
@@ -75,9 +77,14 @@ export interface R2KeyStore {
   insert(record: R2KeyRecord): Promise<R2KeyRecord>;
   get(workspaceId: string, id: string): Promise<R2KeyRecord | undefined>;
   list(workspaceId: string): Promise<R2KeyRecord[]>;
+  /**
+   * Applies one lifecycle patch only when the record is still at
+   * `expectedVersion`; undefined means another transition won.
+   */
   updateLifecycle(
     workspaceId: string,
     id: string,
+    expectedVersion: number,
     patch: R2KeyLifecyclePatch,
   ): Promise<R2KeyRecord | undefined>;
   /** The grant that owns one provider token, for compensation after a crash. */
@@ -100,6 +107,7 @@ type KeyRow = {
   revoked_at: unknown;
   issuer: 'cloudflare';
   key_version: number;
+  version: number;
   actor_kind: string | null;
   actor_id: string | null;
   handoff_at: unknown;
@@ -113,7 +121,7 @@ type KeyRow = {
 };
 
 const COLUMNS =
-  'id, workspace_id, account, account_id, bucket, jurisdiction, permission, label, expires_at, access_key_id, endpoint, created_at, revoked_at, issuer, key_version, actor_kind, actor_id, handoff_at, rotated_from, superseded_by, rotate_requested_at, revoke_requested_at, revoke_confirmed_at, revocation, pending_token';
+  'id, workspace_id, account, account_id, bucket, jurisdiction, permission, label, expires_at, access_key_id, endpoint, created_at, revoked_at, issuer, key_version, version, actor_kind, actor_id, handoff_at, rotated_from, superseded_by, rotate_requested_at, revoke_requested_at, revoke_confirmed_at, revocation, pending_token';
 
 function record(row: KeyRow): R2KeyRecord {
   return {
@@ -132,6 +140,7 @@ function record(row: KeyRow): R2KeyRecord {
     revokedAt: asIsoOrNull(row.revoked_at),
     issuer: row.issuer,
     keyVersion: row.key_version,
+    version: row.version,
     ...(row.actor_kind !== null && { actorKind: row.actor_kind }),
     ...(row.actor_id !== null && { actorId: row.actor_id }),
     ...(row.handoff_at !== null && { handoffAt: asIso(row.handoff_at) }),
@@ -225,10 +234,11 @@ export class PostgresR2KeyStore implements R2KeyStore {
   async updateLifecycle(
     workspaceId: string,
     id: string,
+    expectedVersion: number,
     patch: R2KeyLifecyclePatch,
   ): Promise<R2KeyRecord | undefined> {
     const sets: string[] = [];
-    const values: unknown[] = [workspaceId, id];
+    const values: unknown[] = [workspaceId, id, expectedVersion];
     for (const field of Object.keys(LIFECYCLE_COLUMNS) as LifecycleField[]) {
       if (!(field in patch)) continue;
       const [column, cast] = LIFECYCLE_COLUMNS[field];
@@ -238,12 +248,15 @@ export class PostgresR2KeyStore implements R2KeyStore {
       );
       sets.push(`${column} = $${values.length}::${cast}`);
     }
-    if (sets.length === 0) return await this.get(workspaceId, id);
+    if (sets.length === 0) {
+      const current = await this.get(workspaceId, id);
+      return current?.version === expectedVersion ? current : undefined;
+    }
     return await this.db.withWorkspace(workspaceId, async (db) => {
       const rows = await db.query<KeyRow>(
         `UPDATE cloudflare_r2_keys
-            SET ${sets.join(', ')}
-          WHERE workspace_id = $1 AND id = $2
+            SET ${sets.join(', ')}, version = version + 1
+          WHERE workspace_id = $1 AND id = $2 AND version = $3
           RETURNING ${COLUMNS}`,
         values,
       );

@@ -15,14 +15,20 @@ export class MemoryR2KeyStore implements R2KeyStore {
   rows: R2KeyRecord[] = [];
   /** Makes the next insert fail, to prove a token is not leaked with no record. */
   failInsert = false;
+  /**
+   * Runs once before the next lifecycle write applies, so a test can interleave
+   * another operation inside the read-then-write window it is proving.
+   */
+  beforeUpdate?: (patch: R2KeyLifecyclePatch) => Promise<void>;
 
   async insert(record: R2KeyRecord) {
     if (this.failInsert) {
       this.failInsert = false;
       throw new Error('key store unavailable');
     }
-    this.rows.push(record);
-    return record;
+    const stored = { ...record, version: record.version ?? 1 };
+    this.rows.push(stored);
+    return stored;
   }
 
   async get(workspaceId: string, id: string) {
@@ -33,10 +39,20 @@ export class MemoryR2KeyStore implements R2KeyStore {
     return this.rows.filter((row) => row.workspaceId === workspaceId);
   }
 
-  async updateLifecycle(workspaceId: string, id: string, patch: R2KeyLifecyclePatch) {
+  async updateLifecycle(
+    workspaceId: string,
+    id: string,
+    expectedVersion: number,
+    patch: R2KeyLifecyclePatch,
+  ) {
+    const hook = this.beforeUpdate;
+    this.beforeUpdate = undefined;
+    await hook?.(patch);
     const index = this.rows.findIndex((row) => row.workspaceId === workspaceId && row.id === id);
     if (index < 0) return undefined;
-    const next = { ...this.rows[index]! } as Record<string, unknown>;
+    const row = this.rows[index]!;
+    if (row.version !== expectedVersion) return undefined;
+    const next = { ...row, version: row.version + 1 } as Record<string, unknown>;
     for (const [field, value] of Object.entries(patch)) {
       if (value === undefined) delete next[field];
       else next[field] = value;

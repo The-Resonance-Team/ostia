@@ -565,6 +565,70 @@ describe('R2 grant lifecycle', () => {
     await expect(r2.rotate(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow('unconfirmed revoke');
   });
 
+  test('a rotate that loses the version race creates no token and fails cleanly', async () => {
+    const { r2, keys, fixture, audit } = start();
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    let revoked: Awaited<ReturnType<typeof r2.revoke>> | undefined;
+    // Interleave a full revoke inside rotate's read-then-write window.
+    keys.beforeUpdate = async (patch) => {
+      if (patch.pendingToken !== undefined)
+        revoked = await r2.revoke(WORKSPACE, ACTOR, issued.key.id);
+    };
+    await expect(r2.rotate(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow(
+      'grant changed while rotation was starting',
+    );
+    expect(revoked?.revokedAt).toBeString();
+    // The winner revoked the original token; the loser wrote no second one.
+    expect(fixture.state.tokens).toHaveLength(0);
+    const record = keys.rows.find(({ id }) => id === issued.key.id)!;
+    expect(record.revokedAt).toBeString();
+    expect(record.pendingToken).toBeUndefined();
+    expect(audit.events.map(({ action }) => action)).toContain('r2.grant.lifecycle-conflict');
+  });
+
+  test('a revoke that loses the version race never deletes the rotated token', async () => {
+    const { r2, keys, fixture, audit } = start();
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    let rotated: Awaited<ReturnType<typeof r2.rotate>> | undefined;
+    // Interleave a full rotate inside revoke's read-then-write window.
+    keys.beforeUpdate = async (patch) => {
+      if (patch.revokeRequestedAt !== undefined)
+        rotated = await r2.rotate(WORKSPACE, ACTOR, issued.key.id);
+    };
+    await expect(r2.revoke(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow(
+      'grant changed while revoking it',
+    );
+    expect(rotated?.key.accessKeyId).toBeString();
+    // The loser must not mis-reconcile the winner's new key.
+    expect(fixture.state.tokens.map(({ id }) => id).sort()).toEqual(
+      [issued.key.accessKeyId, rotated!.key.accessKeyId].sort(),
+    );
+    const record = keys.rows.find(({ id }) => id === issued.key.id)!;
+    expect(record.revokedAt).toBeNull();
+    expect(record.supersededBy).toBe(rotated!.key.id);
+    expect(audit.events.map(({ action }) => action)).toContain('r2.grant.lifecycle-conflict');
+  });
+
+  test('a revoke refuses to reconcile a rotation that is still in flight', async () => {
+    const { r2, keys } = start();
+    const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
+    const record = keys.rows[0]!;
+    await keys.updateLifecycle(WORKSPACE, record.id, record.version, {
+      rotateRequestedAt: new Date().toISOString(),
+      pendingToken: {
+        accountId: PRODUCTS_ACCOUNT,
+        name: 'Ostia in-flight rotation',
+        resource: 'com.cloudflare.edge.r2.bucket.' + PRODUCTS_ACCOUNT + '_default_reports',
+        groupId: READ_GROUP_ID,
+        expiresAt: new Date(Date.now() + 86_400_000).toISOString().replace(/\.\d{3}Z$/u, 'Z'),
+        startedAt: Date.now(),
+      },
+    });
+    await expect(r2.revoke(WORKSPACE, ACTOR, issued.key.id)).rejects.toThrow(
+      'rotation is in progress',
+    );
+  });
+
   test('a revoke the provider did not confirm stays pending and a retry confirms it', async () => {
     const { r2, keys, fixture } = start();
     const issued = await r2.issue(WORKSPACE, ACTOR, keyRequest());
@@ -786,6 +850,7 @@ describe.skipIf(!url)('Cloudflare R2 stores against PostgreSQL', () => {
     revokedAt: null,
     issuer: 'cloudflare',
     keyVersion: 1,
+    version: 1,
   });
 
   const runRecord = (workspaceId: string): R2RunRecord => ({
@@ -825,12 +890,18 @@ describe.skipIf(!url)('Cloudflare R2 stores against PostgreSQL', () => {
     expect(await keys.get(WORKSPACE, key.id)).toMatchObject({ bucket: 'store-bucket' });
     expect(await keys.get(WORKSPACE_B, key.id)).toBeUndefined();
     expect(await keys.list(WORKSPACE_B)).toEqual([]);
-    const revoked = await keys.updateLifecycle(WORKSPACE, key.id, {
+    const revoked = await keys.updateLifecycle(WORKSPACE, key.id, key.version, {
       revokedAt: '2026-12-16T01:00:00.000Z',
       revokeConfirmedAt: '2026-12-16T01:00:00.000Z',
     });
     expect(revoked?.revokedAt).toBe('2026-12-16T01:00:00.000Z');
     expect(revoked?.revokeConfirmedAt).toBe('2026-12-16T01:00:00.000Z');
+    expect(revoked?.version).toBe(key.version + 1);
+    expect(
+      await keys.updateLifecycle(WORKSPACE, key.id, key.version, {
+        revocation: 'pending-provider',
+      }),
+    ).toBeUndefined();
     expect(await keys.findByAccessKeyId(WORKSPACE, key.accessKeyId)).toMatchObject({
       id: key.id,
       keyVersion: 1,
