@@ -1,8 +1,9 @@
 # Wave 0.4 migration fixtures
 
 Redacted fixtures for the Control extraction, pinned to Hub baseline
-`c73fb6313f0037290c0f4356d7d383545aa036d6`. They document the shapes Ostia
-must accept in Wave 7 (state import) and reproduce while porting the API. No
+`c73fb6313f0037290c0f4356d7d383545aa036d6`. They document the shapes the
+ported adapters and policy code must reproduce (the planned state import was
+retired: the Hub held no state to carry over). No
 production row, credential or customer value was read to build them.
 
 ## Layout
