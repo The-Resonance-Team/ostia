@@ -1,7 +1,6 @@
 # Access-key migration guide
 
-How the beta user's Hub Control keys move to Ostia. The state import
-([wave7/02-import.md](./wave7/02-import.md)) moves key _metadata_ only: a
+How the beta user's Hub Control keys move to Ostia. A
 bearer secret existed as a hash in Hub and is never recoverable, so every
 usable key is reissued in Ostia. Nothing is self-granted.
 
@@ -14,9 +13,8 @@ usable key is reissued in Ostia. Nothing is self-granted.
 | Provider-native keys (for example R2) | Recorded metadata, no secret    | Reissue through the Provider Flow, then revoke the old token at the Provider |
 | Flow instances and Runs               | Imported as history             | Keep for investigation; new work uses the Ostia Flow                         |
 
-The import report is the source of truth for counts (see
-[wave7/rehearsal-report.md](./wave7/rehearsal-report.md)); a gateway key that
-arrives retired is evidence of the import, not a working credential.
+A gateway key that arrives retired is evidence of the old Hub, not a working
+credential.
 
 ## Before cutover
 

@@ -1,8 +1,0 @@
-{
-  "extends": "@ostia/tsconfig/node.json",
-  "compilerOptions": {
-    "types": ["bun", "node"],
-    "noEmit": true
-  },
-  "include": ["src/**/*", "test/**/*", "scripts/**/*"]
-}

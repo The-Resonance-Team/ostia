@@ -45,9 +45,8 @@ mkdir -p '.scratch/bringup'
 The remaining variables come from the secret store or the GitHub environment,
 never from a file in this repository: `DATABASE_URL`, `COOKIE`,
 `ZONE_ID`, `CF_API_TOKEN`, `ORIGIN_IP`, `PROXY_STATUS_URL`,
-`PROXY_STATUS_TOKEN`, `OSTIA_KEY`, `OSTIA_EXPORT_KEY`, `OSTIA_KMS_KEYS`,
-`OSTIA_KMS_ACTIVE_KEY`, `OSTIA_IMPORT_HUB_STATE_KEY`,
-`OSTIA_IMPORT_HUB_MASTER_KEY` and `CONTROL_MCP_BRIDGE_TOKEN`.
+`PROXY_STATUS_TOKEN`, `OSTIA_KEY`, `OSTIA_KMS_KEYS`,
+`OSTIA_KMS_ACTIVE_KEY` and `CONTROL_MCP_BRIDGE_TOKEN`.
 
 Status markers are the handoff report's: **PASS** (done with evidence),
 **PENDING** (not done; owner and enabler named), **FAIL** (attempted and
@@ -347,9 +346,7 @@ Deployment values (GitHub environment):
 | `PROXY_STATUS_TOKEN`           | secret   | proxy runbook                                               | shared with the proxy host config             |
 
 Operator-only values, used from the shell or the secret store and never stored
-in a GitHub environment: `OSTIA_EXPORT_KEY`,
-`OSTIA_IMPORT_HUB_STATE_KEY`, `OSTIA_IMPORT_HUB_MASTER_KEY`,
-`CONTROL_MCP_BRIDGE_TOKEN`, `OSTIA_SMOKE_BASE_URL`,
+in a GitHub environment: `CONTROL_MCP_BRIDGE_TOKEN`, `OSTIA_SMOKE_BASE_URL`,
 `OSTIA_SMOKE_SESSION_COOKIE`, `OSTIA_SMOKE_GATEWAY_KEY`,
 `OSTIA_SMOKE_DATABASE_URL`, `OSTIA_SMOKE_WORKSPACE_HOST`,
 `OSTIA_SMOKE_APEX_HOST`, `OSTIA_SMOKE_TENANT_HOST`. The proxy host file
@@ -478,18 +475,6 @@ availability, never the values.
 - **Owner:** Maintainer
 - **Evidence:** the ledger's operator-input rows marked available with a
   timestamp and the secret-store path (not the key).
-- **Blocks:** G4, H step 2.
-
-### D2. Create and store the snapshot export key
-
-Generate a random passphrase of at least 16 characters (the export tool's
-documented minimum) into the secret store as `OSTIA_EXPORT_KEY`. It encrypts the
-snapshot in [Wave 7.1](../migration/wave7/01-export.md) and decrypts it in the
-import; the manifest records the KDF parameters, never the key.
-
-- **Owner:** Maintainer
-- **Evidence:** the ledger row for `OSTIA_EXPORT_KEY` with its location and an
-  export manifest showing the KDF parameters.
 - **Blocks:** G4, H step 2.
 
 ### D3. Create the Ostia KMS keyring v1
@@ -775,35 +760,10 @@ and must also refuse `--denied-operation`.
   and the product owner's acceptance.
 - **Blocks:** H step 4.
 
-### G4. Rehearse Wave 7 on staging
+### G4. Retired: Wave 7 rehearsal
 
-Execute the ten staging steps in [the rehearsal runbook](../migration/wave7/03-rehearsal.md#staging-rehearsal-pending):
-freeze the Hub collector, export, import twice, reconcile, triage review and
-quarantine, verify key transfer, restore drill, revoke, hand off the scheduler,
-record. The exact export and import commands:
-
-```sh
-cd apps/worker
-OSTIA_EXPORT_KEY=... bun run export -- \
-  --d1 '/path/to/control-state.sqlite' \
-  --local-dir '/path/to/control-data' \
-  --out '/path/to/secret-managed/export' \
-  --owner <workspace-slug> --ttl 24h
-
-cd 'db/import'
-OSTIA_EXPORT_KEY=... OSTIA_KMS_KEYS=... OSTIA_KMS_ACTIVE_KEY=... \
-OSTIA_IMPORT_HUB_STATE_KEY=... OSTIA_IMPORT_HUB_MASTER_KEY=... \
-bun run import -- --export-dir '/path/to/export' --workspace <workspace-slug> \
-  --database-url "$DATABASE_URL"
-```
-
-The local rehearsal stays reproducible with `bun run rehearse:wave7`.
-
-- **Owner:** Platform (API/data) with Platform (release)
-- **Evidence:** both import runs (`completed`, then `already-completed` with zero
-  count changes), zero reconciliation drift, the key-transfer audit and the
-  measured restore RTO, attached to the PR description.
-- **Blocks:** H step 2; M7.
+The Hub held no state, so there is no export, import or reconciliation to
+rehearse. Retired together with the importer.
 
 ### G5. Provision observability and run the synthetic smoke
 
@@ -831,22 +791,6 @@ live; without it, keep them PENDING with their owner named.
   placeholder webhooks, and the synthetic smoke output.
 - **Blocks:** H (on-call), I8.
 
-### G6. Measure at production scale
-
-The Wave 7 fixture is 6.8 KB; record the staging snapshot, import and restore
-durations from G4 and update the [rehearsal report](../migration/wave7/rehearsal-report.md)
-(or a linked staging note) with them.
-
-- **Owner:** Platform (release)
-- **Evidence:** a staging durations table next to the local one.
-- **Blocks:** I8; H (confidence in the window length).
-
-## Phase H - Cutover day
-
-Cutover day follows the [cutover runbook](./cutover.md) exactly; this phase
-only gathers what must exist before the first step and what closes it. One
-person may hold several roles, but every decision has a named owner.
-
 ### H1. Complete the cutover record and copy the ledger
 
 Fill the cutover record fields (window, release SHA, manifest digest, snapshot
@@ -863,8 +807,7 @@ cp 'docs/migration/wave9/key-ledger-template.md' '<private>/cutover-ledger.md'
 
 ### H2. Pass the preconditions and go/no-go
 
-Confirm the runbook preconditions: the Wave 7 rehearsal reviewed, the staging
-rehearsal passed or its unmeasured items accepted by the product owner, fresh
+Confirm the runbook preconditions: fresh
 staging evidence for the candidate SHA, secret-store access for the window,
 Hub host/database and admin access, a measured restore drill, a complete
 ledger, an available tester, a private channel and the operator tools.

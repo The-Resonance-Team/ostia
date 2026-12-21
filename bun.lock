@@ -157,21 +157,6 @@
         "typescript": "catalog:",
       },
     },
-    "db/import": {
-      "name": "@ostia/import",
-      "version": "0.0.0",
-      "dependencies": {
-        "@ostia/credentials": "workspace:*",
-      },
-      "devDependencies": {
-        "@ostia/tsconfig": "workspace:*",
-        "@ostia/worker": "workspace:*",
-        "@types/bun": "catalog:",
-        "@types/node": "catalog:",
-        "oxlint": "catalog:",
-        "typescript": "catalog:",
-      },
-    },
     "packages/contracts": {
       "name": "@ostia/contracts",
       "version": "0.0.0",
@@ -562,8 +547,6 @@
     "@ostia/contracts": ["@ostia/contracts@workspace:packages/contracts"],
 
     "@ostia/credentials": ["@ostia/credentials@workspace:packages/credentials"],
-
-    "@ostia/import": ["@ostia/import@workspace:db/import"],
 
     "@ostia/mcp": ["@ostia/mcp@workspace:apps/mcp"],
 
