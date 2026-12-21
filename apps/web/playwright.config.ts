@@ -59,7 +59,11 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  // The specs run against `next dev`, which compiles each route on first hit.
+  // Unbounded local workers (one per core) make the first requests exceed the
+  // 5s assertion timeout and fail analytics specs that pass alone; two workers
+  // match CI. Override with PLAYWRIGHT_WORKERS.
+  workers: Number(process.env.PLAYWRIGHT_WORKERS) || 2,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: BASE_URL,
