@@ -8,15 +8,19 @@ runs:
       with:
         bun-version-file: package.json
     - name: Restore the Bun install cache
+      continue-on-error: true
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.bun/install/cache
-        key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+        restore-keys: |
+          bun-${{ runner.os }}-${{ runner.arch }}-
     - run: bun install --frozen-lockfile
       shell: bash
-    # There is no Turbo Remote Cache for this repository (no TURBO_TOKEN or
-    # TURBO_TEAM), so the local cache is shared between runs instead.
+    # The Turbo Remote Cache is unavailable for this repository (the Vercel
+    # team is blocked), so the local cache is shared between runs instead.
     - name: Restore the Turbo cache
+      continue-on-error: true
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .turbo/cache
