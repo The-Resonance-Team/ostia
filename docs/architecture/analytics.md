@@ -71,6 +71,31 @@ Workspace; each scope carries its own. The Analytics header shows the last
 success and warns when it is older than an hour. A Workspace that never ran a
 collector answers `null`, and the screen says so.
 
+### What does not exist yet: the collector that writes it
+
+Nothing in the product writes the Workspace-scoped `collector_runs` table
+(migration 0007) or its quota snapshots today; the integration tests insert the
+rows they read. The only periodic writer is the ported `QuotaSampler` in
+`apps/api`, which belongs to the single-operator design: it samples every
+10 minutes into the local `Observations` store, a SQLite file with one
+`collector_runs` row (`id = 1`), and it does not start when hosted state is
+configured. `apps/worker` has no job loop (`run()` throws).
+
+A multi-tenant collector therefore still has to be designed and built. It must:
+
+- take `acquireWriterLock` (`apps/worker/src/scheduler-lock.ts`) so a second
+  scheduler refuses to run, which is what the cutover preflight and
+  `post-cutover.mjs` count;
+- walk the Workspaces and read each one's Credentials under its own key, with
+  Row Level Security set to that Workspace;
+- write one `collector_runs` row per scope and attempt, with a redacted error
+  and the snapshots the report reads;
+- retry and back off through the existing job leases (migration 0004) rather
+  than a timer.
+
+Until it exists a hosted Workspace's scopes answer unmeasured with
+`collector-not-run`, and the cutover runbook keeps the scheduler step **PENDING (product)**.
+
 ## Export and redaction
 
 `GET /analytics/export` returns the same report the screen shows as CSV or
