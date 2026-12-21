@@ -92,7 +92,7 @@ const cloudflare = {
 test('the free beta card and the account data settings render', async ({ page }) => {
   await mockApi(page);
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 3, name: /Free beta/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: /Free beta/ })).toBeVisible();
   await expect(page.getByText('Invite only', { exact: true })).toBeVisible();
   await expect(page.getByText('Fair-use limits', { exact: true })).toBeVisible();
 
