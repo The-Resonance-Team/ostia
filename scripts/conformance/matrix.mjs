@@ -5,7 +5,8 @@
  * For every Provider in the catalog that is not disabled, run the evidence the
  * repository has for it and print one row per Provider:
  *
- *   contract  the Provider's contract spec against a fake Provider server
+ *   contract  the Provider's contract and upstream-replay specs against a fake
+ *             Provider server (test/contract, test/integration/<provider>-*)
  *   module    every spec under the Provider's module (routing, eligibility, ...)
  *   live      always "unverified": only a real Account can prove it
  *
@@ -63,6 +64,22 @@ function runBun(files) {
   return parseCounts(result.stdout.toString() + result.stderr.toString());
 }
 
+/**
+ * A Provider's contract evidence: its spec under test/contract, plus the
+ * upstream-replay specs that predate that folder and live under
+ * test/integration as `<provider>-*.integration.spec.ts`. Platform specs
+ * (`platform-*`) are never a Provider's.
+ */
+export function providerContractSpecs(provider) {
+  const contract = specsUnder(join(API, 'test/contract')).filter(
+    (f) => f.endsWith(`/${provider}.contract.spec.ts`) || f.includes(`/${provider}-`),
+  );
+  const replay = specsUnder(join(API, 'test/integration')).filter((f) =>
+    f.includes(`/${provider}-`),
+  );
+  return [...contract, ...replay];
+}
+
 async function loadProviders() {
   const catalog = await import(join(API, 'src/providers/provider-catalog.ts'));
   const contracts = await import(join(ROOT, 'packages/contracts/src/index.ts'));
@@ -100,12 +117,7 @@ async function main() {
   const names = (await loadProviders()).filter((n) => !only || n === only);
   const rows = names.map((provider) => ({
     provider,
-    contract: cell(
-      specsUnder(join(API, 'test/contract')).filter(
-        (f) => f.includes(`/${provider}.contract.spec.ts`) || f.includes(`/${provider}-`),
-      ),
-      runBun,
-    ),
+    contract: cell(providerContractSpecs(provider), runBun),
     module: cell(specsUnder(join(API, 'src/modules', provider)), runBun),
     live: { status: 'unverified' },
   }));

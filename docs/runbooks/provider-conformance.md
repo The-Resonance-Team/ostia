@@ -19,13 +19,14 @@ are skipped. Options: `--json`, `--provider <name>`.
 
 ## Known gaps
 
-- `aws`, `google-cloud` and `azure` have module specs but no contract spec.
 - The Router is tested across Providers on two paths: `notify` (headroom
   winner, pins, ties, fallback on quota failure, exhaustion marking) and the
   gateway `act` path of a balanced Direct key across several Accounts of one
   Provider (`router-act-accounts.spec.ts`: most headroom wins, a 429 moves to
   the next allowed Account, an ambiguous failure is not replayed, an Account
   outside the grant is never tried).
-- Not covered: failover across different Providers on the `act` path, and a
-  real Provider rejecting a real key.
+- The same fallback is proved across Providers of one Capability on the `act`
+  path (the most headroom wins, a 429 moves to the other Provider, all
+  exhausted fails without guessing).
+- Not covered: a real Provider rejecting a real key.
 - `live` needs a real Account per Provider and belongs to the staging bring-up.
