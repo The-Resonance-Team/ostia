@@ -8,7 +8,7 @@ from an empty DNS zone to a signed-in user.
 
 - The base domain (for example `ostia.example`) is delegated to Cloudflare.
 - The API and web bundle are deployed with `OSTIA_BASE_DOMAIN` set to it, and
-  PostgreSQL is migrated through `db/migrations/0010_expand_wave8_beta_operations.sql`.
+  PostgreSQL is migrated through `packages/db/migrations/0010_expand_wave8_beta_operations.sql`.
 - `OSTIA_BETA_ADMIN_TOKEN` is set on the API (a long random value, kept in the
   deployment secret store - never in the repository).
 - The deployment has an identity provider; `OSTIA_AUTH_FIXTURE` is for tests

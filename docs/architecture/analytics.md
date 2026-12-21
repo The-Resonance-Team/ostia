@@ -7,14 +7,14 @@ platform's stored evidence in PostgreSQL, never a live Provider call.
 
 ## Where it lives
 
-| Piece                                               | Path                                                 |
-| --------------------------------------------------- | ---------------------------------------------------- |
-| Coverage and chart semantics (pure)                 | `apps/api/src/analytics/coverage.ts`                 |
-| Stored-evidence queries                             | `apps/api/src/analytics/read-model.ts`               |
-| Trace, readiness, health, settings, accounts, audit | `apps/api/src/analytics/control-read-model.ts`       |
-| HTTP surface                                        | `apps/api/src/analytics/analytics.controller.ts`     |
-| Redacted export                                     | `apps/api/src/analytics/export.ts`                   |
-| Schema additions                                    | `db/migrations/0007_expand_analytics_read_model.sql` |
+| Piece                                               | Path                                                          |
+| --------------------------------------------------- | ------------------------------------------------------------- |
+| Coverage and chart semantics (pure)                 | `apps/api/src/analytics/coverage.ts`                          |
+| Stored-evidence queries                             | `apps/api/src/analytics/read-model.ts`                        |
+| Trace, readiness, health, settings, accounts, audit | `apps/api/src/analytics/control-read-model.ts`                |
+| HTTP surface                                        | `apps/api/src/analytics/analytics.controller.ts`              |
+| Redacted export                                     | `apps/api/src/analytics/export.ts`                            |
+| Schema additions                                    | `packages/db/migrations/0007_expand_analytics_read_model.sql` |
 
 Every query runs inside `SqlDatabase.withWorkspace`, so row-level security is
 the tenant boundary. A screen refresh is a read: the collector job is the only

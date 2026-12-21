@@ -38,10 +38,10 @@ export const MIGRATION_LOCK = 'ostia.schema_migrations';
  * The repository migration directory.
  *
  * Resolved from this module instead of the process cwd: the deploy job runs
- * the CLI from apps/worker, where a relative db/migrations does not exist.
+ * the CLI from apps/worker, where a relative packages/db/migrations does not exist.
  */
 export function defaultMigrationsDirectory(): string {
-  return fileURLToPath(new URL('../../../db/migrations', import.meta.url));
+  return fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url));
 }
 
 /**

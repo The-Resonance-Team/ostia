@@ -3,7 +3,7 @@
 --
 -- This is the expand step of an expand/contract migration: everything here is
 -- additive. The previous app version keeps working against this schema; the
--- matching contract step lives in db/migrations/contract/ and runs in a later
+-- matching contract step lives in packages/db/migrations/contract/ and runs in a later
 -- release, after the rollback window.
 --
 -- Tenant tables carry workspace_id, force row-level security and are only
@@ -345,6 +345,6 @@ CREATE POLICY workspace_isolation ON audit_outbox
   USING (workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)
   WITH CHECK (workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid);
 
--- Contract step (db/migrations/contract/0005_contract_audit_event_key.sql) is
+-- Contract step (packages/db/migrations/contract/0005_contract_audit_event_key.sql) is
 -- deliberately not part of this forward migration: it runs after the new app
 -- version is the only writer.
