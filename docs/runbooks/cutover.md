@@ -25,7 +25,7 @@ must refuse to run (the `ostia:collector:writer` advisory lock).
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | **PENDING (staging)**    | Needs the real staging or production environment (domain, identity provider, TLS, managed PostgreSQL). Never faked. |
 | **PENDING (maintainer)** | Needs the maintainer's real credential or secret-store access. Never pasted into a command, file or ticket.         |
-| **PENDING (product)**    | The mechanism does not exist in the product yet (for example a scheduler loop that calls the writer lock).          |
+| **PENDING (product)**    | The mechanism does not exist in the product yet (for example a Provider collector the first slice does not cover).  |
 | `[OPERATOR]`             | Filled in at launch time in the private launch record; never committed with real values.                            |
 
 Commands use placeholder variables (`$OSTIA_API_URL`, `$DATABASE_URL`,
@@ -221,8 +221,9 @@ yet) or **L2** (clients switched, read-only only). See the decision table.
 
 Goal: exactly one Ostia scheduler dispatches background work.
 
-1. Start exactly one Ostia scheduler with the writer lock. Confirm from a second
-   database session that the lock is held:
+1. Set `OSTIA_COLLECTOR=1` on the API. Every replica that has it competes for the
+   writer lock and exactly one measures; the others stay on standby and take over
+   if it dies. Confirm from a second database session that the lock is held:
    ```sh
    psql "$DATABASE_URL" -c "SELECT pg_try_advisory_lock(hashtext('ostia:collector:writer')) AS acquired;"
    ```
@@ -230,11 +231,11 @@ Goal: exactly one Ostia scheduler dispatches background work.
    one-shot psql session releases the probe when it exits (in an interactive
    session, run `SELECT pg_advisory_unlock(hashtext('ostia:collector:writer'));`
    first) and the scheduler is not running.
-2. Start a second scheduler once as a contention check: it must exit without
-   writing. The same probe is automated:
+2. Start a second API replica with the flag as a contention check: it must stay
+   on standby and write nothing. The same probe is automated:
    `bun scripts/cutover/preflight.mjs --database-url "$DATABASE_URL" --expect one`.
-   The lock is implemented (`apps/worker/src/scheduler-lock.ts`) but
-   **PENDING (product)** until a scheduler loop calls it.
+   The lock is `src/platform/jobs/writer-lock.ts` in the API, taken by the quota
+   collector scheduler ([analytics](../architecture/analytics.md#the-collector-that-writes-it)).
 
 ### Checkpoint 3
 
@@ -360,7 +361,6 @@ owner. A double-writer observation is an incident, not a rollback detail.
 | Staging bring-up: domain, IdP, TLS, managed PostgreSQL PITR | Not provisioned                              | Platform/release | [staging runbook](./staging.md) activation checklist |
 | Ostia KMS keyring                                           | Secret store                                 | Maintainer       | **PENDING (maintainer)**                             |
 | Production environment values and secrets                   | GitHub environment                           | Maintainer       | Staging runbook setup table                          |
-| A scheduler loop that calls the writer lock                 | Worker has no scheduler loop yet             | Platform/worker  | First collector job                                  |
 | Pre-flight and smoke on real staging                        | Staging and real credentials not provisioned | Platform/release | Staging runbook activation checklist                 |
 | Provider-native token credentials                           | Real Provider account                        | Maintainer       | **PENDING (maintainer)**                             |
 | Managed PITR restore drill                                  | Paid managed instance                        | Platform/release | **PENDING (staging)**                                |

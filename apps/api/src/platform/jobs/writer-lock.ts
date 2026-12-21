@@ -13,6 +13,15 @@ export const COLLECTOR_LOCK = 'ostia:collector:writer';
 const TRY_LOCK = `SELECT pg_try_advisory_lock(hashtext('${COLLECTOR_LOCK}')) AS acquired`;
 const UNLOCK = `SELECT pg_advisory_unlock(hashtext('${COLLECTOR_LOCK}')) AS released`;
 
+// Whether this very session still holds the lock. A session-level lock is freed
+// by the server when its connection dies, and the holder is not told, so a
+// long-lived writer asks instead of assuming. The classid/objid split is the
+// one the cutover pre-flight uses (scripts/cutover/lib.mjs).
+const HOLDS = `SELECT count(*)::int AS held FROM pg_locks
+  WHERE locktype = 'advisory' AND granted AND objsubid = 1 AND pid = pg_backend_pid()
+    AND classid::bigint = ((hashtext('${COLLECTOR_LOCK}')::bigint >> 32) & 4294967295)
+    AND objid::bigint = (hashtext('${COLLECTOR_LOCK}')::bigint & 4294967295)`;
+
 /** The slice of a reserved connection the lock needs. */
 export type LockConnection = {
   unsafe(text: string): Promise<unknown>;
@@ -20,7 +29,11 @@ export type LockConnection = {
 };
 
 /** A held writer lock. Releasing twice is harmless. */
-export type WriterLock = { release(): Promise<void> };
+export type WriterLock = {
+  /** True while this session still holds the lock; false once the connection is gone. */
+  holds(): Promise<boolean>;
+  release(): Promise<void>;
+};
 
 /**
  * Try to become the one writer. Returns null when another session holds the
@@ -38,11 +51,22 @@ export async function acquireWriterLock(connection: LockConnection): Promise<Wri
   }
   let held = true;
   return {
+    async holds() {
+      if (!held) return false;
+      try {
+        const [row] = (await connection.unsafe(HOLDS)) as { held: number }[];
+        return Number(row?.held) > 0;
+      } catch {
+        return false;
+      }
+    },
     async release() {
       if (!held) return;
       held = false;
       try {
         await connection.unsafe(UNLOCK);
+      } catch {
+        // A dead connection has already lost the lock; there is nothing to undo.
       } finally {
         await connection.release();
       }

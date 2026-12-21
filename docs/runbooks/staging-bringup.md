@@ -88,7 +88,7 @@ several workstreams are split into the rows they name.
 | M1  | Staging bring-up: domain, DNS, identity provider, wildcard TLS, managed PostgreSQL with PITR (Not yet specified #1; Wave 1 gate; Wave 7 #1 and #6; Wave 8 gate staging part) | B1-B5, C1-C2, E1-E4, G2 | Platform (release) + Maintainer   | Phase B-E evidence files; G2 verdict            | Cutover steps 1 and 4; Wave 8 gate |
 | M2  | Managed point-in-time restore drill with RTO/RPO (Wave 7 #2; Wave 8 gate production drill)                                                                                   | G1                      | Platform (release)                | Dated drill record with RTO and RPO             | H preconditions; Wave 8 gate       |
 | M3  | Ostia KMS keyring (Wave 7 #3)                                                                                                                                                | D2-D3                   | Maintainer                        | Key version names in the environment            | H step 2                           |
-| M4  | Scheduler single-writer lock in the product (Wave 7 #4; Not yet specified #3, scheduler half; Wave 9.3, scheduler-lock part)                                                 | F1                      | Platform (worker)                 | Preflight scheduler-writer PASS; contention log | H step 3.7; smoke check 9; I1      |
+| M4  | Scheduler single-writer lock in the product (Wave 7 #4; Not yet specified #3, scheduler half; Wave 9.3, scheduler-lock part)                                                 | F1                      | Platform (API)                    | Preflight scheduler-writer PASS; contention run | H step 3.7; smoke check 9; I1      |
 | M5  | Provider-native token issuance at launch (Not yet specified #3)                                                                                                              | H3                      | Maintainer + Platform (release)   | Token issued through the Provider Flow          | H checkpoint 5; I1                 |
 | M6  | Retired: no production-scale import to measure                                                                                                                               | -                       | -                                 | -                                               | -                                  |
 | M7  | Launch day execution: credentials, tester sign-off (Wave 9.3, launch part)                                                                                                   | H1-H6                   | Product owner + Platform + Tester | Checkpoints 1-5; sign-off                       | Wave 9 gate (#18); Wave 10         |
@@ -336,6 +336,7 @@ Deployment values (GitHub environment):
 | `OSTIA_BASE_DOMAIN`            | variable | [workspace identity](../architecture/workspace-identity.md) | the one accepted suffix                       |
 | `OSTIA_PUBLIC_SCHEME`          | variable | workspace identity                                          | `https`                                       |
 | `OSTIA_TRUST_PROXY`            | variable | workspace identity                                          | decide from the ingress (B5)                  |
+| `OSTIA_COLLECTOR`              | variable | [analytics](../architecture/analytics.md)                   | `1` on the API replicas that may measure      |
 | `OSTIA_SECURE_COOKIES`         | variable | workspace identity                                          | on                                            |
 | `OSTIA_SESSION_TTL_SECONDS`    | variable | workspace identity                                          | default 43200                                 |
 | `OSTIA_IDENTITY_TTL_SECONDS`   | variable | workspace identity                                          | default 600                                   |
@@ -600,27 +601,30 @@ revoke invites with `GET /beta/admin/invites` and
 
 ## Phase F - Product gaps before cutover
 
-### F1. Implement the scheduler single-writer lock
+### F1. Run the scheduler single-writer lock
 
-The lock itself is implemented in `apps/worker/src/scheduler-lock.ts`
-(`acquireWriterLock`): at most one session holds `ostia:collector:writer`, a
-second scheduler gets `null` and must exit without writing, and the lock frees
-itself when the session dies. Tests cover the handoff and the crash release
-against PostgreSQL. **Still open:** the worker has no scheduler loop yet, so
-nothing calls the lock in a running process; wire it into the first collector
-job. The probe SQL is in `scripts/cutover/lib.mjs`. Verify:
+Implemented. The quota collector runs inside the API when `OSTIA_COLLECTOR=1`
+and takes the advisory lock `ostia:collector:writer`
+(`apps/api/src/platform/jobs/writer-lock.ts`): at most one session holds it, a
+second replica stays on standby and asks again every tick, and the lock frees
+itself when the session dies. What it measures and writes is described in
+[analytics](../architecture/analytics.md#the-collector-that-writes-it). Tests
+cover the handoff, the crash release and a booted app against PostgreSQL. The
+probe SQL is in `scripts/cutover/lib.mjs`. **Still open:** it has never run
+against a real Provider Account (the `live` column of the conformance matrix),
+so set the flag on staging and check one run per Account. Verify:
 
 ```sh
 bun scripts/cutover/preflight.mjs --database-url "$DATABASE_URL" --expect one
 psql "$DATABASE_URL" -c "SELECT pg_try_advisory_lock(hashtext('ostia:collector:writer')) AS acquired;"
 ```
 
-`acquired` must be false while the scheduler runs. Start a second scheduler
-once as a contention check; it must exit without writing.
+`acquired` must be false while the scheduler runs. Start a second replica with
+the flag as a contention check; it must stay on standby and write nothing.
 
-- **Owner:** Platform (worker)
-- **Evidence:** the `[PASS] scheduler-writer` line, and the second scheduler's
-  log showing it refused to write.
+- **Owner:** Platform (API)
+- **Evidence:** the `[PASS] scheduler-writer` line, and `collector_runs` showing
+  one run per Account per interval while two replicas ran.
 - **Blocks:** H step 3.7, smoke check 9, I1.
 
 ### F2. Check the MySQL client and proxy path

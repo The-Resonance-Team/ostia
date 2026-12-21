@@ -71,30 +71,52 @@ Workspace; each scope carries its own. The Analytics header shows the last
 success and warns when it is older than an hour. A Workspace that never ran a
 collector answers `null`, and the screen says so.
 
-### What does not exist yet: the collector that writes it
+### The collector that writes it
 
-Nothing in the product writes the Workspace-scoped `collector_runs` table
-(migration 0007) or its quota snapshots today; the integration tests insert the
-rows they read. The only periodic writer is the ported `QuotaSampler` in
-`apps/api`, which belongs to the single-operator design: it samples every
-10 minutes into the local `Observations` store, a SQLite file with one
-`collector_runs` row (`id = 1`), and it does not start when hosted state is
-configured. `apps/worker` has no job loop (`run()` throws).
+The Workspace-scoped `collector_runs` table and the quota snapshots are written
+by the quota collector in `apps/api` (`src/quotas/collectors/`). It runs as a
+background writer inside the API process when `OSTIA_COLLECTOR=1`; it is off by
+default, so tests and local runs never measure in the background. Turning it on
+without `DATABASE_URL` is a boot error.
 
-A multi-tenant collector therefore still has to be designed and built. It must:
+- **One writer.** It takes the advisory lock `ostia:collector:writer`
+  (`src/platform/jobs/writer-lock.ts`) and keeps it. Every other replica stays
+  on standby and asks again on its next tick, so a crashed writer is replaced
+  within one interval. Before each tick the writer checks that its own session
+  still holds the lock, because the server frees it silently when a connection
+  dies. The cutover preflight and `post-cutover.mjs` count the holders.
+- **Every ten minutes and once at start,** it walks the Workspaces that are not
+  being deleted, one at a time. One Workspace failing never stops the next, a
+  tick that starts while another runs does nothing, and shutdown stops between
+  Workspaces and hands the lock back.
+- **Per Account.** For each Account that has every Credential field a collector
+  reads, it opens the Credential under that Workspace's own key (Row Level
+  Security set to the Workspace), asks the Provider's usage endpoint, and stores
+  the verified answer as quota snapshots on the scope
+  `provider:capability:account`, one per metric and window. The revision is the
+  observation instant, so a later run is newer evidence even when the counters
+  did not move; otherwise a healthy scope would go stale. A Provider that
+  reports only its reset instant gets a window start derived from it (one day,
+  one week or one calendar month earlier), which keeps the ledger key of one
+  period stable.
+- **One `collector_runs` row per attempt.** A failed attempt stores one of a
+  fixed set of sentences (a rejected Credential with its HTTP status, a rate
+  limit, a timeout, an unopenable Credential, an answer that did not verify the
+  free allowance, or a generic failure), never text from the Provider or from a
+  library. An answer that does not verify the free allowance is a failed run,
+  not a measurement: the scope keeps its last evidence until it expires and then
+  shows stale. Runs older than 14 days are deleted.
+- **First slice:** Context7 requests, Resend email and Firecrawl Search credits
+  (`COLLECTED_PAIRS` in `workspace-collector.module.ts`). Another measured
+  Provider joins by adding its pair there.
 
-- take `acquireWriterLock` (`apps/worker/src/scheduler-lock.ts`) so a second
-  scheduler refuses to run, which is what the cutover preflight and
-  `post-cutover.mjs` count;
-- walk the Workspaces and read each one's Credentials under its own key, with
-  Row Level Security set to that Workspace;
-- write one `collector_runs` row per scope and attempt, with a redacted error
-  and the snapshots the report reads;
-- retry and back off through the existing job leases (migration 0004) rather
-  than a timer.
+The ported single-operator `QuotaSampler` is a different thing: it samples into
+a local SQLite file and does not start when hosted state is configured.
 
-Until it exists a hosted Workspace's scopes answer unmeasured with
-`collector-not-run`, and the cutover runbook keeps the scheduler step **PENDING (product)**.
+Still open: quota snapshots are kept without a retention window (about 600 rows
+a day for one Workspace measuring all three Providers), Workspaces are measured
+one after another, and the measurements have never run against a real Provider
+Account, which is the `live` column of the conformance matrix.
 
 ## Export and redaction
 

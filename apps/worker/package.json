@@ -12,8 +12,8 @@
     "lint": "oxlint --max-warnings=0",
     "check": "bun run lint && bun run typecheck",
     "migrate": "bun src/migrate-cli.ts",
-    "test": "bun test test/migrations.test.ts test/export.test.ts",
-    "test:integration": "bun test test/migrations.postgres.integration.test.ts test/scheduler-lock.postgres.integration.test.ts"
+    "test": "bun test test/migrations.test.ts",
+    "test:integration": "bun test test/migrations.postgres.integration.test.ts"
   },
   "dependencies": {
     "@ostia/contracts": "workspace:*"

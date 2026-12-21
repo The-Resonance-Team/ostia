@@ -7,6 +7,7 @@ import { TelemetryModule } from './platform/telemetry.module';
 import { ProvidersModule } from './providers/providers.module';
 import { enabledProviderRegistrations } from './providers/registered-providers';
 import { ProxyModule } from './proxy/proxy.module';
+import { WorkspaceCollectorModule } from './quotas/collectors/workspace-collector.module';
 import { RoutingModule } from './routing/routing.module';
 
 /**
@@ -34,6 +35,7 @@ import { RoutingModule } from './routing/routing.module';
     }),
     ProxyModule,
     RoutingModule,
+    WorkspaceCollectorModule,
   ],
 })
 export class AppModule {}
