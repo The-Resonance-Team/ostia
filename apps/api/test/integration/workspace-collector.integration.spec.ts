@@ -81,13 +81,22 @@ describe.skipIf(!url)('Workspace quota collector against PostgreSQL', () => {
         error: string | null;
         started_at: Date;
       }>(
-        'SELECT provider, account, status, error, started_at FROM collector_runs ORDER BY started_at, provider',
+        // Filtered by Workspace on purpose: where the database role bypasses Row
+        // Level Security (a superuser, as in CI) the filter is the only scope.
+        `SELECT provider, account, status, error, started_at FROM collector_runs
+          WHERE workspace_id = $1 ORDER BY started_at, provider`,
+        [workspaceId],
       ),
     );
   const snapshotCount = (workspaceId: string) =>
     db.withWorkspace(workspaceId, async (sql) =>
       Number(
-        (await sql.unsafe<{ n: number }>('SELECT count(*)::int AS n FROM quota_snapshots'))[0]!.n,
+        (
+          await sql.unsafe<{ n: number }>(
+            'SELECT count(*)::int AS n FROM quota_snapshots WHERE workspace_id = $1',
+            [workspaceId],
+          )
+        )[0]!.n,
       ),
     );
 
@@ -260,7 +269,8 @@ describe.skipIf(!url)('Workspace quota collector against PostgreSQL', () => {
     });
     const audit = await db.withWorkspace(BETA, (sql) =>
       sql.unsafe<{ actor_id: string }>(
-        "SELECT actor_id FROM audit_events WHERE action = 'credential.read_failed'",
+        "SELECT actor_id FROM audit_events WHERE workspace_id = $1 AND action = 'credential.read_failed'",
+        [BETA],
       ),
     );
     expect(audit.map((row) => row.actor_id)).toContain('quota-collector');

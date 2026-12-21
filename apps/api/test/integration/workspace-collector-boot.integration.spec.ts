@@ -26,7 +26,10 @@ describe.skipIf(!url)('the quota collector inside a booted app', () => {
 
   const runs = () =>
     setup.withWorkspace(ALPHA, (tenant) =>
-      tenant.query<{ status: string }>('SELECT status FROM collector_runs'),
+      tenant.query<{ status: string }>(
+        'SELECT status FROM collector_runs WHERE workspace_id = $1',
+        [ALPHA],
+      ),
     );
   // Advisory locks are per database: only this test database's holders count.
   const lockHolders = async () =>
@@ -114,7 +117,9 @@ describe.skipIf(!url)('the quota collector inside a booted app', () => {
 
   test('by default the booted app never measures and never takes the writer lock', async () => {
     delete process.env.OSTIA_COLLECTOR;
-    await setup.withWorkspace(ALPHA, (tenant) => tenant.query('DELETE FROM collector_runs'));
+    await setup.withWorkspace(ALPHA, (tenant) =>
+      tenant.query('DELETE FROM collector_runs WHERE workspace_id = $1', [ALPHA]),
+    );
     app = await boot();
     await Bun.sleep(400);
     expect(await runs()).toEqual([]);
