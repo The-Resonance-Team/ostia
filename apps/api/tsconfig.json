@@ -384,6 +384,8 @@
     "src/platform/prometheus.spec.ts",
     "src/platform/prometheus.ts",
     "src/platform/request-telemetry.ts",
+    "src/platform/security-headers.spec.ts",
+    "src/platform/security-headers.ts",
     "src/platform/telemetry.module.ts",
     "src/platform/telemetry.spec.ts",
     "src/platform/telemetry.ts",
