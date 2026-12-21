@@ -114,3 +114,80 @@ describe('Router.act across the Accounts of one grant', () => {
     ]);
   });
 });
+
+/**
+ * Two Providers serving one Capability: the same fallback must cross the
+ * Provider boundary, not only the Account boundary.
+ */
+function crossProviderHarness(options: {
+  headroom: Partial<Record<ProviderName, number>>;
+  failing?: Partial<Record<ProviderName, number>>;
+}) {
+  const sends: ProviderName[] = [];
+  const providers = Object.keys(options.headroom) as ProviderName[];
+  const adapters: CapabilityAdapter[] = providers.map((provider) => ({
+    provider,
+    capability: 'search',
+    isConfigured: () => true,
+    inventory: async () => ({ resources: [], headroom: 'unknown' }) as never,
+    act: async () => {
+      sends.push(provider);
+      const status = options.failing?.[provider];
+      if (status) throw new ProviderHttpError(`upstream ${status}`, status);
+      return { delivery: 'delivered', detail: { provider } } as never;
+    },
+  }));
+  const source: QuotaUsageSource = {
+    name: 'table',
+    fetchUsage: async (provider) => {
+      const remaining = options.headroom[provider];
+      return remaining === undefined ? undefined : { limit: 100, used: 100 - remaining, remaining };
+    },
+  };
+  const quotas = new QuotaTracker(
+    new QuotaCounter(':memory:'),
+    [source],
+    10 * 60 * 1000,
+    () => Date.now(),
+    (provider) => (providers.includes(provider) ? ['default'] : []),
+  );
+  const router = new Router(
+    quotas,
+    new NotificationAdapters([]),
+    new DecisionLog(':memory:'),
+    undefined,
+    new CapabilityAdapterRegistry(adapters),
+  );
+  return { router, sends };
+}
+
+describe('Router.act across Providers of one Capability', () => {
+  test('the Provider with the most headroom serves the request', async () => {
+    const { router, sends } = crossProviderHarness({ headroom: { firecrawl: 30, cloudflare: 80 } });
+    const result = await router.act('search', INPUT);
+    expect(sends).toEqual(['cloudflare']);
+    expect(result.provider).toBe('cloudflare');
+  });
+
+  test('a 429 moves to the other Provider and the decision says fallback', async () => {
+    const { router, sends } = crossProviderHarness({
+      headroom: { firecrawl: 30, cloudflare: 80 },
+      failing: { cloudflare: 429 },
+    });
+    const result = await router.act('search', INPUT);
+    expect(sends).toEqual(['cloudflare', 'firecrawl']);
+    expect(result.outcome).toBe('sent');
+    expect(result.provider).toBe('firecrawl');
+    expect(result.reason).toBe('fallback');
+  });
+
+  test('every Provider exhausted fails instead of guessing', async () => {
+    const { router, sends } = crossProviderHarness({
+      headroom: { firecrawl: 30, cloudflare: 80 },
+      failing: { cloudflare: 429, firecrawl: 429 },
+    });
+    const result = await router.act('search', INPUT);
+    expect(sends).toEqual(['cloudflare', 'firecrawl']);
+    expect(result.outcome).toBe('failed');
+  });
+});

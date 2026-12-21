@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { cell, parseCounts, render } from './matrix.mjs';
+import { cell, parseCounts, providerContractSpecs, render } from './matrix.mjs';
 
 describe('conformance matrix', () => {
   test('parses bun test counts', () => {
@@ -29,5 +29,13 @@ describe('conformance matrix', () => {
     ]);
     expect(text).toContain('neon');
     expect(text).toContain('pass 2/2');
+  });
+
+  test('contract evidence includes replay specs and never a platform spec', () => {
+    const aws = providerContractSpecs('aws').map((file) => file.split('/').pop());
+    expect(aws).toContain('aws-products.integration.spec.ts');
+    for (const provider of ['aws', 'github', 'neon']) {
+      expect(providerContractSpecs(provider).some((f) => f.includes('/platform-'))).toBe(false);
+    }
   });
 });
