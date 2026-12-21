@@ -13,7 +13,7 @@ Migration inventory for the Control extraction. It prepares the comparison data 
 | Source plan       | docs/specs/provider-first-saas-rewrite.md (Wave 0.4)                              |
 | Companion waves   | 0.1 manifest (659 paths), 0.2 matrix (175 rows), 0.3 external baseline (42 items) |
 | Fixtures          | `fixtures/migration/wave0/` (20 files)                                            |
-| Notices           | `docs/migration/wave0/NOTICE-inventory.md`                                        |
+| Notices           | `docs/history/wave0/NOTICE-inventory.md`                                          |
 
 ## Scope and method
 
@@ -241,4 +241,4 @@ The full table and gap list are in [NOTICE-inventory.md](./NOTICE-inventory.md).
 - The-Resonance-Team/ostia#5, #1 (map), #2 (Wave 0.1), #3 (Wave 0.2), #4 (Wave 0.3)
 - Hub baseline `c73fb6313f0037290c0f4356d7d383545aa036d6`
 - `fixtures/migration/wave0/README.md`
-- `docs/migration/wave0/NOTICE-inventory.md`
+- `docs/history/wave0/NOTICE-inventory.md`

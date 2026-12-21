@@ -2,9 +2,9 @@
 /**
  * Wave 1.1 - import the Control snapshot from Hub into Ostia.
  *
- * Reads the Wave 0.1 manifest (docs/migration/wave0/01-baseline-manifest.md),
+ * Reads the Wave 0.1 manifest (docs/history/wave0/01-baseline-manifest.md),
  * copies every row whose disposition is `port` from the pinned Hub baseline,
- * and writes docs/migration/wave1/provenance.csv. Rows with any other
+ * and writes docs/history/wave1/provenance.csv. Rows with any other
  * disposition are recorded as not moved and are never copied.
  *
  * Ported text gets only the documented adaptations: package/path renames and
@@ -23,8 +23,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-const MANIFEST = 'docs/migration/wave0/01-baseline-manifest.md';
-const PROVENANCE = 'docs/migration/wave1/provenance.csv';
+const MANIFEST = 'docs/history/wave0/01-baseline-manifest.md';
+const PROVENANCE = 'docs/history/wave1/provenance.csv';
 const HUB_DIR = process.env.HUB_DIR ?? '/home/xiro/workspace/hub';
 const BASELINE_SHA = 'c73fb6313f0037290c0f4356d7d383545aa036d6';
 const DISPOSITIONS = new Set(['port', 'replace', 'archive', 'retire']);
@@ -103,7 +103,14 @@ const REDACTIONS = [
 ];
 
 // Upstream notices are kept together instead of looking like app licenses.
-const SPECIAL_DESTINATIONS = new Map([['control/ui/LICENSE', 'docs/legal/shadcn-admin-LICENSE']]);
+const SPECIAL_DESTINATIONS = new Map([
+  ['control/ui/LICENSE', 'docs/legal/shadcn-admin-LICENSE'],
+  ['control/docs/architecture.md', 'docs/architecture/runtime.md'],
+  ['control/docs/flow-implementation-guide.md', 'docs/architecture/flows.md'],
+  ['control/docs/production-readiness.md', 'docs/runbooks/release-readiness.md'],
+  ['control/docs/quota-policy-review.md', 'docs/runbooks/quota-policy-review.md'],
+  ['control/docs/analytics-center.md', 'docs/history/hub-analytics-center.md'],
+]);
 
 function destination(sourcePath) {
   if (SPECIAL_DESTINATIONS.has(sourcePath)) return SPECIAL_DESTINATIONS.get(sourcePath);
@@ -113,14 +120,11 @@ function destination(sourcePath) {
     ['control/mcp/', 'apps/mcp/'],
     ['control/proxy/', 'apps/proxy/'],
     ['control/docs/access-flows/', 'config/access-flows/'],
-    ['control/docs/', 'docs/hub-control/'],
     ['control/scripts/', 'scripts/hub/'],
   ];
   for (const [from, to] of rules) {
     if (sourcePath.startsWith(from)) return to + sourcePath.slice(from.length);
   }
-  if (sourcePath === 'control/GLOSSARY.md') return 'docs/hub-control/GLOSSARY.md';
-  if (sourcePath === 'control/README.md') return 'docs/hub-control/README.md';
   throw new Error('No destination mapping for ' + sourcePath);
 }
 

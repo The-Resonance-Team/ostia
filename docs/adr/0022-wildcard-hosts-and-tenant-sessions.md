@@ -5,7 +5,7 @@
 ## Context
 
 Each beta user gets a Personal Workspace on its own subdomain. Sign-in and the identity-provider callback are a separate concern from the tenant session. The spike measured one wildcard certificate for the apex and all tenants, host-based routing for two users, host-only cookies, and a deliberate domain-wide cookie misconfiguration
-([evidence](../migration/wave1/13-spikes.md#spike-1---wildcard-hostname-tls-and-sign-incallback-with-two-users)).
+([evidence](../history/wave1/13-spikes.md#spike-1---wildcard-hostname-tls-and-sign-incallback-with-two-users)).
 
 ## Decision
 

@@ -19,7 +19,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 
-const MANIFEST = 'docs/migration/wave0/01-baseline-manifest.md';
+const MANIFEST = 'docs/history/wave0/01-baseline-manifest.md';
 const TSCONFIG = 'apps/api/tsconfig.json';
 const API_ROOT = 'apps/api/';
 const HUB_ROOT = 'control/api/';

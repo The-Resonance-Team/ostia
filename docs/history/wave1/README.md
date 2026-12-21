@@ -2,14 +2,14 @@
 
 This directory records how the Control snapshot moved from Hub into Ostia for
 ticket #7. Every moved path maps to one row of the Wave 0.1 manifest
-(`docs/migration/wave0/01-baseline-manifest.md`).
+(`docs/history/wave0/01-baseline-manifest.md`).
 
-| Field         | Value                                                             |
-| ------------- | ----------------------------------------------------------------- |
-| Hub baseline  | `c73fb6313f0037290c0f4356d7d383545aa036d6`                        |
-| Manifest rows | 659                                                               |
-| Import tool   | `scripts/migration/wave1-import-control.mjs`                      |
-| Full table    | `docs/migration/wave1/provenance.csv` (one row per manifest path) |
+| Field         | Value                                                           |
+| ------------- | --------------------------------------------------------------- |
+| Hub baseline  | `c73fb6313f0037290c0f4356d7d383545aa036d6`                      |
+| Manifest rows | 659                                                             |
+| Import tool   | `scripts/migration/wave1-import-control.mjs`                    |
+| Full table    | `docs/history/wave1/provenance.csv` (one row per manifest path) |
 
 ## Dispositions moved and not moved
 
@@ -23,17 +23,17 @@ ticket #7. Every moved path maps to one row of the Wave 0.1 manifest
 
 ## Destination mapping
 
-| Source                                     | Destination                       | Rows moved           |
-| ------------------------------------------ | --------------------------------- | -------------------- |
-| `control/api/`                             | `apps/api/`                       | 207                  |
-| `control/ui/`                              | `apps/web/`                       | 236                  |
-| `control/mcp/`                             | `apps/mcp/`                       | 12                   |
-| `control/proxy/`                           | `apps/proxy/`                     | 8                    |
-| `control/docs/access-flows/`               | `config/access-flows/`            | 4                    |
-| `control/docs/`                            | `docs/hub-control/`               | 5                    |
-| `control/scripts/`                         | `scripts/hub/`                    | 2                    |
-| `control/GLOSSARY.md`, `control/README.md` | `docs/hub-control/`               | 2                    |
-| `control/ui/LICENSE`                       | `docs/legal/shadcn-admin-LICENSE` | (in the 236 UI rows) |
+| Source                                     | Destination                                                      | Rows moved           |
+| ------------------------------------------ | ---------------------------------------------------------------- | -------------------- |
+| `control/api/`                             | `apps/api/`                                                      | 207                  |
+| `control/ui/`                              | `apps/web/`                                                      | 236                  |
+| `control/mcp/`                             | `apps/mcp/`                                                      | 12                   |
+| `control/proxy/`                           | `apps/proxy/`                                                    | 8                    |
+| `control/docs/access-flows/`               | `config/access-flows/`                                           | 4                    |
+| `control/docs/`                            | `docs/architecture/`, `docs/runbooks/`, `docs/history/` by topic | 5                    |
+| `control/scripts/`                         | `scripts/hub/`                                                   | 2                    |
+| `control/GLOSSARY.md`, `control/README.md` | retired (superseded)                                             | 2                    |
+| `control/ui/LICENSE`                       | `docs/legal/shadcn-admin-LICENSE`                                | (in the 236 UI rows) |
 
 Ported files keep their Hub-relative structure inside the app that owns them.
 The provider-first module layout is built in Waves 2-5; the snapshot is the
@@ -99,5 +99,5 @@ The Hub checkout is read-only: the tool reads files with
 
 ## Build evidence
 
-See `docs/migration/wave1/build-evidence.md` for the fresh-clone install,
+See `docs/history/wave1/build-evidence.md` for the fresh-clone install,
 check, build and test output outside the Hub checkout.

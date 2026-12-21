@@ -70,7 +70,7 @@ and the reason for code-owned limits are in
 ## Documentation
 
 - [Subdomain onboarding](../onboarding/subdomain.md)
-- [Access-key migration](../migration/access-keys.md)
+- [Access-key migration](../history/access-keys.md)
 - [Retention](../operations/retention.md)
 - [Abuse limits](../operations/abuse-limits.md)
 - [Support flow](../runbooks/support.md)

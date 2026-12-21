@@ -57,8 +57,8 @@ This repository is the target of the Control extraction described in
 `docs/specs/provider-first-saas-rewrite.md` in Hub. The pinned Hub baseline is
 `c73fb6313f0037290c0f4356d7d383545aa036d6`.
 
-- Wave 0 inventories: `docs/migration/wave0/`
-- Wave 1.1 provenance: `docs/migration/wave1/provenance.csv`
+- Wave 0 inventories: `docs/history/wave0/`
+- Wave 1.1 provenance: `docs/history/wave1/provenance.csv`
 - Import and verify the ported snapshot:
 
 ```sh
@@ -73,4 +73,4 @@ The import copies only manifest rows with the `port` disposition. `replace`,
 
 The Ostia product license is not decided yet, so this repository declares no
 LICENSE. Upstream notices for ported material are in `NOTICE`; the open gaps
-are tracked in `docs/migration/wave0/NOTICE-inventory.md`.
+are tracked in `docs/history/wave0/NOTICE-inventory.md`.

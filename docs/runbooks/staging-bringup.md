@@ -469,7 +469,7 @@ curl -fsS -H "x-proxy-status-token: $TOKEN" 'http://127.0.0.1:3308/proxy/status?
 
 For the cutover window, the Hub state key and the Hub Credentials document
 master key must be readable from the secret store. They are operator inputs in
-the [key ledger template](../migration/wave9/key-ledger-template.md); record
+the [key ledger template](../history/wave9/key-ledger-template.md); record
 availability, never the values.
 
 - **Owner:** Maintainer
@@ -798,7 +798,7 @@ plan, contacts, go/no-go, rollback owners) in a private note, and copy the
 ledger template out of the repository:
 
 ```sh
-cp 'docs/migration/wave9/key-ledger-template.md' '<private>/cutover-ledger.md'
+cp 'docs/history/wave9/key-ledger-template.md' '<private>/cutover-ledger.md'
 ```
 
 - **Owner:** Platform (release) as cutover lead
@@ -875,7 +875,7 @@ restored.
 - **Owner:** Product owner + Maintainer + Tester
 - **Evidence:** tester sign-off, per-row revocation evidence naming the issuer
   and time, and the closed ledger. The per-issuer split is in the
-  [access-key migration guide](../migration/access-keys.md).
+  [access-key migration guide](../history/access-keys.md).
 - **Blocks:** H checkpoint 5; I1.
 
 ### H6. Keep rollback ready and the window stable
@@ -906,8 +906,8 @@ bun scripts/cutover/post-cutover.mjs \
 It re-runs the writer probe with `--expect one`, checks collector freshness
 and the ledger evidence, and writes the handoff skeleton. Generate it to a
 private path first; a redacted copy goes to
-`docs/migration/wave9/cutover-report.md` from the
-[template](../migration/wave9/cutover-report-template.md).
+`docs/history/wave9/cutover-report.md` from the
+[template](../history/wave9/cutover-report-template.md).
 
 - **Owner:** Platform (release)
 - **Evidence:** the four check lines (`scheduler-writer`, `collector-running`,
@@ -968,7 +968,7 @@ gh issue view 64 --repo The-Resonance-Team/ostia
 
 The Wave 0.4 inventory records G0: Ostia has no LICENSE or aggregated NOTICE,
 while 10 dependency entries are Apache-2.0 and need notice aggregation
-([inventory](../migration/wave0/04-fixtures-policy-licenses.md)). The root
+([inventory](../history/wave0/04-fixtures-policy-licenses.md)). The root
 `NOTICE` file exists but is not generated from the dependency inventory.
 Decide the license, add the LICENSE and wire the notice pipeline.
 

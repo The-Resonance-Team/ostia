@@ -1,8 +1,7 @@
 # Ostia glossary
 
-Ostia owns this vocabulary from Wave 1. Hub's Control glossary is preserved at
-`docs/hub-control/GLOSSARY.md` for migration reference; where the two differ,
-this file wins for new work.
+Ostia owns this vocabulary from Wave 1. Hub's Control glossary is retired;
+the Hub repository keeps it as history.
 
 ## Product
 
@@ -49,7 +48,7 @@ this file wins for new work.
   - **archive** - kept as reference only, with no runtime role in Ostia.
   - **retire** - dropped with no successor.
 - **Provenance** - the mapping from every moved path back to its manifest row,
-  recorded in `docs/migration/wave1/provenance.csv`.
+  recorded in `docs/history/wave1/provenance.csv`.
 - **Snapshot** - the ported Control source tree inside the Ostia apps before the
   provider-first modules absorb it.
 - **Hub** - the source repository `xirothedev/hub`, read-only during migration.

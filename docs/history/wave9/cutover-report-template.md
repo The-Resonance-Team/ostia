@@ -4,7 +4,7 @@
 > Parent: [#18](https://github.com/The-Resonance-Team/ostia/issues/18).
 > Runbook: [cutover.md](../../runbooks/cutover.md). Ledger: [key-ledger-template.md](./key-ledger-template.md).
 > Owners: Product/maintainer + Platform/release.
-> Status: **template**. Copy it to `docs/migration/wave9/cutover-report.md` at cutover.
+> Status: **template**. Copy it to `docs/history/wave9/cutover-report.md` at cutover.
 
 The handoff report closes Wave 9. It records what was verified after the
 cutover, which upstream effects were reconciled, which grants were revoked,
@@ -23,7 +23,7 @@ human actions and stay PENDING with an owner until someone does them.
      --ledger <completed ledger> \
      --database-url "$DATABASE_URL" \
      --workspace-slug <workspace-slug> \
-     --report-out docs/migration/wave9/cutover-report.md
+     --report-out docs/history/wave9/cutover-report.md
    ```
    The script fills the ledger roll-up, the revoked rows and the live
    scheduler/collector probe. Without `--database-url` it reports PENDING and

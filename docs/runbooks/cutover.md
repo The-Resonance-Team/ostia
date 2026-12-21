@@ -7,7 +7,7 @@
 > [#80](https://github.com/The-Resonance-Team/ostia/issues/80) (post-cutover
 > verification, revocation and handoff report).
 > Owners: Product/maintainer + Platform/release.
-> Ledger: [key-ledger-template.md](../migration/wave9/key-ledger-template.md).
+> Ledger: [key-ledger-template.md](../history/wave9/key-ledger-template.md).
 
 This runbook performs the breaking cutover from Hub Control to Ostia for one
 beta tester with one Personal Workspace. It is "breaking" because no usable Hub
@@ -249,7 +249,7 @@ needed.
 1. For each ledger row of kind gateway key: issue the new Ostia key for the
    mapped Flow and scope, and record the new key id and fingerprint. Issue it
    from the console (API Keys -> Create key) or the Flow issuance endpoint; the
-   [access-key migration guide](../migration/access-keys.md) lists the Flow
+   [access-key migration guide](../history/access-keys.md) lists the Flow
    examples. The secret is shown once and goes to the client's secret store,
    never to the ledger.
 2. Update each script or client with the new endpoint and key, then make one
@@ -378,7 +378,7 @@ Goal: the tester signs off, the old credentials are dead, and the evidence is co
    authorizations and native Provider tokens. Revoke each at its issuer (Hub
    for Hub keys and authorizations, the Provider for native tokens) and record
    the evidence per row; the
-   [access-key migration guide](../migration/access-keys.md) describes the
+   [access-key migration guide](../history/access-keys.md) describes the
    per-issuer split. Hub access and Provider credentials are the maintainer
    inputs above. A revoked key is never restored: if it is needed again,
    reissue it through the normal Flow.
@@ -439,8 +439,8 @@ rollback detail: reconcile both writers' effects before deciding.
   status for the stabilization window; owners are `platform-oncall` and
   `release-owner`.
 - #80 verifies, revokes what is left, and writes the handoff report
-  (`docs/migration/wave9/cutover-report.md`, from
-  [the template](../migration/wave9/cutover-report-template.md)) with the
+  (`docs/history/wave9/cutover-report.md`, from
+  [the template](../history/wave9/cutover-report-template.md)) with the
   tester's sign-off. Re-run the writer and collector probes and build the
   skeleton from the completed ledger with
   `bun scripts/cutover/post-cutover.mjs --ledger <ledger> --database-url "$DATABASE_URL" --report-out <report>`.
