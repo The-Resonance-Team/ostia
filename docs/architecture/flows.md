@@ -1,10 +1,10 @@
 # Control Flow implementation guide
 
-This guide translates the [Flow design](./analytics-center.md) and [Crossplane evaluation](./crossplane-evaluation.md) into implementation contracts. Control owns provider admission, Run history, application credentials and the gateway API. The provider adapter owns each external operation. The first release uses the existing Control API and state service.
+This guide translates the [Flow design](../history/hub-analytics-center.md) and [Crossplane evaluation](https://github.com/xirothedev/hub 'archived Hub research, not ported') into implementation contracts. Control owns provider admission, Run history, application credentials and the gateway API. The provider adapter owns each external operation. The first release uses the existing Control API and state service.
 
 ## Built-in Flow policies
 
-The API loads and validates [catalog.yaml](./access-flows/catalog.yaml) and [policies.yaml](./access-flows/policies.yaml) at startup. Run `bun run check:access-flows` before changing the catalog. API Keys and Services use the compiled definitions from `GET /flows/catalog`. A Flow instance binds its catalog ID and resource or account scope. Each new Run records the deployed policy revision.
+The API loads and validates [catalog.yaml](../../config/access-flows/catalog.yaml) and [policies.yaml](../../config/access-flows/policies.yaml) at startup. Run `bun run check:access-flows` before changing the catalog. API Keys and Services use the compiled definitions from `GET /flows/catalog`. A Flow instance binds its catalog ID and resource or account scope. Each new Run records the deployed policy revision.
 
 The catalog binds enabled access Flows to typed handlers. The YAML supplies the approved scope, paths, R2 permissions, Search endpoints and Flow availability. The backend handlers enforce provider identity, operation scope, measured allowance and credential lifecycle. The `requires` and `onFailure` descriptions document those checks for review. Services lists disabled definitions for products awaiting an executable handler.
 
@@ -30,7 +30,7 @@ Record a Run and an ownership claim for the exact provider account, jurisdiction
 
 Commit only when the bucket, scoped token and durable Control records are confirmed. Register the conditional compensation before dispatching each write. Compensation revokes a Run-owned key before deleting its bucket. A provider outage leaves the Run in **Rollback pending** until the backend confirms both effects are gone. If a bucket contains objects, unfinished uploads or event rules, expose that cleanup blocker and require explicit resolution before deleting data. A compensating write is authorized by the original Run and limited to its recorded effects. [R2 transaction ADR](../../docs/adr/0012-compensate-failed-resource-provisioning.md) · [Temporal saga rollback](https://docs.temporal.io/develop/python/best-practices/error-handling#implement-rollback-logic-with-the-saga-pattern) · [Cloudflare Delete Bucket](https://developers.cloudflare.com/api/r2/buckets/methods/delete/)
 
-If the Control commit response times out, read back the durable commit under the same operation identity before compensating. The current request-level rollback can revoke a key on a failed insert response, even though a transport error can leave the actual commit outcome unknown. [Current key registration](../api/src/access-keys/access-keys.controller.ts#L143)
+If the Control commit response times out, read back the durable commit under the same operation identity before compensating. The current request-level rollback can revoke a key on a failed insert response, even though a transport error can leave the actual commit outcome unknown. [Current key registration](../../apps/api/src/access-keys/access-keys.controller.ts#L143)
 
 Retrieve the committed key's secret with an authenticated, non-cacheable POST that consumes an encrypted, short-lived receipt atomically. Run history stores the key identity and handoff state. If delivery is uncertain or the pickup expires, roll the secret when supported, otherwise revoke and reissue with the recorded scope. Retain the committed bucket and record the credential lineage. A gateway key remains a Control credential, while an R2 direct key retains its Cloudflare account, bucket and jurisdiction scope. [Cloudflare R2 authentication](https://developers.cloudflare.com/r2/api/tokens/) · [Cloudflare Roll Token](https://developers.cloudflare.com/api/accounts/tokens/methods/roll/)
 
@@ -44,7 +44,7 @@ Send a Balanced Direct key as a bearer token to the endpoint shown after issuanc
 
 ## Remote MCP
 
-An OAuth grant is independent of API Keys. After Cloudflare Access sign-in, the client consent screen asks for Read, Write or Full access before selecting eligible services and providers. Full accounts includes future eligible accounts under the same selected provider and service. A manually selected set is tied to stable Control account IDs. The API checks the active grant on each call and applies the existing Router and quota admission. [MCP setup](../mcp/README.md#remote-mcp-with-oauth)
+An OAuth grant is independent of API Keys. After Cloudflare Access sign-in, the client consent screen asks for Read, Write or Full access before selecting eligible services and providers. Full accounts includes future eligible accounts under the same selected provider and service. A manually selected set is tied to stable Control account IDs. The API checks the active grant on each call and applies the existing Router and quota admission. [MCP setup](../../apps/mcp/)
 
 ## Runtime coverage
 

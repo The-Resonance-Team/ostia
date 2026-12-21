@@ -11,7 +11,7 @@ Vercel for compute, Cloudflare for durable state, and a VM for the proxy
 ([ADR 0007](./0007-control-center.md)). The spike compared that split with a
 managed container bundle on cost, background worker limits, DNS/TLS, network
 and operations
-([evidence](../migration/wave1/13-spikes.md#spike-3---hosting-managed-container-bundle-vs-vercelworker)).
+([evidence](../history/wave1/13-spikes.md#spike-3---hosting-managed-container-bundle-vs-vercelworker)).
 
 ## Decision
 

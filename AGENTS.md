@@ -55,7 +55,7 @@ second lockfile or a per-app toolchain pin.
 Ported Control files keep their Hub-relative structure inside the app that owns
 them (`control/api/` -> `apps/api/`, `control/ui/` -> `apps/web/`, and so on).
 Later waves move code into the provider-first module layout. Until then, treat
-`docs/migration/wave0/01-baseline-manifest.md` as the authoritative inventory of
+`docs/history/wave0/01-baseline-manifest.md` as the authoritative inventory of
 each path's disposition, owner and target consumer.
 
 Ported files stay byte-identical to the import transform: the import's
@@ -63,10 +63,12 @@ Ported files stay byte-identical to the import transform: the import's
 Run `bun run format` only on files Ostia owns, or record a new adaptation in
 the import script first.
 
-The Hub Control docs are preserved under `docs/hub-control/` with Hub-internal
-hostnames, addresses and deployment domains redacted (see
-`docs/migration/wave1/README.md`); the Ostia glossary and architecture notes
-supersede them for new work.
+The Hub Control docs now live by topic (`docs/architecture/runtime.md`,
+`docs/architecture/flows.md`, `docs/runbooks/release-readiness.md`,
+`docs/runbooks/quota-policy-review.md`) with Hub-internal hostnames, addresses
+and deployment domains redacted (see `docs/history/wave1/README.md`); the Ostia
+glossary and architecture notes supersede them for new work. Migration history
+lives in `docs/history/`.
 
 ## Agent skills
 

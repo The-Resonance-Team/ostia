@@ -5,9 +5,8 @@ lives in the root [`GLOSSARY.md`](./GLOSSARY.md). A bounded context adds its
 own `GLOSSARY.md` at its package root when its language diverges from the
 shared one; those are created lazily as terms get resolved.
 
-Decisions live in [`docs/adr/`](./docs/adr/README.md). The Hub Control glossary
-preserved at [`docs/hub-control/GLOSSARY.md`](./docs/hub-control/GLOSSARY.md) is
-migration reference only.
+Decisions live in [`docs/adr/`](./docs/adr/README.md). Hub's Control glossary is
+retired and not preserved here.
 
 ## Contexts
 

@@ -1,7 +1,7 @@
 # Legal notices
 
 Ostia has no declared product license yet; see `NOTICE` at the repository root
-and the open question in `docs/migration/wave0/NOTICE-inventory.md`.
+and the open question in `docs/history/wave0/NOTICE-inventory.md`.
 
 | File                     | What it is                                                                                                     |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------- |
