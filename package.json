@@ -28,6 +28,7 @@
     "check:api-scope": "bun scripts/migration/wave1-api-scope.mjs",
     "test": "turbo run test",
     "test:scripts": "bun test scripts",
+    "check:providers": "bun scripts/conformance/matrix.mjs",
     "check:release": "bun scripts/ci/check-deploy-guard.mjs && bun scripts/ci/check-threat-model.mjs",
     "check:observability": "bun scripts/observability/check-config.mjs",
     "lint": "turbo run lint && bun run check:dependencies",
