@@ -28,7 +28,7 @@ export function BetaNotice() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle aria-level={3} className="flex flex-wrap items-center gap-2">
+        <CardTitle className="flex flex-wrap items-center gap-2">
           {BETA_PLAN.name}
           <Badge variant="outline">{BETA_PLAN.price}</Badge>
         </CardTitle>
