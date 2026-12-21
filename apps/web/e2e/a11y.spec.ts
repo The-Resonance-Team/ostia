@@ -48,7 +48,7 @@ function isApiRequest(request: Request) {
   );
 }
 
-async function mockApi(page: Page) {
+async function mockApi(page: Page, options: { stall?: boolean } = {}) {
   const overview = mixed();
   const bodies: Record<string, unknown> = {
     '/providers': overview.providers,
@@ -64,6 +64,8 @@ async function mockApi(page: Page) {
   await page.route(API_ORIGIN + '/**', (route) => {
     const request = route.request();
     if (!isApiRequest(request)) return route.continue();
+    // A request that never answers keeps the page in its loading state.
+    if (options.stall) return new Promise<void>(() => {});
     const headers = {
       'access-control-allow-origin': request.headers()['origin'] ?? '*',
       'access-control-allow-credentials': 'true',
@@ -80,8 +82,8 @@ async function mockApi(page: Page) {
   });
 }
 
-async function expectNoViolations(page: Page, path: string) {
-  await mockApi(page);
+async function expectNoViolations(page: Page, path: string, options: { stall?: boolean } = {}) {
+  await mockApi(page, options);
   await page.goto(path);
   // `next dev` compiles a route on its first request, so allow for that.
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20_000 });
@@ -121,6 +123,20 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+/**
+ * The loading state is only on screen until the API answers, so a timing-based
+ * run catches it by luck. Stalling every request audits it every time.
+ */
+test.describe('a11y (loading)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const path of ROUTES) {
+    test(`${path} has no WCAG A/AA violations while loading`, async ({ page }) => {
+      await expectNoViolations(page, path, { stall: true });
+    });
+  }
+});
 
 /** The narrow layouts swap tables for cards, which the wide pass never renders. */
 test.describe('a11y (phone)', () => {

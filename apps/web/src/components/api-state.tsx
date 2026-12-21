@@ -34,7 +34,7 @@ export function ApiErrorState({
 /** The shared loading state: a few skeleton rows where content will appear. */
 export function ApiLoadingState({ rows = 3, label }: { rows?: number; label?: string }) {
   return (
-    <div className="space-y-3" aria-busy="true" aria-label={label ?? 'Loading'}>
+    <div role="status" className="space-y-3" aria-busy="true" aria-label={label ?? 'Loading'}>
       {Array.from({ length: rows }, (_, index) => (
         <Skeleton key={index} className="h-10 w-full" />
       ))}
