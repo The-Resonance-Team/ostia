@@ -290,8 +290,8 @@ needed.
    scheduler once as a contention check: it must exit without writing. The Hub
    collector stays stopped. The same probe is automated:
    `bun scripts/cutover/preflight.mjs --database-url "$DATABASE_URL" --expect one`.
-   The lock in the product is **PENDING (product)** because the worker is a
-   stub.
+   The lock is implemented (`apps/worker/src/scheduler-lock.ts`) but
+   **PENDING (product)** until a scheduler loop calls it.
 
 ### Checkpoint 3
 
