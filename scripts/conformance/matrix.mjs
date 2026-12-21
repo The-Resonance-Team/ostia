@@ -9,6 +9,9 @@
  *   module    every spec under the Provider's module (routing, eligibility, ...)
  *   live      always "unverified": only a real Account can prove it
  *
+ * Cross-Provider orchestration is a second table (the Router, gateway grants
+ * and Flow policy specs) because it belongs to no single Provider.
+ *
  * A Provider with no spec is "unverified", never green. The exit code is 1
  * only when a spec that exists fails, so the matrix is honest about gaps and
  * strict about regressions.
@@ -80,6 +83,17 @@ export function render(rows) {
   return lines.join('\n');
 }
 
+/** Orchestration evidence that spans Providers: routing, failover, grants. */
+export const ORCHESTRATION = [
+  ['router (headroom, pins, fallback on quota failure)', 'src/routing'],
+  ['gateway grants (one Provider, service, operation)', 'src/modules/gateway-operations.spec.ts'],
+  ['flow policy and catalog', 'src/flows'],
+];
+
+export function renderOrchestration(rows) {
+  return rows.map((r) => `${r.name.padEnd(54)}${r.status} ${r.pass}/${r.pass + r.fail}`).join('\n');
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const only = args.includes('--provider') ? args[args.indexOf('--provider') + 1] : null;
@@ -95,9 +109,26 @@ async function main() {
     module: cell(specsUnder(join(API, 'src/modules', provider)), runBun),
     live: { status: 'unverified' },
   }));
-  if (args.includes('--json')) console.log(JSON.stringify(rows, null, 2));
-  else console.log(render(rows));
-  const failed = rows.some((r) => r.contract.status === 'fail' || r.module.status === 'fail');
+  const orchestration = only
+    ? []
+    : ORCHESTRATION.map(([name, path]) => {
+        const target = join(API, path);
+        const files = path.endsWith('.spec.ts')
+          ? existsSync(target)
+            ? [target]
+            : []
+          : specsUnder(target);
+        return { name, ...cell(files, runBun) };
+      });
+  if (args.includes('--json'))
+    console.log(JSON.stringify({ providers: rows, orchestration }, null, 2));
+  else
+    console.log(
+      render(rows) + (orchestration.length ? '\n\n' + renderOrchestration(orchestration) : ''),
+    );
+  const failed =
+    rows.some((r) => r.contract.status === 'fail' || r.module.status === 'fail') ||
+    orchestration.some((o) => o.status === 'fail');
   const gaps = rows.filter((r) => r.contract.status === 'unverified').map((r) => r.provider);
   if (gaps.length) console.error(`\nNo contract spec (unverified): ${gaps.join(', ')}`);
   console.error('Live column is unverified for every Provider: it needs a real Account.');
