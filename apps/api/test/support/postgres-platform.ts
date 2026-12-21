@@ -48,7 +48,7 @@ export async function createTestDatabase(baseUrl: string): Promise<TestDatabase>
     url: url.toString(),
     sql,
     async applyMigrations(): Promise<void> {
-      const directory = join(REPO_ROOT, 'db/migrations');
+      const directory = join(REPO_ROOT, 'packages/db/migrations');
       for (const file of readdirSync(directory)
         .filter((entry) => entry.endsWith('.sql'))
         .sort()) {
@@ -56,7 +56,7 @@ export async function createTestDatabase(baseUrl: string): Promise<TestDatabase>
       }
     },
     async seed(file: string): Promise<void> {
-      await sql.unsafe(readFileSync(join(REPO_ROOT, 'db/seeds', file), 'utf8'));
+      await sql.unsafe(readFileSync(join(REPO_ROOT, 'packages/db/seeds', file), 'utf8'));
     },
     async withWorkspace<T>(
       workspaceId: string,

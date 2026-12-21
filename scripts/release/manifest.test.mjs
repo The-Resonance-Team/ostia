@@ -39,9 +39,9 @@ function fixtureRoot({ policyRevision = 2, contract = 'export const a = 1;\n' } 
     'config/access-flows/policies.yaml',
     'schemaVersion: 1\npolicyRevision: ' + policyRevision + '\n',
   );
-  write('db/migrations/0001_a.sql', 'select 1;\n');
-  write('db/migrations/0002_b.sql', 'select 2;\n');
-  write('db/migrations/contract/0001_c.sql', 'select 3;\n');
+  write('packages/db/migrations/0001_a.sql', 'select 1;\n');
+  write('packages/db/migrations/0002_b.sql', 'select 2;\n');
+  write('packages/db/migrations/contract/0001_c.sql', 'select 3;\n');
   return root;
 }
 

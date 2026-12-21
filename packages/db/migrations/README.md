@@ -1,4 +1,4 @@
-# db/migrations
+# packages/db/migrations
 
 SQL migrations applied by the migration job (`apps/worker/src/migrate-cli.ts`)
 before a release starts.

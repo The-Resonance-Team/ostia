@@ -1,6 +1,6 @@
-# db
+# @ostia/db
 
-Database migrations and import tooling for the hosted state.
+PostgreSQL migrations and seeds for the managed SaaS.
 
 Wave 1.1 does not port the Hub D1 migrations: the Wave 0.1 manifest marks every
 `control/state/migrations/*` and the state test harness as `archive`, and

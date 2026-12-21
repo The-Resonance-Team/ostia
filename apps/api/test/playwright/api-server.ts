@@ -58,7 +58,7 @@ await admin.unsafe('CREATE DATABASE "' + DATABASE_NAME + '"');
 await admin.close();
 
 const setup = new SQL(databaseUrl.toString());
-const migrations = join(REPO_ROOT, 'db/migrations');
+const migrations = join(REPO_ROOT, 'packages/db/migrations');
 for (const file of readdirSync(migrations)
   .filter((entry) => entry.endsWith('.sql'))
   .sort()) {

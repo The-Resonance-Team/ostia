@@ -94,7 +94,10 @@ export function readSchemaVersions(root = '.') {
       .sort();
     return files.length ? files[files.length - 1].slice(0, 4) : null;
   };
-  return { expand: latest('db/migrations'), contract: latest('db/migrations/contract') };
+  return {
+    expand: latest('packages/db/migrations'),
+    contract: latest('packages/db/migrations/contract'),
+  };
 }
 
 /** Every resolved third-party package in the lockfile, sorted by name. */

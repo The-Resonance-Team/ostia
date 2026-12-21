@@ -6,7 +6,7 @@ import { postgresMigrationClient } from './postgres-client';
  * The migration job the deploy pipeline runs before a new release starts.
  *
  * DATABASE_URL is the hosted PostgreSQL database for the target environment;
- * MIGRATIONS_DIR defaults to the repository's db/migrations directory.
+ * MIGRATIONS_DIR defaults to the repository's packages/db/migrations directory.
  */
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {

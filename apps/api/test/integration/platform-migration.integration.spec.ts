@@ -18,7 +18,10 @@ const WORKSPACE_A = '11111111-1111-4111-8111-111111111111';
 const WORKSPACE_B = '22222222-2222-4222-8222-222222222222';
 const ACTOR: AuditActor = { kind: 'operator_user', id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' };
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
-const CONTRACT = join(REPO_ROOT, 'db/migrations/contract/0005_contract_audit_event_key.sql');
+const CONTRACT = join(
+  REPO_ROOT,
+  'packages/db/migrations/contract/0005_contract_audit_event_key.sql',
+);
 
 describe.skipIf(!url)('Expand/contract migration against PostgreSQL', () => {
   let db: TestDatabase;

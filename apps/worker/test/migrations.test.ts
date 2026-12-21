@@ -36,9 +36,9 @@ function migrationsDir(files: Record<string, string>): string {
 }
 
 describe('defaultMigrationsDirectory', () => {
-  test('resolves the repository db/migrations, not a cwd-relative path', () => {
+  test('resolves the repository packages/db/migrations, not a cwd-relative path', () => {
     const directory = defaultMigrationsDirectory();
-    expect(directory).toBe(join(import.meta.dir, '../../../db/migrations'));
+    expect(directory).toBe(join(import.meta.dir, '../../../packages/db/migrations'));
     expect(existsSync(directory)).toBe(true);
   });
 });
