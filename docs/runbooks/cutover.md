@@ -88,14 +88,9 @@ once, and the highest-numbered one that applies governs the decision.
 
 ## Preconditions
 
-- The Wave 7 rehearsal was reviewed: [rehearsal report](../migration/wave7/rehearsal-report.md).
-- The staging rehearsal passed, or its unmeasured items are accepted by the
-  product owner: **PENDING (staging)**, see
-  [Wave 7.3 staging rehearsal](../migration/wave7/03-rehearsal.md#staging-rehearsal-pending).
 - The candidate SHA passed staging and its evidence is fresh
   ([staging runbook](./staging.md)).
-- Secret-store access for the window: Hub state key, Hub Credentials master
-  key, the snapshot export key (`OSTIA_EXPORT_KEY`) and the Ostia KMS keyring
+- Secret-store access for the window: the Ostia KMS keyring
   with its active key: **PENDING (maintainer)**.
 - Hub access for the window: the host and database login that disables the
   collector cron entries and reads `collector_runs`, and the Hub admin
@@ -196,6 +191,10 @@ the decision table.
 
 ## Step 2 - Final snapshot, import, reconcile, reconnect
 
+> **Retired in part.** The Hub held no state, so the export, import and
+> reconciliation steps below no longer apply. This runbook is rewritten as a
+> fresh launch in the docs restructure; until then read steps 3 to 8 as void.
+
 Goal: Ostia holds the tester's state, verified and idempotent, while Hub keeps
 serving. Do not put Hub into maintenance mode and do not freeze the whole
 system.
@@ -209,40 +208,19 @@ system.
    the single-writer handoff; it is not itself a rollback point, but a W1
    rollback re-enables the collector. Background work pauses until the
    scheduler handoff in step 3; user writes are not frozen.
-3. Export the final snapshot with the Wave 7.1 exporter exactly as in the
-   [staging rehearsal](../migration/wave7/03-rehearsal.md#staging-rehearsal-pending).
-   Record the snapshot ID, the manifest totals checksum and the snapshot
-   checksum in the cutover record. Store the snapshot in the secret-managed
-   bucket, never in the repository.
-4. Import into the target Workspace, then import the same snapshot again
-   (same commands as the [staging rehearsal](../migration/wave7/03-rehearsal.md#staging-rehearsal-pending)).
-   The second run must answer `already-completed` and change no row.
-5. Reconcile: fingerprint every table in the target schema (count plus
-   row-text checksum, tenant scoped, the method in the
-   [rehearsal report](../migration/wave7/rehearsal-report.md#reconciliation))
-   after the first import, after the second and after the restore.
-   Compare the ledger dispositions with the manifest record count. Zero
-   unexplained differences.
-6. Review queue and quarantine: export both with their reasons, resolve each
-   item or defer it with an owner. Quarantine must be empty or explained.
-7. Reconnect the Accounts the import flagged (`credential-unverifiable`,
-   `mcp-authorization-needs-consent`, legacy `default` Account reviews), with
-   the tester where a consent or sign-in is required. A deferred item keeps an
-   owner in the ledger.
-8. Key-transfer check: every sealed Credential opens under the target keyring;
-   the audit trail records the source and target key versions; every reconnect
-   names a digest, never a secret. A source key that becomes unavailable after
-   the window degrades to reconnect: safe, but each Account must reconnect.
-9. Restore drill: restore the snapshot into a fresh instance (or the managed
+3. Retired: the Hub held no state, so there is no snapshot export, import,
+   reconciliation, review queue or key transfer to run. Continue with the
+   restore drill below.
+4. Restore drill: restore the snapshot into a fresh instance (or the managed
    PITR point matching the snapshot), verify the same fingerprints and record
    the RTO:
    **PENDING (staging)** for managed PITR, local drill already measured. The
    local drill is automated by `--verify-restore` in the
    [pre-flight](#pre-flight-before-step-1).
-10. Delta: if records were created in Hub after the snapshot, reconcile the
-    delta or import a supplementary snapshot per the manifest, and record both
-    snapshot IDs. **PENDING (script)** for an automated delta check; until
-    it exists, reconcile manually. Owner: Platform/release.
+5. Delta: if records were created in Hub after the snapshot, reconcile the
+   delta or import a supplementary snapshot per the manifest, and record both
+   snapshot IDs. **PENDING (script)** for an automated delta check; until
+   it exists, reconcile manually. Owner: Platform/release.
 
 ### Checkpoint 2
 
@@ -313,8 +291,7 @@ needed.
    collector stays stopped. The same probe is automated:
    `bun scripts/cutover/preflight.mjs --database-url "$DATABASE_URL" --expect one`.
    The lock in the product is **PENDING (product)** because the worker is a
-   stub; the Wave 7 rehearsal validated the mechanism only
-   ([report](../migration/wave7/rehearsal-report.md)).
+   stub.
 
 ### Checkpoint 3
 
