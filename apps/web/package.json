@@ -61,6 +61,7 @@
   },
   "devDependencies": {
     "@antithesishq/bombadil": "^0.8.1",
+    "@axe-core/playwright": "^4.14.1",
     "@faker-js/faker": "^10.5.0",
     "@ostia/tsconfig": "workspace:*",
     "@playwright/test": "^1.66.0",

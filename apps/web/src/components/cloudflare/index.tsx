@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Provider as ProviderEntry, QuotaReport } from '@/lib/control-api';
 import { ApiErrorState, ApiLoadingState } from '@/components/api-state';
-import { ControlHeader } from '@/components/control-page';
+import { ControlHeader, PageHeading } from '@/components/control-page';
 import { Main } from '@/components/layout/main';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useApiResource } from '@/hooks/use-api-resource';
@@ -62,6 +62,10 @@ export function CloudflareWorkspace({ initialTab = 'accounts' }: { initialTab?: 
         ]}
       />
       <Main className="space-y-6">
+        <PageHeading
+          title="Cloudflare"
+          description="Accounts, API tokens, Services and Products."
+        />
         {resource.status === 'loading' && (
           <ApiLoadingState rows={4} label="Loading Cloudflare workspace" />
         )}
