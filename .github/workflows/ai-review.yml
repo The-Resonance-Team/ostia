@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   review:
-    uses: The-Resonance-Team/.github/.github/workflows/ai-review.yml@6afba3f6b37e555dd6a7e95242242fb4cf4b278e # v1
+    uses: The-Resonance-Team/.github/.github/workflows/ai-review.yml@4f2403a2c8c6bfe21623a8cae866fc4749ee8a8a # v1
     with:
       pr-number: ${{ inputs.pr }}
     secrets:
