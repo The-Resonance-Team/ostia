@@ -1,0 +1,26 @@
+# ai-review - OpenCode PR review through the shared workflow.
+name: AI review
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, reopened]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR number
+        required: true
+
+permissions:
+  # The shared patch job declares contents: write even when patch is off.
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  review:
+    uses: The-Resonance-Team/.github/.github/workflows/ai-review.yml@7257258b8c28a9ffa7c18a0dbed49aeb0eea4863 # v1
+    with:
+      pr-number: ${{ inputs.pr }}
+    secrets: inherit
