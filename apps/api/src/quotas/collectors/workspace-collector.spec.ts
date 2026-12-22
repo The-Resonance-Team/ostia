@@ -47,11 +47,12 @@ describe('collectorFailure', () => {
 });
 
 describe('collector composition', () => {
-  test('the first slice is exactly Context7, Firecrawl Search and Resend', () => {
+  test('the first slice is Context7, Firecrawl Search, Resend and Upstash Redis', () => {
     expect(COLLECTED_PAIRS.map(([provider, capability]) => `${provider}:${capability}`)).toEqual([
       'context7:ai',
       'firecrawl:search',
       'resend:notifications',
+      'upstash:cache',
     ]);
   });
 
@@ -61,6 +62,7 @@ describe('collector composition', () => {
       ['context7', 'context7ApiKey'],
       ['firecrawl', 'firecrawlApiKey'],
       ['resend', 'resendApiKey'],
+      ['upstash', 'upstashEmail', 'upstashApiKey'],
     ]);
   });
 

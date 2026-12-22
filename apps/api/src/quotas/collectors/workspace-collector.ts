@@ -13,6 +13,8 @@ import {
 
 /** How long a collector run stays on record; the report reads only the recent ones. */
 export const COLLECTOR_RUN_RETENTION_DAYS = 14;
+/** How long a superseded Provider quota snapshot is kept as history. */
+export const QUOTA_SNAPSHOT_RETENTION_DAYS = 90;
 
 /** The actor a failed Credential read is audited under. */
 const COLLECTOR_ACTOR: AuditActor = { kind: 'system', id: 'quota-collector' };
@@ -166,14 +168,38 @@ export class WorkspaceCollector {
     });
   }
 
-  /** Drops runs older than the retention window so the table stays bounded. */
+  /** Drops history past its retention window so neither table grows without bound. */
   private async prune(workspaceId: string): Promise<void> {
-    const before = new Date(this.now() - COLLECTOR_RUN_RETENTION_DAYS * 86_400_000).toISOString();
+    const now = this.now();
+    const runsBefore = new Date(now - COLLECTOR_RUN_RETENTION_DAYS * 86_400_000).toISOString();
+    const snapshotsBefore = new Date(
+      now - QUOTA_SNAPSHOT_RETENTION_DAYS * 86_400_000,
+    ).toISOString();
     await this.deps.db.withWorkspace(workspaceId, async (db) => {
       await db.query('DELETE FROM collector_runs WHERE workspace_id = $1 AND started_at < $2', [
         workspaceId,
-        before,
+        runsBefore,
       ]);
+      // Only superseded evidence goes: the newest snapshot of each scope, metric
+      // and window stays however old it is, so the report shows "stale" rather
+      // than "unknown". A snapshot a counter, ledger entry or admission decision
+      // points at stays too: those rows hold a foreign key to it.
+      await db.query(
+        `DELETE FROM quota_snapshots s
+          WHERE s.workspace_id = $1
+            AND s.observed_at < $2
+            AND EXISTS (
+              SELECT 1 FROM quota_snapshots newer
+               WHERE newer.workspace_id = s.workspace_id
+                 AND newer.scope = s.scope
+                 AND newer.metric = s.metric
+                 AND newer.window_key = s.window_key
+                 AND newer.observed_at > s.observed_at)
+            AND NOT EXISTS (SELECT 1 FROM quota_counters c WHERE c.last_snapshot_id = s.id)
+            AND NOT EXISTS (SELECT 1 FROM quota_ledger l WHERE l.snapshot_id = s.id)
+            AND NOT EXISTS (SELECT 1 FROM quota_admissions a WHERE a.snapshot_id = s.id)`,
+        [workspaceId, snapshotsBefore],
+      );
     });
   }
 }

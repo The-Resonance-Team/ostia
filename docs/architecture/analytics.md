@@ -106,17 +106,24 @@ without `DATABASE_URL` is a boot error.
   library. An answer that does not verify the free allowance is a failed run,
   not a measurement: the scope keeps its last evidence until it expires and then
   shows stale. Runs older than 14 days are deleted.
-- **First slice:** Context7 requests, Resend email and Firecrawl Search credits
-  (`COLLECTED_PAIRS` in `workspace-collector.module.ts`). Another measured
-  Provider joins by adding its pair there.
+- **Snapshots keep 90 days of history.** After each collection a snapshot older
+  than 90 days is deleted only when a newer one exists for the same scope,
+  metric and window, so the newest evidence of every window stays however old
+  it is and the report shows stale rather than unknown. A snapshot that a
+  counter, a ledger entry or an admission decision points at also stays: those
+  rows hold a foreign key to it.
+- **First slice:** Context7 requests, Resend email, Firecrawl Search credits
+  and Upstash Redis bandwidth (`COLLECTED_PAIRS` in
+  `workspace-collector.module.ts`). Another measured Provider joins by adding
+  its pair there. Upstash stores one email and key for the whole Account, so
+  its Credential is read from the shared scope.
 
 The ported single-operator `QuotaSampler` is a different thing: it samples into
 a local SQLite file and does not start when hosted state is configured.
 
-Still open: quota snapshots are kept without a retention window (about 600 rows
-a day for one Workspace measuring all three Providers), Workspaces are measured
-one after another, and the measurements have never run against a real Provider
-Account, which is the `live` column of the conformance matrix.
+Still open: Workspaces are measured one after another, and the measurements
+have never run against a real Provider Account, which is the `live` column of
+the conformance matrix.
 
 ## Export and redaction
 

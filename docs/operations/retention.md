@@ -42,13 +42,15 @@ metadata, never values.
 
 ## Other data
 
-| Data                                          | Retention                                            |
-| --------------------------------------------- | ---------------------------------------------------- |
-| Audit events and outbox                       | Life of the Workspace; deleted with it               |
-| Quota snapshots, counters, admissions, ledger | Life of the Workspace; ledger is append-only         |
-| Abuse limit counters                          | Pruned by the purge 7 days after their window starts |
-| Identity sessions, handoff codes, sessions    | TTL in the row (minutes to 12 hours)                 |
-| Beta invites                                  | Kept as admission history; revocable until accepted  |
+| Data                                       | Retention                                            |
+| ------------------------------------------ | ---------------------------------------------------- |
+| Audit events and outbox                    | Life of the Workspace; deleted with it               |
+| Quota counters, admissions, ledger         | Life of the Workspace; ledger is append-only         |
+| Quota snapshots                            | Superseded ones pruned after 90 days; newest kept    |
+| Collector runs                             | Pruned after 14 days                                 |
+| Abuse limit counters                       | Pruned by the purge 7 days after their window starts |
+| Identity sessions, handoff codes, sessions | TTL in the row (minutes to 12 hours)                 |
+| Beta invites                               | Kept as admission history; revocable until accepted  |
 
 The repository is public: no real customer data, secret or hostname belongs in
 it. Tests use fake fixtures only.

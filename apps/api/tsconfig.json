@@ -454,6 +454,7 @@
     "test/integration/mcp-grant-enforcement.integration.spec.ts",
     "test/integration/platform-workspaces.integration.spec.ts",
     "test/integration/workspace-collector-boot.integration.spec.ts",
+    "test/integration/workspace-collector-upstash.integration.spec.ts",
     "test/integration/workspace-collector.integration.spec.ts",
     "test/integration/writer-lock.integration.spec.ts",
     "test/integration/provider-directory.integration.spec.ts",

@@ -13,6 +13,7 @@ import { CollectorRegistry } from '../../src/quotas/collectors/collector-registr
 import { collectedCollectors } from '../../src/quotas/collectors/workspace-collector.module';
 import {
   COLLECTOR_RUN_RETENTION_DAYS,
+  QUOTA_SNAPSHOT_RETENTION_DAYS,
   WorkspaceCollector,
 } from '../../src/quotas/collectors/workspace-collector';
 import { createTestDatabase, type TestDatabase } from '../support/postgres-platform';
@@ -294,6 +295,91 @@ describe.skipIf(!url)('Workspace quota collector against PostgreSQL', () => {
     const after = await runs(BETA);
     expect(after.some((r) => r.account === 'ancient')).toBe(false);
     expect(after.length).toBeGreaterThan(0);
+  });
+
+  describe('snapshot retention', () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const stale = QUOTA_SNAPSHOT_RETENTION_DAYS + 10;
+
+    /** One stored snapshot, written directly so its age is chosen, not measured. */
+    const seed = (workspaceId: string, scope: string, revision: string, age: number) =>
+      db.withWorkspace(workspaceId, async (sql) => {
+        const id = randomUUID();
+        await sql.unsafe(
+          `INSERT INTO quota_snapshots
+             (id, workspace_id, scope, metric, window_key, window_spec, unit, capacity, used,
+              observed_at, expires_at, source, revision)
+           VALUES ($1, $2, $3, 'emails', 'lifetime', '{"kind":"lifetime"}'::jsonb, 'count', 100, 10,
+                   $4, $5, 'test', $6)`,
+          [id, workspaceId, scope, daysAgo(age), daysAgo(age - 1), revision],
+        );
+        return id;
+      });
+    const revisions = (workspaceId: string, scope: string) =>
+      db.withWorkspace(workspaceId, async (sql) =>
+        (
+          await sql.unsafe<{ revision: string }>(
+            'SELECT revision FROM quota_snapshots WHERE workspace_id = $1 AND scope = $2 ORDER BY revision',
+            [workspaceId, scope],
+          )
+        ).map((row) => row.revision),
+      );
+
+    test('superseded evidence past the window goes; the newest of each window stays', async () => {
+      answers.set('https://api.resend.com/usage', () => resendUsage());
+      await seed(BETA, 'ret:superseded', 'a', stale);
+      await seed(BETA, 'ret:superseded', 'b', stale - 5);
+      await seed(BETA, 'ret:superseded', 'c', 1);
+      await seed(BETA, 'ret:only-one', 'd', stale);
+      await seed(BETA, 'ret:recent-pair', 'e', 20);
+      await seed(BETA, 'ret:recent-pair', 'f', 1);
+
+      await collector.collect(BETA);
+
+      expect(await revisions(BETA, 'ret:superseded')).toEqual(['c']);
+      // Nothing newer exists, so the report keeps showing it as stale, not unknown.
+      expect(await revisions(BETA, 'ret:only-one')).toEqual(['d']);
+      // Inside the window the history stays.
+      expect(await revisions(BETA, 'ret:recent-pair')).toEqual(['e', 'f']);
+    });
+
+    test('evidence a counter, ledger entry or admission points at is never deleted', async () => {
+      answers.set('https://api.resend.com/usage', () => resendUsage());
+      const pinnedByCounter = await seed(BETA, 'ret:pinned', 'old-counter', stale);
+      const pinnedByAdmission = await seed(BETA, 'ret:pinned', 'old-admission', stale);
+      await seed(BETA, 'ret:pinned', 'old-free', stale);
+      await seed(BETA, 'ret:pinned', 'new', 1);
+      await db.withWorkspace(BETA, async (sql) => {
+        await sql.unsafe(
+          `INSERT INTO quota_counters
+             (id, workspace_id, scope, metric, window_key, unit, capacity, last_snapshot_id)
+           VALUES ($1, $2, 'ret:pinned', 'emails', 'lifetime', 'count', 100, $3)`,
+          [randomUUID(), BETA, pinnedByCounter],
+        );
+        await sql.unsafe(
+          `INSERT INTO quota_admissions
+             (id, workspace_id, attempt_id, scope, metric, window_key, unit, requested, allowed,
+              reason, snapshot_id)
+           VALUES ($1, $2, $3, 'ret:pinned', 'emails', 'lifetime', 'count', 1, true, 'admitted', $4)`,
+          [randomUUID(), BETA, `attempt-${randomUUID()}`, pinnedByAdmission],
+        );
+      });
+
+      // A foreign key violation here would abort the whole prune and fail the run.
+      await collector.collect(BETA);
+
+      expect(await revisions(BETA, 'ret:pinned')).toEqual(['new', 'old-admission', 'old-counter']);
+    });
+
+    test("one Workspace's collection never prunes another Workspace's history", async () => {
+      answers.set('https://api.resend.com/usage', () => resendUsage());
+      await seed(ALPHA, 'ret:alpha', 'old', stale);
+      await seed(ALPHA, 'ret:alpha', 'new', 1);
+
+      await collector.collect(BETA);
+
+      expect(await revisions(ALPHA, 'ret:alpha')).toEqual(['new', 'old']);
+    });
   });
 
   describe('the scheduler', () => {
