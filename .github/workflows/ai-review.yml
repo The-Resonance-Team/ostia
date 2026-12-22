@@ -16,10 +16,11 @@ permissions:
   contents: read
   pull-requests: write
   issues: write
+  id-token: write # Infisical OIDC fallback for the model key
 
 jobs:
   review:
-    uses: The-Resonance-Team/.github/.github/workflows/ai-review.yml@4baf0c40e3c5df8e356a5245dc5743ba390140e5 # v1
+    uses: The-Resonance-Team/.github/.github/workflows/ai-review.yml@6afba3f6b37e555dd6a7e95242242fb4cf4b278e # v1
     with:
       pr-number: ${{ inputs.pr }}
     secrets:
