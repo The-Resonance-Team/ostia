@@ -13,14 +13,16 @@ on:
         required: true
 
 permissions:
-  # The shared patch job declares contents: write even when patch is off.
-  contents: write
+  contents: read
   pull-requests: write
   issues: write
 
 jobs:
   review:
-    uses: The-Resonance-Team/.github/.github/workflows/ai-review.yml@7257258b8c28a9ffa7c18a0dbed49aeb0eea4863 # v1
+    uses: The-Resonance-Team/.github/.github/workflows/ai-review.yml@4baf0c40e3c5df8e356a5245dc5743ba390140e5 # v1
     with:
       pr-number: ${{ inputs.pr }}
-    secrets: inherit
+    secrets:
+      OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+      OPENCODE_API_KEY_2: ${{ secrets.OPENCODE_API_KEY_2 }}
+      OPENCODE_API_KEY_3: ${{ secrets.OPENCODE_API_KEY_3 }}
