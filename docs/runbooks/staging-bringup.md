@@ -83,24 +83,24 @@ Wave 7 and Wave 8), the "Map item" cell lists every mention it absorbs, so no
 item is dropped and none is counted twice. Wave-gate entries that bundle
 several workstreams are split into the rows they name.
 
-| ID  | Map PENDING item (every source mention)                                                                                                                                      | Handled by              | Owner                             | Evidence                                         | Unblocks                           |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | --------------------------------- | ------------------------------------------------ | ---------------------------------- |
-| M1  | Staging bring-up: domain, DNS, identity provider, wildcard TLS, managed PostgreSQL with PITR (Not yet specified #1; Wave 1 gate; Wave 7 #1 and #6; Wave 8 gate staging part) | B1-B5, C1-C2, E1-E4, G2 | Platform (release) + Maintainer   | Phase B-E evidence files; G2 verdict             | Cutover steps 1 and 4; Wave 8 gate |
-| M2  | Managed point-in-time restore drill with RTO/RPO (Wave 7 #2; Wave 8 gate production drill)                                                                                   | G1                      | Platform (release)                | Dated drill record with RTO and RPO              | H preconditions; Wave 8 gate       |
-| M3  | Real source keys, snapshot export key and Ostia KMS keyring (Wave 7 #3)                                                                                                      | D1-D3                   | Maintainer                        | Ledger operator-input rows with availability     | G4; H step 2                       |
-| M4  | Scheduler single-writer lock in the product (Wave 7 #4; Not yet specified #3, scheduler half; Wave 9.3, scheduler-lock part)                                                 | F1                      | Platform (worker)                 | Preflight scheduler-writer PASS; contention log  | H step 3.7; smoke check 9; I1      |
-| M5  | Native revocations and key reissue at cutover (Wave 7 #5; Not yet specified #3, key-reissue half)                                                                            | H3, H5                  | Maintainer + Platform (release)   | Ledger rows revoked at each issuer with evidence | H checkpoint 5; I1                 |
-| M6  | Production-scale measurement (Wave 7 #7)                                                                                                                                     | G6                      | Platform (release)                | Staging durations table                          | I8; H                              |
-| M7  | Cutover day execution: staging rehearsal, credentials, tester sign-off (Wave 9.3, cutover-day part)                                                                          | G4, H1-H6               | Product owner + Platform + Tester | Wave 7 staging report; checkpoints 1-5; sign-off | Wave 9 gate (#18); Wave 10         |
-| M8  | Invite or self-signup for beta, and abuse limits (Not yet specified #2)                                                                                                      | E5, I9                  | Product owner                     | Admission decision; abuse-policy revision        | Beta opening; Wave 10              |
-| M9  | SLO and cost targets after the spike results (Not yet specified #4)                                                                                                          | I8                      | Product owner + Platform          | Updated SLO/cost decision                        | Wave 10 planning                   |
-| M10 | Oracle Cloud scope of the 8 drift paths from Wave 0.1 (Not yet specified #5)                                                                                                 | I10                     | Platform (API/data)               | Provenance mapping update                        | Release completeness               |
-| M11 | Where Control state's D1 migrations live through Wave 7 (Not yet specified #6)                                                                                               | I11                     | Platform (API/data)               | Recorded decision in the map or an ADR           | Release completeness               |
-| M12 | Ownership of MCP remote OAuth and the TCP proxy (Not yet specified #7)                                                                                                       | I12                     | Product owner                     | CODEOWNERS or ownership note                     | Long-term operations               |
-| M13 | Where the access-flows policy runtime lives in the new repository (Not yet specified #8)                                                                                     | I13                     | Platform (API/data)               | ADR or architecture note                         | Policy maintenance                 |
-| M14 | Finalize uncommitted Oracle Cloud infrastructure edits before pinning the release SHA (Not yet specified #9)                                                                 | I14                     | Platform + Maintainer             | Clean Hub checkout at the pinned SHA             | Release SHA pinning                |
-| M15 | OCI tenancy: reuse Hub's MySQL/Vault/ONS/tunnel or separate (Not yet specified #10)                                                                                          | I15                     | Platform + Maintainer             | ADR decision                                     | Production data plane              |
-| M16 | Redirect handling at the Hub baseline: adapters follow redirects instead of `redirect: error` (Not yet specified #11)                                                        | I16                     | Platform (API/data)               | Ported adapter tests                             | Provider correctness               |
+| ID  | Map PENDING item (every source mention)                                                                                                                                      | Handled by              | Owner                             | Evidence                                        | Unblocks                           |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | --------------------------------- | ----------------------------------------------- | ---------------------------------- |
+| M1  | Staging bring-up: domain, DNS, identity provider, wildcard TLS, managed PostgreSQL with PITR (Not yet specified #1; Wave 1 gate; Wave 7 #1 and #6; Wave 8 gate staging part) | B1-B5, C1-C2, E1-E4, G2 | Platform (release) + Maintainer   | Phase B-E evidence files; G2 verdict            | Cutover steps 1 and 4; Wave 8 gate |
+| M2  | Managed point-in-time restore drill with RTO/RPO (Wave 7 #2; Wave 8 gate production drill)                                                                                   | G1                      | Platform (release)                | Dated drill record with RTO and RPO             | H preconditions; Wave 8 gate       |
+| M3  | Ostia KMS keyring (Wave 7 #3)                                                                                                                                                | D2-D3                   | Maintainer                        | Key version names in the environment            | H step 2                           |
+| M4  | Scheduler single-writer lock in the product (Wave 7 #4; Not yet specified #3, scheduler half; Wave 9.3, scheduler-lock part)                                                 | F1                      | Platform (worker)                 | Preflight scheduler-writer PASS; contention log | H step 3.7; smoke check 9; I1      |
+| M5  | Provider-native token issuance at launch (Not yet specified #3)                                                                                                              | H3                      | Maintainer + Platform (release)   | Token issued through the Provider Flow          | H checkpoint 5; I1                 |
+| M6  | Retired: no production-scale import to measure                                                                                                                               | -                       | -                                 | -                                               | -                                  |
+| M7  | Launch day execution: credentials, tester sign-off (Wave 9.3, launch part)                                                                                                   | H1-H6                   | Product owner + Platform + Tester | Checkpoints 1-5; sign-off                       | Wave 9 gate (#18); Wave 10         |
+| M8  | Invite or self-signup for beta, and abuse limits (Not yet specified #2)                                                                                                      | E5, I9                  | Product owner                     | Admission decision; abuse-policy revision       | Beta opening; Wave 10              |
+| M9  | SLO and cost targets after the spike results (Not yet specified #4)                                                                                                          | I8                      | Product owner + Platform          | Updated SLO/cost decision                       | Wave 10 planning                   |
+| M10 | Oracle Cloud scope of the 8 drift paths from Wave 0.1 (Not yet specified #5)                                                                                                 | I10                     | Platform (API/data)               | Provenance mapping update                       | Release completeness               |
+| M11 | Where Control state's D1 migrations live through Wave 7 (Not yet specified #6)                                                                                               | I11                     | Platform (API/data)               | Recorded decision in the map or an ADR          | Release completeness               |
+| M12 | Ownership of MCP remote OAuth and the TCP proxy (Not yet specified #7)                                                                                                       | I12                     | Product owner                     | CODEOWNERS or ownership note                    | Long-term operations               |
+| M13 | Where the access-flows policy runtime lives in the new repository (Not yet specified #8)                                                                                     | I13                     | Platform (API/data)               | ADR or architecture note                        | Policy maintenance                 |
+| M14 | Finalize uncommitted Oracle Cloud infrastructure edits before pinning the release SHA (Not yet specified #9)                                                                 | I14                     | Platform + Maintainer             | Clean Hub checkout at the pinned SHA            | Release SHA pinning                |
+| M15 | OCI tenancy: reuse Hub's MySQL/Vault/ONS/tunnel or separate (Not yet specified #10)                                                                                          | I15                     | Platform + Maintainer             | ADR decision                                    | Production data plane              |
+| M16 | Redirect handling at the Hub baseline: adapters follow redirects instead of `redirect: error` (Not yet specified #11)                                                        | I16                     | Platform (API/data)               | Ported adapter tests                            | Provider correctness               |
 
 The map's remaining open questions that are not PENDING work (for example
 whether deferred `default` Account reviews resolve by reconnect) are collected
@@ -465,17 +465,10 @@ curl -fsS -H "x-proxy-status-token: $TOKEN" 'http://127.0.0.1:3308/proxy/status?
 
 ## Phase D - Keyrings
 
-### D1. Make the Hub source key material available
+### D1. Retired: Hub source key material
 
-For the cutover window, the Hub state key and the Hub Credentials document
-master key must be readable from the secret store. They are operator inputs in
-the [key ledger template](../history/wave9/key-ledger-template.md); record
-availability, never the values.
-
-- **Owner:** Maintainer
-- **Evidence:** the ledger's operator-input rows marked available with a
-  timestamp and the secret-store path (not the key).
-- **Blocks:** G4, H step 2.
+The Hub held no state or keys, so there is nothing to make available. The
+numbering stays so existing references hold.
 
 ### D3. Create the Ostia KMS keyring v1
 
@@ -486,9 +479,8 @@ store as `OSTIA_KMS_KEYS` (a JSON object of version to base64url key) with
 ([workspace identity](../architecture/workspace-identity.md)).
 
 - **Owner:** Maintainer
-- **Evidence:** the key version names in the environment (never the key), and
-  an import audit row with `toKeyVersion: v1` from G4.
-- **Blocks:** G4, H step 2.
+- **Evidence:** the key version names in the environment (never the key).
+- **Blocks:** H step 2.
 
 ### D4. Write and exercise the rotation procedure
 
@@ -793,26 +785,20 @@ live; without it, keep them PENDING with their owner named.
   placeholder webhooks, and the synthetic smoke output.
 - **Blocks:** H (on-call), I8.
 
-### H1. Complete the cutover record and copy the ledger
+### H1. Complete the launch record
 
-Fill the cutover record fields (window, release SHA, manifest digest, snapshot
-plan, contacts, go/no-go, rollback owners) in a private note, and copy the
-ledger template out of the repository:
+Fill the launch record fields (window, release SHA, manifest digest, contacts,
+go/no-go) in a private note.
 
-```sh
-cp 'docs/history/wave9/key-ledger-template.md' '<private>/cutover-ledger.md'
-```
-
-- **Owner:** Platform (release) as cutover lead
-- **Evidence:** a complete private record and the ledger link.
+- **Owner:** Platform (release) as launch lead
+- **Evidence:** a complete private record.
 - **Blocks:** H2-H6.
 
 ### H2. Pass the preconditions and go/no-go
 
-Confirm the runbook preconditions: fresh
-staging evidence for the candidate SHA, secret-store access for the window,
-Hub host/database and admin access, a measured restore drill, a complete
-ledger, an available tester, a private channel and the operator tools.
+Confirm the runbook preconditions: fresh staging evidence for the candidate SHA,
+secret-store access for the window, a measured restore drill, an available
+tester, a private channel and the operator tools.
 
 ```sh
 gh auth status
@@ -827,9 +813,9 @@ curl --version
   private record.
 - **Blocks:** H3.
 
-### H3. Execute runbook steps 1-3 (boot, import, keys, scheduler handoff)
+### H3. Execute runbook steps 1-3 (boot, keys and clients, scheduler)
 
-Follow [cutover step 1](./cutover.md#step-1---boot-production-and-the-personal-workspace-scheduler-unowned),
+Follow [launch step 1](./cutover.md#step-1---boot-production-and-the-personal-workspace-scheduler-unowned),
 step 2 and step 3, keeping the write points. Key commands:
 
 ```sh
@@ -846,13 +832,10 @@ curl -sS "$OSTIA_API_URL/workspace/principal" -H "authorization: Bearer $OSTIA_K
 psql "$DATABASE_URL" -c "SELECT pg_try_advisory_lock(hashtext('ostia:collector:writer')) AS acquired;"
 ```
 
-The import and key-transfer commands are the G4 ones; the scheduler lock probe
-is F1. Remember the single-writer order: stop the old writer, confirm it
-stopped, start the new one.
+The scheduler lock probe is F1.
 
-- **Owner:** Platform (release) as cutover lead; Platform (API/data) as data owner
-- **Evidence:** checkpoints 1-3 ticked, the ledger rows updated and the recorded
-  write points.
+- **Owner:** Platform (release) as launch lead
+- **Evidence:** checkpoints 1-3 ticked and the recorded write points.
 - **Blocks:** H4.
 
 ### H4. Execute runbook step 4 (smoke in order)
@@ -866,54 +849,44 @@ owner's acceptance.
   private record.
 - **Blocks:** H5.
 
-### H5. Execute runbook step 5 (sign-off, revoke, close the ledger)
+### H5. Execute runbook step 5 (sign-off and close)
 
-The tester signs off the subdomain and the clients; then revoke every old Hub
-gateway key, MCP authorization and native Provider token at its issuer, and
-close each ledger row as `revoked`, `retired` or `not-applicable`, or keep it
-`blocked` with an owner and a follow-up ticket. A revoked key is never
-restored.
+The tester signs off the subdomain and the clients, and the write points reached
+are recorded.
 
-- **Owner:** Product owner + Maintainer + Tester
-- **Evidence:** tester sign-off, per-row revocation evidence naming the issuer
-  and time, and the closed ledger. The per-issuer split is in the
-  [access-key migration guide](../history/access-keys.md).
+- **Owner:** Product owner + Tester
+- **Evidence:** tester sign-off and the launch record.
 - **Blocks:** H checkpoint 5; I1.
 
 ### H6. Keep rollback ready and the window stable
 
-Record the write points reached (W0-W7) and the rollback owners. Always in this
-order: stop the Ostia scheduler, confirm the lock is released, then re-enable
-the Hub collector; never run both. Monitor the admin path, collector
-freshness, the job queue, backup age and proxy status for the stabilization
-window.
+Record the write points reached (L0-L5) and the rollback owners. Stop the Ostia
+scheduler and confirm the lock is released before restarting it; never run two.
+Monitor the admin path, collector freshness, the job queue, backup age and
+proxy status for the stabilization window.
 
-- **Owner:** Platform (release) as cutover lead
+- **Owner:** Platform (release) as launch lead
 - **Evidence:** the decision-table entries in the record, no double-writer
   observation, and alert silence during the window.
 - **Blocks:** I1.
 
 ## Phase I - After
 
-### I1. Run post-cutover verification and generate the handoff report
+### I1. Run post-launch verification and generate the handoff report
 
 ```sh
 bun scripts/cutover/post-cutover.mjs \
-  --ledger '<ledger>' \
   --database-url "$DATABASE_URL" \
   --workspace-slug <workspace-slug> \
-  --report-out '<report>'
+  --report-out '<private-path>'
 ```
 
-It re-runs the writer probe with `--expect one`, checks collector freshness
-and the ledger evidence, and writes the handoff skeleton. Generate it to a
-private path first; a redacted copy goes to
-`docs/history/wave9/cutover-report.md` from the
-[template](../history/wave9/cutover-report-template.md).
+It re-runs the writer probe with `--expect one`, checks collector freshness and
+writes the handoff skeleton to a private path.
 
 - **Owner:** Platform (release)
-- **Evidence:** the four check lines (`scheduler-writer`, `collector-running`,
-  `key-ledger`, `handoff-report`) and the generated report.
+- **Evidence:** the three check lines (`scheduler-writer`, `collector-running`,
+  `handoff-report`) and the generated report.
 - **Blocks:** I2.
 
 ### I2. Sign off the Wave 9 gate (#18)
