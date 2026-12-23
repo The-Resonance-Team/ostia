@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./export": "./src/export/index.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "build": "bun check --no-script",
@@ -13,7 +12,6 @@
     "lint": "oxlint --max-warnings=0",
     "check": "bun run lint && bun run typecheck",
     "migrate": "bun src/migrate-cli.ts",
-    "export": "bun src/export-cli.ts",
     "test": "bun test test/migrations.test.ts test/export.test.ts",
     "test:integration": "bun test test/migrations.postgres.integration.test.ts"
   },

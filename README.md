@@ -59,7 +59,6 @@ This repository is the target of the Control extraction described in
 
 - Wave 0 inventories: `docs/migration/wave0/`
 - Wave 1.1 provenance: `docs/migration/wave1/provenance.csv`
-- Wave 7.1 export tool: `docs/migration/wave7/01-export.md`
 - Import and verify the ported snapshot:
 
 ```sh

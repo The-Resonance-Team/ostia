@@ -19,9 +19,9 @@ subdomains for integration tests.
 
 Forward migrations are the expand step; `migrations/contract/` holds the later
 contract step, applied by hand after the rollback window (see
-`migrations/README.md`). The import from the hosted D1 snapshot is Wave 7.2:
-`import/` is the `@ostia/import` tool and
-`migrations/0009_expand_state_import.sql` its bookkeeping. Beta operations
+`migrations/README.md`). The state-import tables in
+`migrations/0009_expand_state_import.sql` are kept because applied migrations
+are immutable; the importer itself was retired (the Hub held no state). Beta operations
 (Wave 8.3) add `migrations/0010_expand_wave8_beta_operations.sql`: beta
 invites, abuse limit counters, account export documents and the two-phase
 account deletion retention. The redacted source fixtures are in
