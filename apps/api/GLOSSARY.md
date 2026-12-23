@@ -14,6 +14,12 @@ Language of the NestJS API, Provider modules and routing. Shared terms
 - **Provider quota snapshot** - evidence of usage and allowance for one quota
   scope, metric and window at measurement time. Several Accounts can share one
   quota scope (ADR 0011).
+- **Quota collector** - the one background writer that measures each
+  Workspace's Provider allowances and records them as **Provider quota
+  snapshots**. Exactly one process is the writer at a time; the others wait.
+- **Collector run** - one attempt of the quota collector on one Account: it
+  succeeded, or it failed with a redacted reason. An answer that does not verify
+  the free allowance is a failed run, never a measurement.
 - **Permission rejection** - an explicit 401/403 answer from a Provider. An
   **ambiguous answer** (rate limit, timeout, malformed body, upstream fault) is
   not a rejection: it keeps the previous result and asks for a retry.
