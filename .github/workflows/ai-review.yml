@@ -27,3 +27,21 @@ jobs:
       OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
       OPENCODE_API_KEY_2: ${{ secrets.OPENCODE_API_KEY_2 }}
       OPENCODE_API_KEY_3: ${{ secrets.OPENCODE_API_KEY_3 }}
+
+  patch:
+    needs: review
+    if: needs.review.outputs.run == 'true' && needs.review.outputs.findings != '' && needs.review.outputs.findings != '0'
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    uses: The-Resonance-Team/.github/.github/workflows/ai-review-patch.yml@51e66dbe947cf091b16fc37ea6d636dbbdbe4c06 # v1
+    with:
+      pr-number: ${{ needs.review.outputs.pr }}
+      head-sha: ${{ needs.review.outputs.head-sha }}
+      model: ${{ needs.review.outputs.model }}
+      variant: ${{ needs.review.outputs.variant }}
+    secrets:
+      OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+      OPENCODE_API_KEY_2: ${{ secrets.OPENCODE_API_KEY_2 }}
+      OPENCODE_API_KEY_3: ${{ secrets.OPENCODE_API_KEY_3 }}
