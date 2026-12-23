@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { FREE_BANDWIDTH_BYTES, monthWindow, upstashEvidence } from './upstash.collector';
+import {
+  FREE_BANDWIDTH_BYTES,
+  monthWindow,
+  upstashEvidence,
+  upstashManagement,
+} from './upstash.collector';
 
 const cutoff = Date.parse('2026-12-15T04:00:00.000Z');
 
@@ -10,6 +15,31 @@ describe('monthWindow', () => {
       startsAt: '2026-12-01T00:00:00.000Z',
       endsAt: '2027-01-01T00:00:00.000Z',
     });
+  });
+});
+
+describe('upstashManagement', () => {
+  test('reads the shared connection document', () => {
+    const document = JSON.stringify({ management: { email: 'a@b.test', apiKey: 'doc-key' } });
+    expect(upstashManagement({ upstashConnection: document })).toEqual({
+      email: 'a@b.test',
+      apiKey: 'doc-key',
+    });
+  });
+
+  test('still reads the Hub-era email and key pair', () => {
+    expect(upstashManagement({ upstashEmail: 'a@b.test', upstashApiKey: 'legacy-key' })).toEqual({
+      email: 'a@b.test',
+      apiKey: 'legacy-key',
+    });
+  });
+
+  test('an unreadable document is an error, not an empty credential', () => {
+    expect(() => upstashManagement({ upstashConnection: '{' })).toThrow('not readable JSON');
+    expect(() => upstashManagement({ upstashConnection: '{}' })).toThrow(
+      'no management credential',
+    );
+    expect(() => upstashManagement({ upstashApiKey: 'legacy-key' })).toThrow('incomplete');
   });
 });
 

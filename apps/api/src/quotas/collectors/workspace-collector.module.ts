@@ -17,6 +17,7 @@ export const COLLECTED_PAIRS = [
   ['context7', 'ai'],
   ['firecrawl', 'search'],
   ['resend', 'notifications'],
+  ['upstash', 'cache'],
 ] as const;
 
 /** Whether this process runs the background writer. Off unless asked for. */

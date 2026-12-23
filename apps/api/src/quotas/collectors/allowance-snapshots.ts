@@ -124,8 +124,7 @@ export function collectionTargets(
       ),
     ].sort();
     for (const account of accounts) {
-      const addresses: Record<string, CredentialAddress> = {};
-      for (const field of collector.fields) {
+      const addressOf = (field: string): CredentialAddress | undefined => {
         const stored = (capability: string) =>
           metadata.find(
             (row) =>
@@ -135,17 +134,29 @@ export function collectionTargets(
               row.field === field,
           );
         const row = stored(collector.capability) ?? stored(ACCOUNT_CREDENTIAL_SCOPE);
-        if (row)
-          addresses[field] = {
-            workspaceId,
-            provider: row.provider,
-            account: row.account,
-            capability: row.capability,
-            field: row.field,
-          };
+        return row
+          ? {
+              workspaceId,
+              provider: row.provider,
+              account: row.account,
+              capability: row.capability,
+              field: row.field,
+            }
+          : undefined;
+      };
+      // The first fully present layout wins: the modern document before the
+      // Hub-era per-field pair.
+      for (const layout of collector.fieldSets ?? [collector.fields]) {
+        const addresses: Record<string, CredentialAddress> = {};
+        for (const field of layout) {
+          const address = addressOf(field);
+          if (address) addresses[field] = address;
+        }
+        if (layout.every((field) => field in addresses)) {
+          targets.push({ collector, account, addresses });
+          break;
+        }
       }
-      if (collector.fields.every((field) => field in addresses))
-        targets.push({ collector, account, addresses });
     }
   }
   return targets;

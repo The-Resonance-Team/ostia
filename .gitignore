@@ -1,3 +1,6 @@
+# Agents
+.pi/
+
 # Dependencies
 node_modules/
 
@@ -7,6 +10,7 @@ dist/
 out/
 .tsbuild/
 *.tsbuildinfo
+/next-env.d.ts/
 
 # Caches
 .turbo/
