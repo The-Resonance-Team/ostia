@@ -30,7 +30,7 @@ jobs:
 
   patch:
     needs: review
-    if: needs.review.outputs.run == 'true' && needs.review.outputs.findings != '0'
+    if: needs.review.outputs.run == 'true' && needs.review.outputs.findings != '' && needs.review.outputs.findings != '0'
     permissions:
       contents: write
       pull-requests: write
