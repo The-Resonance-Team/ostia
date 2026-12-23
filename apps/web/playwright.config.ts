@@ -53,6 +53,7 @@ export default defineConfig({
     'google-cloud.spec.ts',
     'vercel.spec.ts',
     'github.spec.ts',
+    'a11y.spec.ts',
     ...(DATABASE_URL ? ['auth-hosts.spec.ts'] : []),
   ],
   timeout: 60_000,

@@ -48,9 +48,6 @@ export function ProviderIcons({ providers }: { providers: Provider[] }) {
         {providers.map((provider, index) => (
           <li
             key={provider.name}
-            role="img"
-            aria-label={providerAriaLabel(provider)}
-            title={providerAriaLabel(provider)}
             style={{ zIndex: index + 1 }}
             className={`bg-card relative rounded-md ${
               index > 0
@@ -58,8 +55,15 @@ export function ProviderIcons({ providers }: { providers: Provider[] }) {
                 : ''
             } ${index >= STACKED ? 'hidden group-hover/providers:block group-focus-within/providers:block' : ''}`}
           >
-            <span className={`flex ${provider.configured ? '' : 'opacity-40'}`}>
-              <ProviderLogo provider={provider.name} compact />
+            <span
+              role="img"
+              aria-label={providerAriaLabel(provider)}
+              title={providerAriaLabel(provider)}
+              className="flex"
+            >
+              <span className={`flex ${provider.configured ? '' : 'opacity-40'}`}>
+                <ProviderLogo provider={provider.name} compact />
+              </span>
             </span>
           </li>
         ))}

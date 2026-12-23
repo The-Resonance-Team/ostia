@@ -169,10 +169,12 @@ export function HistoryLink({ row, children }: { row: QuotaRow; children: ReactN
   return (
     <Link
       href={historyHref(row)}
-      aria-label={`${providerLabel(row.provider)} ${accountLabel(row)} ${capabilityLabel(row.capability)} history`}
       className="rounded-sm after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       {children}
+      {/* The visible text is the Provider and Account; the name extends it
+          instead of replacing it, so it still contains what is on screen. */}
+      <span className="sr-only"> {capabilityLabel(row.capability)} history</span>
     </Link>
   );
 }
