@@ -60,13 +60,46 @@ export function upstashEvidence(
   };
 }
 
+/**
+ * The management credential of one Account.
+ *
+ * The shared connection document (`upstashConnection`) is the current layout;
+ * the Hub-era email/key pair is still read so a migrated install keeps
+ * measuring. A document is a JSON object with `management: { email, apiKey }`.
+ */
+export function upstashManagement(credentials: Readonly<Record<string, string>>): {
+  email: string;
+  apiKey: string;
+} {
+  const document = credentials.upstashConnection;
+  if (document !== undefined) {
+    let parsed: { management?: { email?: unknown; apiKey?: unknown } } | undefined;
+    try {
+      parsed = JSON.parse(document) as typeof parsed;
+    } catch {
+      throw new Error('The stored Upstash connection is not readable JSON');
+    }
+    const email = parsed?.management?.email;
+    const apiKey = parsed?.management?.apiKey;
+    if (typeof email !== 'string' || email === '' || typeof apiKey !== 'string' || apiKey === '')
+      throw new Error('The stored Upstash connection has no management credential');
+    return { email, apiKey };
+  }
+  const email = credentials.upstashEmail;
+  const apiKey = credentials.upstashApiKey;
+  if (!email || !apiKey) throw new Error('The stored Upstash credential is incomplete');
+  return { email, apiKey };
+}
+
 export const upstashCollector: ProviderCollector = {
   provider: 'upstash',
   capability: 'cache',
   fields: ['upstashEmail', 'upstashApiKey'],
+  // The connection document is the current layout; the per-field pair is the
+  // Hub-era one. Both are one Account's management credential.
+  fieldSets: [['upstashConnection'], ['upstashEmail', 'upstashApiKey']],
   collect: async (credentials, cutoff) => {
-    const email = credentials.upstashEmail!;
-    const apiKey = credentials.upstashApiKey!;
+    const { email, apiKey } = upstashManagement(credentials);
     const fetchImpl = (input: string, init?: RequestInit) => globalThis.fetch(input, init);
     const databases = await listUpstashDatabases(fetchImpl, email, apiKey);
     const free = databases.filter((database) => database.type === 'free');

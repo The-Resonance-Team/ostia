@@ -34,6 +34,12 @@ export type ProviderCollector = {
   capability: Capability;
   /** The Credential fields this measurement reads; all must be present. */
   fields: readonly string[];
+  /**
+   * Alternative layouts of the same Credential: a target matches when one set
+   * is fully present. `fields` is always the first layout; a later set wins
+   * nothing over it.
+   */
+  fieldSets?: readonly (readonly string[])[];
   collect: (
     credentials: Readonly<Record<string, string>>,
     cutoff: number,

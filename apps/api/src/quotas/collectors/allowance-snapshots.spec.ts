@@ -181,7 +181,14 @@ describe('collectionTargets', () => {
     provider: ProviderCollector['provider'],
     capability: ProviderCollector['capability'],
     fields: string[],
-  ): ProviderCollector => ({ provider, capability, fields, collect: async () => undefined });
+    fieldSets?: string[][],
+  ): ProviderCollector => ({
+    provider,
+    capability,
+    fields,
+    ...(fieldSets ? { fieldSets } : {}),
+    collect: async () => undefined,
+  });
   const row = (
     provider: string,
     account: string,
@@ -212,6 +219,29 @@ describe('collectionTargets', () => {
       account: 'work',
       capability: 'notifications',
       field: 'resendApiKey',
+    });
+  });
+
+  test('an Account in an alternative layout is a target when one set is fully present', () => {
+    const targets = collectionTargets(
+      WORKSPACE,
+      [row('upstash', 'work', 'cache', 'upstashConnection')],
+      [
+        collector(
+          'upstash',
+          'cache',
+          ['upstashEmail', 'upstashApiKey'],
+          [['upstashConnection'], ['upstashEmail', 'upstashApiKey']],
+        ),
+      ],
+    );
+    expect(targets).toHaveLength(1);
+    expect(targets[0]?.addresses.upstashConnection).toEqual({
+      workspaceId: WORKSPACE,
+      provider: 'upstash',
+      account: 'work',
+      capability: 'cache',
+      field: 'upstashConnection',
     });
   });
 
