@@ -550,7 +550,7 @@ deletion also need the tenancy owner's recorded approval.
 | ------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------- |
 | Control git history and tags                                        | Hub repository                                  | Immutable provenance of the product                   | [Wave 1 provenance](../wave1/README.md)                       |
 | ADRs 0007-0018                                                      | Hub `docs/adr/`                                 | Architecture history, with a superseded banner        | `docs/adr/` in Ostia (0007-0018 migrated, 0019-0022 authored) |
-| Source plan                                                         | Hub `docs/specs/provider-first-saas-rewrite.md` | The decision record for the extraction                | Referenced by `docs/migration/`                               |
+| Source plan                                                         | Hub `docs/specs/provider-first-saas-rewrite.md` | The decision record for the extraction                | Referenced by `docs/history/`                                 |
 | Hub glossary Control entries                                        | Hub `GLOSSARY.md`                               | Hub-wide vocabulary until the owner trims it          | Ostia `GLOSSARY.md` and `docs/hub-control/GLOSSARY.md`        |
 | Infrastructure docs                                                 | `infra/ARCHITECTURE.md`, `infra/oracle-cloud/*` | Hub's own infrastructure map, updated to drop Control | `docs/architecture/` in Ostia                                 |
 | The one redirect                                                    | `<control-domain>`                              | Product link for old users                            | None; it points at Ostia docs                                 |
@@ -561,22 +561,22 @@ deletion also need the tenancy owner's recorded approval.
 
 ### 8.2 Moves to Ostia docs
 
-| Hub source                                         | Ostia destination                                            | Status                                                                     |
-| -------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `control/README.md`                                | `docs/hub-control/README.md` and the product onboarding docs | Preserved; rewrite as Ostia onboarding                                     |
-| `control/docs/architecture.md`                     | `docs/architecture/runtime.md`                               | Preserved at `docs/hub-control/architecture.md`; needs the runtime rewrite |
-| `control/docs/flow-implementation-guide.md`        | `docs/architecture/flows.md`                                 | Preserved; link the catalog and runbook                                    |
-| `control/docs/analytics-center.md`                 | `docs/architecture/analytics.md`                             | Preserved                                                                  |
-| `control/docs/production-readiness.md`             | `docs/runbooks/release-readiness.md`                         | Preserved; needs the Ostia runbook                                         |
-| `control/docs/quota-policy-review.md`              | `docs/runbooks/quota-policy-review.md`                       | Preserved; Ostia needs its own workflow                                    |
-| `control/docs/crossplane-evaluation.md`            | `docs/archive/research/`                                     | Not ported; archive disposition                                            |
-| `control/docs/access-flows/{catalog,policies}`     | `config/access-flows/`                                       | Already in this repository                                                 |
-| `control/docs/qa/**`                               | `docs/qa/archive/hub/`                                       | Not ported; QA archive disposition                                         |
-| `control/mcp/README.md`, `control/proxy/README.md` | `apps/mcp`, `apps/proxy` docs and runbooks                   | Not fully ported; Ostia runbooks exist for the proxy                       |
-| Control glossary                                   | `docs/hub-control/GLOSSARY.md`                               | Preserved                                                                  |
-| ADRs 0007-0018                                     | `docs/adr/0007-0018`                                         | Preserved with provenance                                                  |
-| Wave 9 cutover artifacts                           | `docs/runbooks/cutover.md`, `docs/migration/wave9/`          | In this repository                                                         |
-| This shutdown plan                                 | `docs/migration/wave10/legacy-shutdown-plan.md`              | This document                                                              |
+| Hub source                                         | Ostia destination                                 | Status                                                                     |
+| -------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------- |
+| `control/README.md`                                | `docs/onboarding/` (the Hub README is retired)    | Preserved; rewrite as Ostia onboarding                                     |
+| `control/docs/architecture.md`                     | `docs/architecture/runtime.md`                    | Preserved at `docs/hub-control/architecture.md`; needs the runtime rewrite |
+| `control/docs/flow-implementation-guide.md`        | `docs/architecture/flows.md`                      | Preserved; link the catalog and runbook                                    |
+| `control/docs/analytics-center.md`                 | `docs/architecture/analytics.md`                  | Preserved                                                                  |
+| `control/docs/production-readiness.md`             | `docs/runbooks/release-readiness.md`              | Preserved; needs the Ostia runbook                                         |
+| `control/docs/quota-policy-review.md`              | `docs/runbooks/quota-policy-review.md`            | Preserved; Ostia needs its own workflow                                    |
+| `control/docs/crossplane-evaluation.md`            | `docs/archive/research/`                          | Not ported; archive disposition                                            |
+| `control/docs/access-flows/{catalog,policies}`     | `config/access-flows/`                            | Already in this repository                                                 |
+| `control/docs/qa/**`                               | `docs/qa/archive/hub/`                            | Not ported; QA archive disposition                                         |
+| `control/mcp/README.md`, `control/proxy/README.md` | `apps/mcp`, `apps/proxy` docs and runbooks        | Not fully ported; Ostia runbooks exist for the proxy                       |
+| Control glossary                                   | Retired; Ostia `GLOSSARY.md` supersedes it        | Retired                                                                    |
+| ADRs 0007-0018                                     | `docs/adr/0007-0018`                              | Preserved with provenance                                                  |
+| Wave 9 cutover artifacts                           | `docs/runbooks/cutover.md`, `docs/history/wave9/` | In this repository                                                         |
+| This shutdown plan                                 | `docs/history/wave10/legacy-shutdown-plan.md`     | This document                                                              |
 
 ## 9. Coverage of the Wave 0 baselines
 

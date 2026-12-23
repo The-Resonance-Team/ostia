@@ -5,7 +5,7 @@
  * Ported files stay byte-identical to the import transform
  * (scripts/migration/wave1-import-control.mjs --check), so formatting one
  * would fail the migration check. Their destinations are read from
- * docs/migration/wave1/provenance.csv.
+ * docs/history/wave1/provenance.csv.
  *
  * Usage:
  *   bun scripts/ci/format.mjs                     # check every tracked file
@@ -28,7 +28,7 @@ const FILES = argv.filter(
 
 /** Destinations of rows the Wave 1.1 import moved into this repository. */
 function portedFiles() {
-  const rows = readFileSync('docs/migration/wave1/provenance.csv', 'utf8').split('\n').slice(1);
+  const rows = readFileSync('docs/history/wave1/provenance.csv', 'utf8').split('\n').slice(1);
   const paths = new Set();
   for (const row of rows) {
     // Every cell is quoted in provenance.csv, so normalize before comparing.

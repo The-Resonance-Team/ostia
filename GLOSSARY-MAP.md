@@ -3,24 +3,24 @@
 Ostia is a multi-context monorepo. Shared product and migration vocabulary
 lives in the root [`GLOSSARY.md`](./GLOSSARY.md). A bounded context adds its
 own `GLOSSARY.md` at its package root when its language diverges from the
-shared one; those are created lazily as terms get resolved.
+shared one. Contexts with no language of their own stay without one.
 
-Decisions live in [`docs/adr/`](./docs/adr/README.md). The Hub Control glossary
-preserved at [`docs/hub-control/GLOSSARY.md`](./docs/hub-control/GLOSSARY.md) is
-migration reference only.
+Decisions live in [`docs/adr/`](./docs/adr/README.md). Hub's Control glossary is
+retired and not preserved here.
 
 ## Contexts
 
-| Context              | Glossary                                     | Language it owns                                                   |
-| -------------------- | -------------------------------------------- | ------------------------------------------------------------------ |
-| Repository-wide      | [`GLOSSARY.md`](./GLOSSARY.md)               | Product and migration terms shared by every context                |
-| `apps/api`           | `apps/api/GLOSSARY.md` when needed           | NestJS API, provider adapters, Credentials, quotas, routing, Flows |
-| `apps/web`           | `apps/web/GLOSSARY.md` when needed           | Next.js dashboard and operator UI                                  |
-| `apps/mcp`           | `apps/mcp/GLOSSARY.md` when needed           | Remote MCP server, OAuth consent and grants                        |
-| `apps/worker`        | `apps/worker/GLOSSARY.md` when needed        | Background jobs, collectors and reconciliation                     |
-| `apps/proxy`         | `apps/proxy/GLOSSARY.md` when needed         | MySQL TCP proxy and its status surface                             |
-| `packages/contracts` | `packages/contracts/GLOSSARY.md` when needed | Shared wire contracts and schemas                                  |
-| `packages/tsconfig`  | none                                         | Shared TypeScript configuration; no domain language                |
+| Context              | Glossary                                               | Language it owns                                                   |
+| -------------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
+| Repository-wide      | [`GLOSSARY.md`](./GLOSSARY.md)                         | Product terms shared by every context                              |
+| `apps/api`           | [`apps/api/GLOSSARY.md`](./apps/api/GLOSSARY.md)       | NestJS API, provider adapters, Credentials, quotas, routing, Flows |
+| `apps/web`           | `apps/web/GLOSSARY.md` when needed                     | Next.js dashboard and operator UI                                  |
+| `apps/mcp`           | [`apps/mcp/GLOSSARY.md`](./apps/mcp/GLOSSARY.md)       | Remote MCP server, OAuth consent and grants                        |
+| `apps/worker`        | `apps/worker/GLOSSARY.md` when needed                  | Background jobs, collectors and reconciliation                     |
+| `apps/proxy`         | `apps/proxy/GLOSSARY.md` when needed                   | MySQL TCP proxy and its status surface                             |
+| `packages/contracts` | `packages/contracts/GLOSSARY.md` when needed           | Shared wire contracts and schemas                                  |
+| `packages/db`        | [`packages/db/GLOSSARY.md`](./packages/db/GLOSSARY.md) | PostgreSQL schema: tenancy, RLS, expand/contract                   |
+| `packages/tsconfig`  | none                                                   | Shared TypeScript configuration; no domain language                |
 
 ## Conventions
 

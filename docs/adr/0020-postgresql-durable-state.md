@@ -8,7 +8,7 @@ Durable SaaS state needs uniqueness, transactions, locking, tenant scoping and
 a restorable backup. Hub's D1 state is the migration source. The spike measured
 reservation concurrency, job leases, logical export/import, a restore drill and
 row-level security on PostgreSQL 18.7
-([evidence](../migration/wave1/13-spikes.md#spike-2---postgresql-reservations-job-leases-exportimport-and-restore)).
+([evidence](../history/wave1/13-spikes.md#spike-2---postgresql-reservations-job-leases-exportimport-and-restore)).
 
 ## Decision
 

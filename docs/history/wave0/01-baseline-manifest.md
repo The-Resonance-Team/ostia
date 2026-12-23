@@ -147,8 +147,8 @@ The Hub working tree had these modified tracked files at snapshot time (2026-12-
 
 | path                | kind | entry point | workspace dependency | consumer       | disposition | owner |
 | ------------------- | ---- | ----------- | -------------------- | -------------- | ----------- | ----- |
-| control/GLOSSARY.md | docs | -           | -                    | migration team | port        | Docs  |
-| control/README.md   | docs | -           | -                    | migration team | port        | Docs  |
+| control/GLOSSARY.md | docs | -           | -                    | migration team | retire      | Docs  |
+| control/README.md   | docs | -           | -                    | migration team | retire      | Docs  |
 
 ### API · tooling (6 paths)
 

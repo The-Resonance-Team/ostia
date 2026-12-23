@@ -10,7 +10,7 @@ dominates API latency, so the database and the API must be in one region.
 Measured TCP connect from Ho Chi Minh City (AWS S3 regional endpoints, six
 samples, median): Singapore 50 ms, Mumbai 101 ms, Tokyo 130 ms, Oregon
 220.5 ms, Sydney 230.5 ms, Frankfurt 232.5 ms, Virginia 266 ms
-([evidence](../migration/wave1/13-spikes.md#spike-4---region)). Repeat runs kept
+([evidence](../history/wave1/13-spikes.md#spike-4---region)). Repeat runs kept
 Singapore first but varied the absolute medians.
 Vercel, Fly.io, Render, Railway, Neon and Supabase all offer a Singapore region.
 

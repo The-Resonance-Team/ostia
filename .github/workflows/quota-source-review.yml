@@ -30,7 +30,7 @@ jobs:
             echo 'When the first provider quota policy lands, this job compares each official source with the'
             echo 'stored evidence and proposes the policy change through review:'
             echo
-            echo '- [ ] Compare every Provider listed in docs/hub-control/quota-policy-review.md with its official source.'
+            echo '- [ ] Compare every Provider listed in docs/runbooks/quota-policy-review.md with its official source.'
             echo '- [ ] Attach the evidence diff to the review issue or pull request.'
             echo '- [ ] Ship the updated policy revision with the next release.'
           } >> "$GITHUB_STEP_SUMMARY"

@@ -16,7 +16,7 @@ Baseline inventory for the Control extraction from Hub to Ostia. Wave 0.1 covers
 | Baseline date      | 2026-12-16T00:55:23+07:00                                                                                                     |
 | Baseline subject   | chore(openbot): back up the global skills and refresh the ai-job-search sync (#204)                                           |
 | Baseline command   | `git -C /home/xiro/workspace/hub rev-parse HEAD`                                                                              |
-| Companion manifest | `docs/migration/wave0/01-baseline-manifest.md` (659 paths under `control/`)                                                   |
+| Companion manifest | `docs/history/wave0/01-baseline-manifest.md` (659 paths under `control/`)                                                     |
 | Working tree       | Hub HEAD equals the baseline. 9 modified tracked files, all under `infra/oracle-cloud`; nothing under `control/` is modified. |
 
 ## Columns

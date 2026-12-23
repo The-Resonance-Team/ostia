@@ -91,18 +91,17 @@ last success time.
 
 ## Endpoints and hosts
 
-| What | Where | Access |
-| --- | --- | --- |
-| Dashboard + API | `<domain>` | Vercel Authentication, All Deployments |
-| Proxy status | `<domain>` | `PROXY_STATUS_TOKEN` (query `token` or `x-proxy-status-token`) |
-| Durable state | Cloudflare Worker `hub-control-state` → D1 | Bearer `CONTROL_STATE_SECRET` |
-| MySQL proxy | `hub-host:3307` | Tailnet only |
-| MySQL | `<private-address>:3306` (HeatWave Free) | Private VCN, credentials from the client |
-| Admin SSH | `ubuntu@hub-host` | Tailscale SSH only |
-
+| What            | Where                                      | Access                                                         |
+| --------------- | ------------------------------------------ | -------------------------------------------------------------- |
+| Dashboard + API | `<domain>`                                 | Vercel Authentication, All Deployments                         |
+| Proxy status    | `<domain>`                                 | `PROXY_STATUS_TOKEN` (query `token` or `x-proxy-status-token`) |
+| Durable state   | Cloudflare Worker `hub-control-state` → D1 | Bearer `CONTROL_STATE_SECRET`                                  |
+| MySQL proxy     | `hub-host:3307`                            | Tailnet only                                                   |
+| MySQL           | `<private-address>:3306` (HeatWave Free)   | Private VCN, credentials from the client                       |
+| Admin SSH       | `ubuntu@hub-host`                          | Tailscale SSH only                                             |
 
 ## Access keys and quota sampling
 
 Apply State Worker migration `0004_access_keys.sql` and deploy the updated Worker before deploying the API. Set `CRON_SECRET` for the daily quota sampler. The management API stores R2 token identifiers for revocation and only a SHA-256 digest for gateway bearer tokens. The R2 secret derives from the Cloudflare token response and is returned only at issuance.
 
-To make gateway calls available to application clients, expose a dedicated API ingress with `CONTROL_GATEWAY_ONLY=1` against the same durable state and set `NEXT_PUBLIC_CONTROL_GATEWAY_URL` to its public API base when building the dashboard. That ingress serves Web Search, Documentation Search and the health check. The administrative deployment retains its existing authentication. Each Unified Search key authorizes the chosen Search Flow and account scope. Control checks expiry and revocation on each request. Remote MCP uses a separate OAuth endpoint. [Remote MCP setup](../mcp/README.md#remote-mcp-with-oauth)
+To make gateway calls available to application clients, expose a dedicated API ingress with `CONTROL_GATEWAY_ONLY=1` against the same durable state and set `NEXT_PUBLIC_CONTROL_GATEWAY_URL` to its public API base when building the dashboard. That ingress serves Web Search, Documentation Search and the health check. The administrative deployment retains its existing authentication. Each Unified Search key authorizes the chosen Search Flow and account scope. Control checks expiry and revocation on each request. Remote MCP uses a separate OAuth endpoint. [Remote MCP setup](../../apps/mcp/)

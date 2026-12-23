@@ -28,7 +28,7 @@ const catalogPath = join(hubDir, 'control/docs/access-flows/catalog.yaml');
 const policyPath = join(hubDir, 'control/docs/access-flows/policies.yaml');
 const contractsPath = join(hubDir, 'packages/control-contracts/src/index.ts');
 const registryPath = join(hubDir, 'control/api/src/providers/provider-catalog.ts');
-const matrixPath = join(root, 'docs/migration/wave0/02-provider-matrix.csv');
+const matrixPath = join(root, 'docs/history/wave0/02-provider-matrix.csv');
 const outPath = join(root, 'fixtures/migration/wave0/policy/flow-states.json');
 const args = new Set(process.argv.slice(2));
 

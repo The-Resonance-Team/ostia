@@ -13,7 +13,7 @@ port/replace/retire decisions.
 | Baseline SHA      | c73fb6313f0037290c0f4356d7d383545aa036d6                                                         |
 | Source plan       | docs/specs/provider-first-saas-rewrite.md (Wave 0.2)                                             |
 | Target policy     | ADR 0016, control/docs/access-flows/catalog.yaml, control/docs/access-flows/policies.yaml        |
-| Manifest          | docs/migration/wave0/01-baseline-manifest.md (659 paths)                                         |
+| Manifest          | docs/history/wave0/01-baseline-manifest.md (659 paths)                                           |
 | Providers         | 17 (PROVIDERS in control/api/src/providers/provider-catalog.ts)                                  |
 | Target services   | 63                                                                                               |
 | Target operations | 135 target rows = 114 distinct catalog operations (115 entries across 64 flows) + 21 path steps  |
@@ -610,7 +610,7 @@ Baseline SHA:
 
 Manifest paths (expect 659):
 
-    sed -n "/## Manifest/,$p" docs/migration/wave0/01-baseline-manifest.md | grep -c -e "^| control/"
+    sed -n "/## Manifest/,$p" docs/history/wave0/01-baseline-manifest.md | grep -c -e "^| control/"
 
 Target catalog services (expect 63):
 

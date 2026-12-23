@@ -22,7 +22,7 @@
  *   bun scripts/cutover/post-cutover.mjs \
  *     --ledger .scratch/cutover-ledger.md \
  *     --database-url "$DATABASE_URL" \
- *     --report-out docs/migration/wave9/cutover-report.md
+ *     --report-out docs/history/wave9/cutover-report.md
  *
  * Secrets come from flags or DATABASE_URL; they are never printed. Real smoke
  * on the real environment, real key/credential revocation and the tester
@@ -135,7 +135,7 @@ export async function checkCollectorRunning(options, deps = {}) {
   }
 }
 
-/** Ledger statuses from docs/migration/wave9/key-ledger-template.md. */
+/** Ledger statuses from docs/history/wave9/key-ledger-template.md. */
 export const LEDGER_STATUSES = {
   needed: { terminal: false, required: ['oldRef', 'owner'] },
   reissued: { terminal: false, required: ['newRef', 'evidence'] },
@@ -370,7 +370,7 @@ export async function checkKeyLedger(options, deps = {}) {
   const id = 'key-ledger';
   if (!options.ledger) {
     return pending(id, 'no ledger file was given', [
-      'Copy docs/migration/wave9/key-ledger-template.md to the working ledger, fill it, and pass --ledger <path>.',
+      'Copy docs/history/wave9/key-ledger-template.md to the working ledger, fill it, and pass --ledger <path>.',
     ]);
   }
   let markdown;
@@ -816,7 +816,7 @@ export async function handoffReport(options, deps = {}) {
   }
   if (!options.reportOut) {
     return pending(id, 'no report path was given', [
-      'Pass --report-out docs/migration/wave9/cutover-report.md (or a private path) to write the skeleton.',
+      'Pass --report-out docs/history/wave9/cutover-report.md (or a private path) to write the skeleton.',
     ]);
   }
   try {
