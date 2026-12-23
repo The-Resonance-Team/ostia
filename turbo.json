@@ -41,6 +41,15 @@
       "dependsOn": ["^build"],
       "cache": false
     },
+    "@ostia/api#test": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/config/access-flows/**",
+        "$TURBO_ROOT$/fixtures/**"
+      ]
+    },
     "dev": {
       "cache": false,
       "persistent": true,
