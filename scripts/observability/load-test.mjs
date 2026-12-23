@@ -82,7 +82,7 @@ async function main() {
   let app;
   const agent = new Agent({ keepAlive: true, maxSockets: options.concurrency });
   try {
-    const migrations = join(REPO_ROOT, 'db/migrations');
+    const migrations = join(REPO_ROOT, 'packages/db/migrations');
     for (const file of readdirSync(migrations)
       .filter((entry) => entry.endsWith('.sql'))
       .sort()) {

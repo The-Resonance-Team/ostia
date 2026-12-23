@@ -1,0 +1,7 @@
+{
+  "name": "@ostia/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PostgreSQL migrations and seeds. SQL only: consumers read the files by path."
+}

@@ -1,4 +1,4 @@
-# db/seeds
+# packages/db/seeds
 
 Development and test seed data. Seeds are plain SQL applied after the
 migrations; they are idempotent and contain obviously fake values only.

@@ -174,6 +174,10 @@
         "typescript": "catalog:",
       },
     },
+    "packages/db": {
+      "name": "@ostia/db",
+      "version": "0.0.0",
+    },
     "packages/tsconfig": {
       "name": "@ostia/tsconfig",
       "version": "0.0.0",
@@ -547,6 +551,8 @@
     "@ostia/contracts": ["@ostia/contracts@workspace:packages/contracts"],
 
     "@ostia/credentials": ["@ostia/credentials@workspace:packages/credentials"],
+
+    "@ostia/db": ["@ostia/db@workspace:packages/db"],
 
     "@ostia/mcp": ["@ostia/mcp@workspace:apps/mcp"],
 

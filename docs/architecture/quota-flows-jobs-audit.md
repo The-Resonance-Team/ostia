@@ -7,8 +7,8 @@ Wave 2.3 shared invariants. The code lives in `apps/api/src/platform/`:
 - `jobs/` - durable background jobs with leases and a fenced runner.
 - `audit/` - the audit append boundary and the delivery outbox.
 
-The schema is `db/migrations/0004_expand_wave2_invariants.sql` (expand) with
-`db/migrations/contract/0005_contract_audit_event_key.sql` (contract, a later
+The schema is `packages/db/migrations/0004_expand_wave2_invariants.sql` (expand) with
+`packages/db/migrations/contract/0005_contract_audit_event_key.sql` (contract, a later
 release). Providers connect to these interfaces from Wave 3 onward; the shared
 UI is not part of this wave.
 
