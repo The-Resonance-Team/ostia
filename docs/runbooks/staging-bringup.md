@@ -610,11 +610,13 @@ revoke invites with `GET /beta/admin/invites` and
 
 ### F1. Implement the scheduler single-writer lock
 
-The worker's scheduler is still a stub, so the advisory-lock handoff exists
-only in the Wave 7 rehearsal. Implement `ostia:collector:writer` in the real
-scheduler: at most one session holds it, a second scheduler must exit without
-writing, and the lock is released when the process exits. The probe SQL is in
-`scripts/cutover/lib.mjs`. Verify:
+The lock itself is implemented in `apps/worker/src/scheduler-lock.ts`
+(`acquireWriterLock`): at most one session holds `ostia:collector:writer`, a
+second scheduler gets `null` and must exit without writing, and the lock frees
+itself when the session dies. Tests cover the handoff and the crash release
+against PostgreSQL. **Still open:** the worker has no scheduler loop yet, so
+nothing calls the lock in a running process; wire it into the first collector
+job. The probe SQL is in `scripts/cutover/lib.mjs`. Verify:
 
 ```sh
 bun scripts/cutover/preflight.mjs --database-url "$DATABASE_URL" --expect one
