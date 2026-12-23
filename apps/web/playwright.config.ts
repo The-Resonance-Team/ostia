@@ -54,6 +54,7 @@ export default defineConfig({
     'vercel.spec.ts',
     'github.spec.ts',
     'a11y.spec.ts',
+    'security-headers.spec.ts',
     ...(DATABASE_URL ? ['auth-hosts.spec.ts'] : []),
   ],
   timeout: 60_000,
