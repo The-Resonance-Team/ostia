@@ -1,12 +1,11 @@
 #!/bin/sh
 set -e
 export PATH="$HOME/.bun/bin:$HOME/.local/bin:$PATH"
-bun fmt --staged --no-script
-bun lint --staged --fix --no-script --allow-unsupported
-STAGED_TS=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.mts' '*.cts')
-[ -z "$STAGED_TS" ] || echo "$STAGED_TS" | xargs bun check --no-script
-STAGED_PRISMA=$(git diff --cached --name-only --diff-filter=ACMR -- '*.prisma')
-if [ -n "$STAGED_PRISMA" ]; then
-  echo "$STAGED_PRISMA" | while IFS= read -r f; do [ -f "$f" ] && bunx prisma format --schema="$f"; done
-  echo "$STAGED_PRISMA" | while IFS= read -r f; do [ -f "$f" ] && git add -- "$f"; done
+bun scripts/ci/scan-staged-secrets.mjs
+STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACMR)
+if [ -n "$STAGED_FILES" ]; then
+  bun scripts/ci/format.mjs --write
+  git diff --cached --name-only --diff-filter=ACMR -z | xargs -0 git add --
 fi
+bun run typecheck
+bun run test
