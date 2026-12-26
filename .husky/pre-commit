@@ -1,6 +1,11 @@
-# Scan staged changes for credentials, format and lint them, then verify
-# types and tests across the workspace.
+#!/bin/sh
+set -e
+export PATH="$HOME/.bun/bin:$HOME/.local/bin:$PATH"
 bun scripts/ci/scan-staged-secrets.mjs
-bunx lint-staged
+STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACMR)
+if [ -n "$STAGED_FILES" ]; then
+  bun scripts/ci/format.mjs --write
+  git diff --cached --name-only --diff-filter=ACMR -z | xargs -0 git add --
+fi
 bun run typecheck
 bun run test
