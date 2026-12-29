@@ -3,7 +3,7 @@ name: AI review
 
 on:
   pull_request:
-    types: [opened, ready_for_review, reopened]
+    types: [opened, synchronize, ready_for_review, reopened, converted_to_draft]
   issue_comment:
     types: [created]
   workflow_dispatch:
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   review:
-    uses: The-Resonance-Team/.github/.github/workflows/ai-review.yml@4f2403a2c8c6bfe21623a8cae866fc4749ee8a8a # v1
+    uses: The-Resonance-Team/.github/.github/workflows/ai-review.yml@v2
     with:
       pr-number: ${{ inputs.pr }}
     secrets:
@@ -35,7 +35,7 @@ jobs:
       contents: write
       pull-requests: write
       id-token: write
-    uses: The-Resonance-Team/.github/.github/workflows/ai-review-patch.yml@51e66dbe947cf091b16fc37ea6d636dbbdbe4c06 # v1
+    uses: The-Resonance-Team/.github/.github/workflows/ai-review-patch.yml@v2
     with:
       pr-number: ${{ needs.review.outputs.pr }}
       head-sha: ${{ needs.review.outputs.head-sha }}
