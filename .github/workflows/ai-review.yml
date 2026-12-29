@@ -18,6 +18,10 @@ permissions:
   issues: write
   id-token: write # Infisical OIDC fallback for the model key
 
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   review:
     uses: The-Resonance-Team/.github/.github/workflows/ai-review.yml@99f0ce219c11fea6e42d2fbb6da87225573988d4 # v2
