@@ -24,7 +24,8 @@ environment and explicitly performs no deployment; it never fakes one.
 ## Readiness before migrations
 
 `scripts/deploy/readiness.mjs` checks the deployment flag, presence of `DATABASE_URL`,
-an HTTPS `OSTIA_API_URL` origin and `infra/<environment>/deploy.sh`. The summary
+an HTTPS `OSTIA_API_URL` origin and a nonempty adapter file at
+`infra/<environment>/deploy.sh`. The summary
 lists missing names only. A disabled staging run records pending evidence and skips
 migration, deploy and smoke, even if a database is already configured. An enabled
 but incomplete target fails before migration. Production must also pass the existing
@@ -116,8 +117,12 @@ blocked until `OSTIA_DEPLOY_ENABLED=true` has run staging successfully.
 ## Smoke
 
 ```sh
-bun scripts/deploy/smoke.mjs --base-url https://api.staging.example.invalid --sha <commit>
+OSTIA_ENVIRONMENT=staging bun scripts/deploy/smoke.mjs --base-url https://api.staging.example.invalid --sha <commit>
 ```
+
+The deploy job sets `OSTIA_ENVIRONMENT`. With that variable set, smoke requires
+both `/ready` and `/version` to report the target environment and the PostgreSQL
+`state` check to return `ok`. A skipped database check fails the deployment smoke.
 
 Expected endpoints:
 

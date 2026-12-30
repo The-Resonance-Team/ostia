@@ -12,6 +12,7 @@ const option = (name) => {
 };
 
 const baseUrl = option('--base-url') ?? process.env.OSTIA_API_URL;
+const expectedEnvironment = process.env.OSTIA_ENVIRONMENT;
 const expectedSha = option('--sha') ?? process.env.RELEASE_SHA;
 if (!baseUrl) {
   console.error('Usage: bun scripts/deploy/smoke.mjs --base-url <url> [--sha <commit>]');
@@ -35,6 +36,15 @@ try {
   if (ready?.status !== 'ok') throw new Error('/ready is not ok: ' + JSON.stringify(ready));
 
   const version = await get('/version');
+  if (expectedEnvironment) {
+    if (ready.environment !== expectedEnvironment || version?.environment !== expectedEnvironment) {
+      throw new Error('/ready and /version must report the target environment');
+    }
+    // A development API can report ready with its database unconfigured.
+    if (!ready.checks?.some((check) => check.name === 'state' && check.state === 'ok')) {
+      throw new Error('/ready did not confirm PostgreSQL connectivity');
+    }
+  }
   if (expectedSha && version?.sha !== expectedSha) {
     throw new Error('/version reports ' + version?.sha + ', expected ' + expectedSha);
   }

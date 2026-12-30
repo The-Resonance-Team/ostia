@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync } from 'node:fs';
+import { appendFileSync, statSync } from 'node:fs';
 
 function isApiOrigin(value) {
   try {
@@ -10,15 +10,20 @@ function isApiOrigin(value) {
       url.pathname === '/' &&
       !url.search &&
       !url.hash &&
-      !url.hostname.endsWith('.invalid')
+      !/(^|\.)invalid\.?$/u.test(url.hostname)
     );
   } catch {
     return false;
   }
 }
 
+function hasAdapter(path) {
+  const file = statSync(path, { throwIfNoEntry: false });
+  return file?.isFile() && file.size > 0;
+}
+
 // Only the presence of the database secret crosses the preflight boundary.
-export function deploymentReadiness(env, exists = existsSync) {
+export function deploymentReadiness(env, adapterReady = hasAdapter) {
   const environment = env.OSTIA_ENVIRONMENT;
   if (!['staging', 'production'].includes(environment))
     throw new Error('Invalid deployment environment');
@@ -27,7 +32,7 @@ export function deploymentReadiness(env, exists = existsSync) {
   if (env.DATABASE_CONFIGURED !== 'true') missing.push('DATABASE_URL');
   if (!isApiOrigin(env.OSTIA_API_URL)) missing.push('OSTIA_API_URL');
   const adapter = `infra/${environment}/deploy.sh`;
-  if (!exists(adapter)) missing.push(adapter);
+  if (!adapterReady(adapter)) missing.push(adapter);
   return { enabled: missing.length === 0, missing };
 }
 

@@ -1,4 +1,7 @@
 import { expect, test } from 'bun:test';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { deploymentReadiness } from './readiness.mjs';
 
 const candidate = {
@@ -39,10 +42,45 @@ test('a complete staging target needs its own adapter, database and HTTPS API or
     'http://staging.example.com',
     'https://user:pass@staging.example.com',
     'https://staging.example.invalid',
+    'https://staging.example.invalid.',
   ]) {
     expect(deploymentReadiness({ ...candidate, OSTIA_API_URL: url }, staging).enabled).toBe(false);
   }
   expect(() =>
     deploymentReadiness({ ...candidate, OSTIA_ENVIRONMENT: 'other' }, staging),
   ).toThrow();
+});
+
+test('CLI blocks migration for an empty adapter or a directory and never runs the adapter', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ostia-preflight-'));
+  const adapter = join(dir, 'infra/staging/deploy.sh');
+  const output = join(dir, 'output');
+  const summary = join(dir, 'summary');
+  const run = (overrides = {}) => {
+    writeFileSync(output, '');
+    writeFileSync(summary, '');
+    const result = Bun.spawnSync([process.execPath, join(import.meta.dir, 'readiness.mjs')], {
+      cwd: dir,
+      env: { ...candidate, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary, ...overrides },
+    });
+    return [result.exitCode, readFileSync(output, 'utf8').trim()];
+  };
+  try {
+    mkdirSync(adapter, { recursive: true });
+    expect(run()).toEqual([1, 'enabled=false']);
+    rmSync(adapter, { recursive: true });
+    writeFileSync(adapter, '');
+    expect(run()).toEqual([1, 'enabled=false']);
+    expect(readFileSync(summary, 'utf8')).toContain('infra/staging/deploy.sh');
+    writeFileSync(adapter, 'touch adapter-ran\n');
+    expect(run()).toEqual([0, 'enabled=true']);
+    expect(existsSync(join(dir, 'adapter-ran'))).toBe(false);
+    expect(run({ OSTIA_DEPLOY_ENABLED: 'false' })).toEqual([0, 'enabled=false']);
+    expect(run({ OSTIA_ENVIRONMENT: 'production', OSTIA_DEPLOY_ENABLED: 'false' })).toEqual([
+      1,
+      'enabled=false',
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
