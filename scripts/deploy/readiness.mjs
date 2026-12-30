@@ -1,0 +1,53 @@
+import { appendFileSync, existsSync } from 'node:fs';
+
+function isApiOrigin(value) {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      url.pathname === '/' &&
+      !url.search &&
+      !url.hash &&
+      !url.hostname.endsWith('.invalid')
+    );
+  } catch {
+    return false;
+  }
+}
+
+// Only the presence of the database secret crosses the preflight boundary.
+export function deploymentReadiness(env, exists = existsSync) {
+  const environment = env.OSTIA_ENVIRONMENT;
+  if (!['staging', 'production'].includes(environment))
+    throw new Error('Invalid deployment environment');
+  const missing = [];
+  if (env.OSTIA_DEPLOY_ENABLED !== 'true') missing.push('OSTIA_DEPLOY_ENABLED');
+  if (env.DATABASE_CONFIGURED !== 'true') missing.push('DATABASE_URL');
+  if (!isApiOrigin(env.OSTIA_API_URL)) missing.push('OSTIA_API_URL');
+  const adapter = `infra/${environment}/deploy.sh`;
+  if (!exists(adapter)) missing.push(adapter);
+  return { enabled: missing.length === 0, missing };
+}
+
+if (import.meta.main) {
+  const { enabled, missing } = deploymentReadiness(process.env);
+  appendFileSync(process.env.GITHUB_OUTPUT, `enabled=${enabled}\n`);
+  if (!enabled) {
+    const message = `Deployment pending. Missing or invalid: ${missing.join(', ')}. No migration or deployment attempted.`;
+    appendFileSync(
+      process.env.GITHUB_STEP_SUMMARY,
+      `## Deployment pending\n\n${message}\n\nSee docs/runbooks/staging.md.\n`,
+    );
+    if (
+      process.env.OSTIA_DEPLOY_ENABLED === 'true' ||
+      process.env.OSTIA_ENVIRONMENT === 'production'
+    ) {
+      console.error(`::error::${message}`);
+      process.exitCode = 1;
+    } else {
+      console.log(`::notice::${message}`);
+    }
+  }
+}
