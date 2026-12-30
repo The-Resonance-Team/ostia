@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   review:
-    uses: The-Resonance-Team/.github/.github/workflows/ai-review.yml@99f0ce219c11fea6e42d2fbb6da87225573988d4 # v2
+    uses: The-Resonance-Team/.github/.github/workflows/ai-review.yml@b5e23cac70ae0010688491dd539a698ce26bfc1e # v2.0.1
     with:
       pr-number: ${{ inputs.pr }}
     secrets:
@@ -39,7 +39,7 @@ jobs:
       contents: write
       pull-requests: write
       id-token: write
-    uses: The-Resonance-Team/.github/.github/workflows/ai-review-patch.yml@99f0ce219c11fea6e42d2fbb6da87225573988d4 # v2
+    uses: The-Resonance-Team/.github/.github/workflows/ai-review-patch.yml@b5e23cac70ae0010688491dd539a698ce26bfc1e # v2.0.1
     with:
       pr-number: ${{ needs.review.outputs.pr }}
       head-sha: ${{ needs.review.outputs.head-sha }}
