@@ -31,6 +31,12 @@ export function checkDeployWorkflow(source) {
   const guard = source.indexOf('scripts/deploy/guard.mjs');
   const deploy = source.indexOf('scripts/deploy/deploy.mjs');
   const migration = source.indexOf('Migration job');
+  const ready = source.indexOf('scripts/deploy/readiness.mjs');
+  if (ready === -1 || ready < guard || ready > migration) {
+    problems.push('deployment readiness must run after the guard and before migrations');
+  }
+  require(/name: Migration job\s+if: steps\.ready\.outputs\.enabled == 'true'/u, 'migration job must require deployment readiness');
+  require(/name: Deploy candidate\s+if: steps\.ready\.outputs\.enabled == 'true'/u, 'deploy must require deployment readiness');
   const policy = source.indexOf('scripts/release/policy-gate.mjs');
   if (guard === -1) problems.push('production deploy guard is missing');
   else {

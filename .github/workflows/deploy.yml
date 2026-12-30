@@ -84,33 +84,23 @@ jobs:
           --event "${{ github.event_name }}"
           --staging-evidence .scratch/staging-evidence/evidence.json
           --manifest .scratch/release/manifest.json
-      - name: Migration job
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "::notice title=Migration skipped::DATABASE_URL is not configured for $OSTIA_ENVIRONMENT."
-            exit 0
-          fi
-          (cd apps/worker && bun run migrate)
-      - name: Deploy candidate
-        id: deploy
+      - name: Check deployment readiness
+        id: ready
         env:
           OSTIA_DEPLOY_ENABLED: ${{ vars.OSTIA_DEPLOY_ENABLED }}
+          OSTIA_API_URL: ${{ vars.OSTIA_API_URL }}
+          DATABASE_CONFIGURED: ${{ secrets.DATABASE_URL != '' }}
+        run: bun scripts/deploy/readiness.mjs
+      - name: Migration job
+        if: steps.ready.outputs.enabled == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        working-directory: apps/worker
+        run: bun run migrate
+      - name: Deploy candidate
+        if: steps.ready.outputs.enabled == 'true'
+        id: deploy
         run: |
-          echo "deployed=false" >> "$GITHUB_OUTPUT"
-          if [ "$OSTIA_DEPLOY_ENABLED" != "true" ]; then
-            echo "::notice title=Deploy pending::Hosting is not provisioned for $OSTIA_ENVIRONMENT; no deployment was performed."
-            {
-              echo "## Deploy pending"
-              echo
-              echo "- Environment: $OSTIA_ENVIRONMENT"
-              echo "- Commit: $RELEASE_SHA"
-              echo "- No deployment was performed: hosting is decided (ADR 0019: Fly.io Machines, Singapore per ADR 0021) but the deploy adapter is not provisioned."
-              echo "- Activation checklist and rollback: docs/runbooks/staging.md"
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
           bun scripts/deploy/deploy.mjs --environment "$OSTIA_ENVIRONMENT" --sha "$RELEASE_SHA"
           echo "deployed=true" >> "$GITHUB_OUTPUT"
       - name: Smoke the environment

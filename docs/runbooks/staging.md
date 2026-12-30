@@ -21,6 +21,21 @@ environment and explicitly performs no deployment; it never fakes one.
 | Production guard      | `scripts/deploy/guard.mjs`                                         | Refuses production unless staging deployed and smoked the same SHA and source digest within 168 hours, on a manual dispatch.                                                                                                      |
 | Deploy adapter        | `infra/<environment>/deploy.sh`                                    | Not committed yet. `scripts/deploy/deploy.mjs` refuses to run without it.                                                                                                                                                         |
 
+## Readiness before migrations
+
+`scripts/deploy/readiness.mjs` checks the deployment flag, presence of `DATABASE_URL`,
+an HTTPS `OSTIA_API_URL` origin and a nonempty adapter file at
+`infra/<environment>/deploy.sh`. The summary
+lists missing names only. A disabled staging run records pending evidence and skips
+migration, deploy and smoke, even if a database is already configured. An enabled
+but incomplete target fails before migration. Production must also pass the existing
+promotion guard and cannot proceed with deployment disabled.
+
+To verify configuration, dispatch staging with deployment disabled. The summary
+should list only `OSTIA_DEPLOY_ENABLED` once these prerequisites are present.
+This checks the workflow inputs. The remaining platform and identity setup is in
+[the staging bring-up checklist](./staging-bringup.md).
+
 ## One-time GitHub setup
 
 Create both environments under **Settings → Environments**:
@@ -102,8 +117,12 @@ blocked until `OSTIA_DEPLOY_ENABLED=true` has run staging successfully.
 ## Smoke
 
 ```sh
-bun scripts/deploy/smoke.mjs --base-url https://api.staging.example.invalid --sha <commit>
+OSTIA_ENVIRONMENT=staging bun scripts/deploy/smoke.mjs --base-url https://api.staging.example.invalid --sha <commit>
 ```
+
+The deploy job sets `OSTIA_ENVIRONMENT`. With that variable set, smoke requires
+both `/ready` and `/version` to report the target environment and the PostgreSQL
+`state` check to return `ok`. A skipped database check fails the deployment smoke.
 
 Expected endpoints:
 

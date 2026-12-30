@@ -45,3 +45,25 @@ describe('deploy workflow guard check', () => {
     );
   });
 });
+
+describe('deployment readiness', () => {
+  const steps = Bun.YAML.parse(real).jobs.deploy.steps;
+  const migration = steps.find((step) => step.name === 'Migration job');
+  const deploy = steps.find((step) => step.name === 'Deploy candidate');
+
+  test('a disabled or incomplete deployment cannot run migrations', () => {
+    expect(migration.if).toBe("steps.ready.outputs.enabled == 'true'");
+    expect(deploy.if).toBe(migration.if);
+    expect(steps.findIndex((step) => step.id === 'ready')).toBeGreaterThan(
+      steps.findIndex((step) => step.name === 'Production deploy guard'),
+    );
+    expect(steps.findIndex((step) => step.id === 'ready')).toBeLessThan(steps.indexOf(migration));
+  });
+
+  test('the workflow guard detects an unguarded migration', () => {
+    const broken = real.replace(/(name: Migration job\s+)if: [^\n]+/u, '$1');
+    expect(checkDeployWorkflow(broken)).toContain(
+      'migration job must require deployment readiness',
+    );
+  });
+});
