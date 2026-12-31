@@ -133,27 +133,28 @@ describe('deployment readiness', () => {
     ).toContain('deploy must compare the regenerated manifest to its verified release artifact');
   });
 
-  test('fails when the release manifest check moves after the migration job', () => {
-    const lines = real.split('\n');
-    const manifestStart = lines.findIndex((line) => line.includes('- name: Release manifest'));
-    const manifestEnd = lines.findIndex(
-      (line, index) => index > manifestStart && line.startsWith('      - name:'),
-    );
-    const manifestBlock = lines.slice(manifestStart, manifestEnd);
-    const withoutManifest = [...lines.slice(0, manifestStart), ...lines.slice(manifestEnd)];
-    const migrationStart = withoutManifest.findIndex((line) =>
-      line.includes('- name: Migration job'),
-    );
-    const migrationEnd = withoutManifest.findIndex(
-      (line, index) => index > migrationStart && line.startsWith('      - name:'),
-    );
-    const broken = [
-      ...withoutManifest.slice(0, migrationEnd),
-      ...manifestBlock,
-      ...withoutManifest.slice(migrationEnd),
-    ].join('\n');
-    expect(checkDeployWorkflow(broken)).toContain(
-      'deploy must compare the regenerated manifest to its verified release artifact',
-    );
-  });
+  test.each(['Production deploy guard', 'Migration job'])(
+    'fails when the release manifest check moves after %s',
+    (name) => {
+      const lines = real.split('\n');
+      const manifestStart = lines.findIndex((line) => line.includes('- name: Release manifest'));
+      const manifestEnd = lines.findIndex(
+        (line, index) => index > manifestStart && line.startsWith('      - name:'),
+      );
+      const manifestBlock = lines.slice(manifestStart, manifestEnd);
+      const withoutManifest = [...lines.slice(0, manifestStart), ...lines.slice(manifestEnd)];
+      const targetStart = withoutManifest.findIndex((line) => line.includes(`- name: ${name}`));
+      const targetEnd = withoutManifest.findIndex(
+        (line, index) => index > targetStart && line.startsWith('      - name:'),
+      );
+      const broken = [
+        ...withoutManifest.slice(0, targetEnd),
+        ...manifestBlock,
+        ...withoutManifest.slice(targetEnd),
+      ].join('\n');
+      expect(checkDeployWorkflow(broken)).toContain(
+        'deploy must compare the regenerated manifest to its verified release artifact',
+      );
+    },
+  );
 });
