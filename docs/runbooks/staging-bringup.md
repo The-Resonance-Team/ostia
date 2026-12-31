@@ -314,9 +314,11 @@ psql "$DATABASE_URL" -c 'SELECT version();'
 
 ### C3. Create the GitHub environments
 
-Under **Settings -> Environments**, create `staging` (no required reviewers,
-deployment branches limited to `main`) and `production` (required reviewers,
-same branch limit) as described in the [staging runbook](./staging.md). Verify:
+Under **Settings -> Environments**, configure `staging` for RC **tags** such as
+`v*-rc.*`, and `production` for stable **tags** such as `v*` with required
+reviewers, as described in the [staging runbook](./staging.md). A branch-only
+`main` policy does not authorize tag deployments. These settings remain
+maintainer-owned prerequisites, not changes made by this work. Verify:
 
 ```sh
 gh api 'repos/The-Resonance-Team/ostia/environments' --jq '.environments[].name'
@@ -397,7 +399,7 @@ other way around.
 
 This item is PENDING until C1 establishes a free-compatible target. Write an
 idempotent `infra/<environment>/deploy.sh` for that target, receiving
-`OSTIA_ENVIRONMENT` and `RELEASE_SHA` (see `scripts/deploy/deploy.mjs`). Do not
+`OSTIA_ENVIRONMENT`, `RELEASE_TAG` and `RELEASE_SHA` (see `scripts/deploy/deploy.mjs`). Do not
 commit a no-op adapter or deploy the placeholder worker. Both entry points
 enforce the checked-in cost block even when an adapter file exists:
 
