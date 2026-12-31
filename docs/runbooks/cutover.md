@@ -128,12 +128,11 @@ Ostia owns background work yet.
 
 1. Complete the [launch record](#launch-record-fill-before-step-1): schedule,
    SHA, manifest digest, contacts.
-2. Deploy the candidate to production with its staging evidence (manual
-   dispatch, approval environment):
+2. After a successful matching RC staging tag, promote the same main commit
+   with a stable tag and production environment approval (ADR 0024):
    ```sh
-   gh workflow run deploy.yml --repo The-Resonance-Team/ostia \
-     -f environment=production -f release-sha=<candidate-sha> \
-     -f staging-run-id=<successful-staging-deploy-run>
+   git tag -a v1.2.3 <candidate-sha> -m 'Release 1.2.3'
+   git push origin refs/tags/v1.2.3
    ```
    The production environment values (database, KMS, OAuth client, image
    repository) are maintainer-owned: **PENDING (maintainer)**.

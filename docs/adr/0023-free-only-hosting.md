@@ -4,6 +4,8 @@
 > Supersedes [0019](./0019-beta-hosting-substrate.md). Qualifies the deployment
 > and backup assumptions in [0020](./0020-postgresql-durable-state.md) and the
 > placement assumptions in [0021](./0021-beta-region-singapore.md).
+> [0024](./0024-tag-based-deployment.md) replaces the deployment trigger, not
+> this spending restriction.
 
 ## Context
 

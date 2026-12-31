@@ -6,15 +6,25 @@ import { deploymentReadiness } from './readiness.mjs';
 
 const candidate = {
   OSTIA_ENVIRONMENT: 'staging',
-  OSTIA_DEPLOY_ENABLED: 'true',
+  RELEASE_TAG: 'v1.2.3-rc.1',
+  RELEASE_SHA: 'a'.repeat(40),
   OSTIA_API_URL: 'https://api.staging.example.com',
   DATABASE_CONFIGURED: 'true',
 };
 
-test('partial setup cannot enable migrations while hosting is disabled', () => {
-  const result = deploymentReadiness({ ...candidate, OSTIA_DEPLOY_ENABLED: 'false' }, () => true);
+test('a release tag replaces the toggle but does not override hosting policy', () => {
+  const result = deploymentReadiness(candidate, () => true);
   expect(result.enabled).toBe(false);
-  expect(result.missing).toContain('OSTIA_DEPLOY_ENABLED');
+  expect(result.configured).toBe(true);
+  expect(result.missing).toEqual(['CLOUDFLARE_CONTAINERS_PAID_APPROVAL']);
+});
+
+test('an absent, malformed or wrong-environment tag cannot configure a target', () => {
+  for (const RELEASE_TAG of ['', 'main', 'v1.2.3', 'v01.2.3-rc.1']) {
+    expect(deploymentReadiness({ ...candidate, RELEASE_TAG }, () => true).missing).toContain(
+      'RELEASE_TAG',
+    );
+  }
 });
 
 test('preflight lists missing names without logging the supplied values', () => {
@@ -86,8 +96,8 @@ test('CLI blocks migration for an empty adapter or a directory and never runs th
     writeFileSync(adapter, 'touch adapter-ran\n');
     expect(run()).toEqual([1, 'enabled=false']);
     expect(existsSync(join(dir, 'adapter-ran'))).toBe(false);
-    expect(run({ OSTIA_DEPLOY_ENABLED: 'false' })).toEqual([0, 'enabled=false']);
-    expect(run({ OSTIA_ENVIRONMENT: 'production', OSTIA_DEPLOY_ENABLED: 'false' })).toEqual([
+    expect(run({ RELEASE_TAG: '' })).toEqual([1, 'enabled=false']);
+    expect(run({ OSTIA_ENVIRONMENT: 'production', RELEASE_TAG: 'v1.2.3' })).toEqual([
       1,
       'enabled=false',
     ]);

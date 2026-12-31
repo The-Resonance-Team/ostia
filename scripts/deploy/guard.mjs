@@ -5,17 +5,19 @@
  * Production promotes only a candidate that staging already deployed and
  * smoked: the staging evidence artifact must name the same commit and the same
  * sourceDigest, report a real deploy and a passing smoke, and be recent. The
- * guard also refuses anything that is not a manual dispatch, so production
- * always goes through the approval environment.
+ * stable tag must match the RC version. The workflow still runs production
+ * behind its approval environment; tags do not waive approval or cost policy.
  *
  * Usage:
  *   bun scripts/deploy/guard.mjs --environment production --sha <commit> \
+ *     --tag <vX.Y.Z> --staging-run-id <run> --event push \
  *     --staging-evidence .scratch/staging-evidence/evidence.json \
  *     --manifest .scratch/release/manifest.json
  */
 import { existsSync, readFileSync } from 'node:fs';
+import { tagTarget } from './tag.mjs';
 
-export const STAGING_EVIDENCE_SCHEMA_VERSION = 1;
+export const STAGING_EVIDENCE_SCHEMA_VERSION = 2;
 export const DEFAULT_MAX_AGE_HOURS = 168;
 export const SOURCE_DIGEST = /^sha256:[0-9a-f]{64}$/u;
 export const COMMIT = /^[0-9a-f]{40}$/u;
@@ -70,6 +72,8 @@ export function verifyStagingEvidence({
 export function verifyProductionGuard({
   environment,
   eventName,
+  releaseTag,
+  stagingRunId,
   evidence,
   sha,
   sourceDigest,
@@ -83,8 +87,30 @@ export function verifyProductionGuard({
   if (environment !== 'production') {
     problems.push('the production guard only applies to production, got ' + String(environment));
   }
-  if (eventName !== 'workflow_dispatch') {
-    problems.push('production deploys must be a manual dispatch of an approved candidate');
+  let target;
+  try {
+    target = tagTarget(releaseTag);
+  } catch {
+    /* reported below without supplied values */
+  }
+  if (eventName !== 'push' || target?.environment !== 'production') {
+    problems.push('production deploys require a stable release tag push and environment approval');
+  }
+  let staging;
+  try {
+    staging = tagTarget(evidence?.releaseTag);
+  } catch {
+    /* reported below */
+  }
+  if (!target || staging?.environment !== 'staging' || staging.version !== target.version) {
+    problems.push('staging evidence must name a matching RC release tag');
+  }
+  if (
+    !/^[1-9][0-9]*$/u.test(stagingRunId ?? '') ||
+    evidence?.runId !== stagingRunId ||
+    evidence?.workflow !== 'deploy'
+  ) {
+    problems.push('staging evidence must belong to the selected deploy run');
   }
   problems.push(...verifyStagingEvidence({ evidence, sha, sourceDigest, now, maxAgeHours }));
   return problems;
@@ -100,6 +126,8 @@ if (import.meta.main) {
     const environment = option('--environment', process.env.OSTIA_ENVIRONMENT);
     const sha = option('--sha', process.env.RELEASE_SHA);
     const eventName = option('--event', process.env.GITHUB_EVENT_NAME ?? '');
+    const releaseTag = option('--tag', process.env.RELEASE_TAG);
+    const stagingRunId = option('--staging-run-id', process.env.STAGING_RUN_ID);
     const evidencePath = option('--staging-evidence', undefined);
     const manifestPath = option('--manifest', undefined);
     const maxAgeHours = Number(option('--max-age-hours', DEFAULT_MAX_AGE_HOURS));
@@ -116,6 +144,8 @@ if (import.meta.main) {
     const problems = verifyProductionGuard({
       environment,
       eventName,
+      releaseTag,
+      stagingRunId,
       evidence,
       sha,
       sourceDigest: manifest.sourceDigest,

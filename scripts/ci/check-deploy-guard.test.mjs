@@ -33,9 +33,11 @@ describe('deploy workflow guard check', () => {
     );
   });
 
-  test('fails when the staging run input is removed', () => {
+  test('fails when the verified staging run output is removed', () => {
     const broken = real.replace(/^\s+staging-run-id:.*$/mu, '');
-    expect(checkDeployWorkflow(broken)).toContain('deploy workflow must take the staging run id');
+    expect(checkDeployWorkflow(broken)).toContain(
+      'verified candidate must provide the staging run id',
+    );
   });
 
   test('fails when the approval environment is dropped', () => {
@@ -69,17 +71,52 @@ describe('deployment readiness', () => {
   });
 
   test('preflight and direct deploy receive the same secret-free inputs', () => {
-    expect(job.env.OSTIA_DEPLOY_ENABLED).toBe('${{ vars.OSTIA_DEPLOY_ENABLED }}');
+    expect(job.env.RELEASE_TAG).toBe('${{ needs.candidate.outputs.tag }}');
+    expect(job.env.RELEASE_SHA).toBe('${{ needs.candidate.outputs.sha }}');
     expect(job.env.OSTIA_API_URL).toBe('${{ vars.OSTIA_API_URL }}');
     expect(job.env.DATABASE_CONFIGURED).toBe("${{ secrets.DATABASE_URL != '' }}");
     expect(job.env.DATABASE_URL).toBeUndefined();
     expect(steps.find((step) => step.id === 'ready').env).toBeUndefined();
     expect(steps.find((step) => step.id === 'deploy').env).toBeUndefined();
-    for (const name of ['OSTIA_DEPLOY_ENABLED', 'OSTIA_API_URL', 'DATABASE_CONFIGURED']) {
+    for (const name of ['OSTIA_API_URL', 'DATABASE_CONFIGURED']) {
       const broken = real.replace(new RegExp(`^ {6}${name}:.*\\n`, 'm'), '');
       expect(
         checkDeployWorkflow(broken).some((problem) => problem.includes('both deploy entry points')),
       ).toBe(true);
     }
+  });
+
+  test('only tag pushes request deployment; no main-release or dispatch fallback exists', () => {
+    const workflow = Bun.YAML.parse(real);
+    expect(workflow.on).toEqual({ push: { tags: ['v*'] } });
+    expect(job.needs).toBe('candidate');
+    expect(job.environment.name).toBe('${{ needs.candidate.outputs.environment }}');
+    expect(Object.keys(job.env).sort()).toEqual([
+      'DATABASE_CONFIGURED',
+      'OSTIA_API_URL',
+      'OSTIA_ENVIRONMENT',
+      'RELEASE_SHA',
+      'RELEASE_TAG',
+    ]);
+    for (const event of ['workflow_run', 'workflow_dispatch']) {
+      const broken = real.replace('on:\n', `on:\n  ${event}:\n`);
+      expect(checkDeployWorkflow(broken)).toContain(
+        'deploy must trigger only on release tag pushes',
+      );
+    }
+  });
+
+  test('candidate selection and tag revalidation cannot be dropped', () => {
+    for (const command of ['scripts/deploy/tag.mjs', 'scripts/deploy/candidate.mjs']) {
+      expect(checkDeployWorkflow(real.replaceAll(command, 'missing.mjs')).length).toBeGreaterThan(
+        0,
+      );
+    }
+    expect(checkDeployWorkflow(real.replace('needs: candidate', 'needs: []'))).toContain(
+      'deploy must depend on verified candidate',
+    );
+    expect(checkDeployWorkflow(real.replace('github.event.forced == false', 'true'))).toContain(
+      'candidate must reject foreign repositories, deletions and replaced tags',
+    );
   });
 });
