@@ -77,8 +77,9 @@ created exactly one and all five calls returned the same `workspaceId`.
 
 ## What the numbers do not prove
 
-- Nothing about the Fly.io/Machines bundle or the Singapore network (ADR 0019,
-  0021): the API and PostgreSQL shared one machine.
+- Nothing about a hosted runtime or the Singapore network (ADR 0021, 0023):
+  the API and PostgreSQL shared one machine. The paid bundle in the superseded
+  ADR 0019 is not the active hosting plan.
 - Nothing about multi-worker behaviour: this is one Bun process and one
   database pool.
 - Nothing about real Provider latency, real users or a real browser session;

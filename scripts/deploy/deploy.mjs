@@ -2,40 +2,40 @@
 /**
  * Run the hosting adapter for one environment.
  *
- * Hosting is decided (ADR 0019: containers on one managed platform, Fly.io
- * selected; ADR 0021: Singapore), but the platform adapter is not committed
- * yet. Once it is, infra/<environment>/deploy.sh receives the release SHA and
- * performs the real deployment. Until then this script refuses to pretend a
- * deploy happened.
+ * Apply the same cost and configuration checks as preflight before invoking
+ * infra/<environment>/deploy.sh. ADR 0023 keeps hosting free-only; a configured
+ * adapter alone is not permission to spend or evidence of a real deployment.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { deploymentReadiness } from './readiness.mjs';
 
 const argv = process.argv.slice(2);
 const option = (name) => {
   const index = argv.indexOf(name);
-  return index === -1 ? undefined : argv[index + 1];
+  return index === -1 ? undefined : (argv[index + 1] ?? '');
 };
 
 const environment = option('--environment') ?? process.env.OSTIA_ENVIRONMENT;
 const sha = option('--sha') ?? process.env.RELEASE_SHA;
-if (!environment || !sha) {
+if (!['staging', 'production'].includes(environment) || !/^[a-f0-9]{40}$/u.test(sha ?? '')) {
   console.error(
-    'Usage: bun scripts/deploy/deploy.mjs --environment <staging|production> --sha <commit>',
+    'Usage: bun scripts/deploy/deploy.mjs --environment <staging|production> --sha <40-character commit SHA>',
   );
   process.exit(2);
 }
 
-const adapter = 'infra/' + environment + '/deploy.sh';
-if (!existsSync(adapter)) {
+const { enabled, missing } = deploymentReadiness({
+  ...process.env,
+  OSTIA_ENVIRONMENT: environment,
+});
+if (!enabled) {
   console.error(
-    'No deploy adapter at ' +
-      adapter +
-      '. Hosting is decided (ADR 0019), but the deploy adapter is not provisioned; refusing to fake a deploy. See docs/runbooks/staging.md.',
+    `Deployment blocked. Missing or blocked: ${missing.join(', ')}. No provider invoked. Hosting blockers are not approval variables. See docs/runbooks/staging.md.`,
   );
   process.exit(1);
 }
 
+const adapter = 'infra/' + environment + '/deploy.sh';
 console.log(JSON.stringify({ event: 'deploy.start', environment, sha, adapter }));
 const result = spawnSync('bash', [adapter], {
   stdio: 'inherit',

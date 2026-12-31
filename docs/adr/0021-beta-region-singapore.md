@@ -2,6 +2,9 @@
 
 > **Status:** Accepted (2026-12-16, maintainer approved). Revisit when beta
 > users appear outside Vietnam.
+> [0023](./0023-free-only-hosting.md) replaces the paid container topology.
+> Singapore remains preferred, but the placement and private connectivity of
+> any selected free runtime and database still require verification.
 
 ## Context
 

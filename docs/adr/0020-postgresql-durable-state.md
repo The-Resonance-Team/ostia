@@ -1,6 +1,9 @@
 # Use managed PostgreSQL for durable state with guarded reservations and fenced job leases
 
 > **Status:** Accepted (2026-12-16, maintainer approved).
+> [0023](./0023-free-only-hosting.md) retains the PostgreSQL contracts but
+> prohibits purchasing a managed plan or trial. A free database and its backup
+> limits must be verified; the production PITR requirement remains unmet.
 
 ## Context
 

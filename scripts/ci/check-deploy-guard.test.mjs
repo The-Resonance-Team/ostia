@@ -47,7 +47,8 @@ describe('deploy workflow guard check', () => {
 });
 
 describe('deployment readiness', () => {
-  const steps = Bun.YAML.parse(real).jobs.deploy.steps;
+  const job = Bun.YAML.parse(real).jobs.deploy;
+  const steps = job.steps;
   const migration = steps.find((step) => step.name === 'Migration job');
   const deploy = steps.find((step) => step.name === 'Deploy candidate');
 
@@ -65,5 +66,20 @@ describe('deployment readiness', () => {
     expect(checkDeployWorkflow(broken)).toContain(
       'migration job must require deployment readiness',
     );
+  });
+
+  test('preflight and direct deploy receive the same secret-free inputs', () => {
+    expect(job.env.OSTIA_DEPLOY_ENABLED).toBe('${{ vars.OSTIA_DEPLOY_ENABLED }}');
+    expect(job.env.OSTIA_API_URL).toBe('${{ vars.OSTIA_API_URL }}');
+    expect(job.env.DATABASE_CONFIGURED).toBe("${{ secrets.DATABASE_URL != '' }}");
+    expect(job.env.DATABASE_URL).toBeUndefined();
+    expect(steps.find((step) => step.id === 'ready').env).toBeUndefined();
+    expect(steps.find((step) => step.id === 'deploy').env).toBeUndefined();
+    for (const name of ['OSTIA_DEPLOY_ENABLED', 'OSTIA_API_URL', 'DATABASE_CONFIGURED']) {
+      const broken = real.replace(new RegExp(`^ {6}${name}:.*\\n`, 'm'), '');
+      expect(
+        checkDeployWorkflow(broken).some((problem) => problem.includes('both deploy entry points')),
+      ).toBe(true);
+    }
   });
 });

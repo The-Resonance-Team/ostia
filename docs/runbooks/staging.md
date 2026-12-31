@@ -1,11 +1,34 @@
 # Staging environment runbook
 
-Status: **pipeline ready, hosting decided, infrastructure not provisioned**.
-ADR 0019 selects Fly.io Machines for the beta bundle, ADR 0020 managed
-PostgreSQL for durable state and ADR 0021 Singapore as the single region; the
-domain and identity provider are still one-time setup. Until the adapter and
-the GitHub environment values exist, the deploy workflow validates the
-environment and explicitly performs no deployment; it never fakes one.
+Status: **pipeline guarded; free-compatible hosting and adapter not ready**.
+[ADR 0023](../adr/0023-free-only-hosting.md) replaces the paid container plan.
+This work must not upgrade Cloudflare or Vercel, start a trial, confirm a
+payment or create a usage-billed resource. PostgreSQL remains required
+(ADR 0020), with Singapore preferred where the free products support it
+(ADR 0021). The workflow reports pending evidence, not a pretend deployment.
+
+## Current activation blockers
+
+Account observations were checked in the signed-in browser on **2026-12-31**.
+They are a dated record, not a live account monitor. No subscription, payment,
+credential, project or hosting resource was changed during that check.
+
+| Area                     | Observation or code constraint                                                                                                                                                                                      | What must happen before activation                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare runtime       | The account is Free. [Containers require Workers Paid](https://developers.cloudflare.com/containers/pricing/), starting with the Workers subscription plus usage.                                                   | Do not activate Containers under this decision. Implement and verify a free-compatible runtime, or obtain a separate explicit cost decision first.                |
+| Vercel                   | The Hobby dashboard reports deployments paused until 2027-01-15 after fair-use excess.                                                                                                                              | Recheck the account after the pause; do not upgrade or assume that the date alone restores deploy access.                                                         |
+| API compatibility        | The API uses `Bun.SQL` in `apps/api/src/platform/database.ts`. The fetched [Vercel Bun runtime docs](https://vercel.com/docs/functions/runtimes/bun) do not establish support for the repository's `bun@1.5.0` pin. | Verify the actual build/runtime combination before choosing an adapter. Do not silently downgrade the workspace or label Node compatibility as Bun compatibility. |
+| PostgreSQL               | No hosted staging database or verified free plan is available to this work. The optional database sign-in handoff is still pending.                                                                                 | Complete authorized sign-in and verify the free plan, credentials, connection limits and backup/restore limits. No trial or paid database is allowed.             |
+| Identity                 | `PlatformModule` defaults to `UnavailableIdentityProvider`; only the test fixture implements sign-in.                                                                                                               | Implement and verify the real identity provider. Adding an OAuth client id alone cannot complete this item.                                                       |
+| Worker                   | `apps/worker/src/index.ts` throws `No worker job is implemented yet`. The API has collector and job primitives, not a complete standalone worker.                                                                   | Implement the required worker handlers and verify their runtime. Do not deploy the placeholder or treat the working migration CLI as a business worker.           |
+| TCP proxy                | The private, long-lived listener in [the proxy runbook](./proxy.md) has no verified free hosting path.                                                                                                              | Verify private routing and listener support without assuming the old shared container network exists.                                                             |
+| Adapter and hosted smoke | No free-compatible bundle adapter, staging API origin or hosted smoke exists.                                                                                                                                       | Complete the checks above, add a real adapter and verify the same release SHA through the hosted smoke.                                                           |
+
+These blockers do not authorize a D1 migration or a database on ephemeral
+container disk. The existing transaction and RLS contracts stay in place.
+For any future Vercel adapter, note that the [NestJS deployment docs](https://vercel.com/docs/frameworks/backend/nestjs)
+warn that the first deployment of a new project is production even without
+`--prod`. Do not create such a deployment as an alleged staging-only test.
 
 ## What is wired
 
@@ -16,6 +39,7 @@ environment and explicitly performs no deployment; it never fakes one.
 | Environment manifest  | `infra/environments/environments.json`                             | Required variable names, URL keys and the only keys allowed to share a value. Checked by `scripts/ci/check-environments.mjs` in CI and in the deploy job.                                                                         |
 | Example configuration | `infra/environments/staging.env.example`, `production.env.example` | Fake values only, all hosts under `.invalid`.                                                                                                                                                                                     |
 | Migration job         | `apps/worker/src/migrate-cli.ts`                                   | Runs `bun run migrate` with `DATABASE_URL` before the deploy step. Advisory-locked, transactional, checksum-verified.                                                                                                             |
+| Hosting policy        | `scripts/deploy/hosting-policy.mjs`                                | A checked-in block prevents activation of the evaluated paid container runtime under the free-only decision. It has no environment-variable bypass.                                                                               |
 | Smoke                 | `scripts/deploy/smoke.mjs`                                         | Calls `/health`, `/ready` and `/version` and checks the deployed SHA.                                                                                                                                                             |
 | Staging evidence      | `scripts/deploy/record-staging.mjs`                                | Records the SHA, source digest, deployed flag and smoke result as the `staging-evidence` artifact. Production reads it.                                                                                                           |
 | Production guard      | `scripts/deploy/guard.mjs`                                         | Refuses production unless staging deployed and smoked the same SHA and source digest within 168 hours, on a manual dispatch.                                                                                                      |
@@ -24,16 +48,27 @@ environment and explicitly performs no deployment; it never fakes one.
 ## Readiness before migrations
 
 `scripts/deploy/readiness.mjs` checks the deployment flag, presence of `DATABASE_URL`,
-an HTTPS `OSTIA_API_URL` origin and a nonempty adapter file at
-`infra/<environment>/deploy.sh`. The summary
+an HTTPS `OSTIA_API_URL` origin, a nonempty adapter file at
+`infra/<environment>/deploy.sh` and the checked-in hosting policy. The summary
 lists missing names only. A disabled staging run records pending evidence and skips
 migration, deploy and smoke, even if a database is already configured. An enabled
 but incomplete target fails before migration. Production must also pass the existing
 promotion guard and cannot proceed with deployment disabled.
 
-To verify configuration, dispatch staging with deployment disabled. The summary
-should list only `OSTIA_DEPLOY_ENABLED` once these prerequisites are present.
-This checks the workflow inputs. The remaining platform and identity setup is in
+`CLOUDFLARE_CONTAINERS_PAID_APPROVAL` names the current hosting block; it is
+not an approval variable. A similarly named environment variable has no effect.
+Even a fully configured target remains disabled while this block exists.
+The `configured` field of the readiness function describes the ordinary
+prerequisites, not permission to deploy. The workflow exposes only `enabled`.
+
+`scripts/deploy/deploy.mjs` repeats the same readiness checks before running an
+adapter. It accepts only `staging` or `production` and a full 40-character
+lowercase hexadecimal SHA. Both entry points receive the same secret-free
+workflow inputs; the database value is provided only to the migration step.
+
+To verify configuration, dispatch staging with deployment disabled. It must
+still report the hosting block even when all ordinary inputs are present.
+This checks refusal and workflow inputs, not hosted availability. Remaining setup is in
 [the staging bring-up checklist](./staging-bringup.md).
 
 ## One-time GitHub setup
@@ -47,20 +82,20 @@ Then add the values. The names are identical in both environments; the
 values must not be, except the keys the manifest marks shared
 (`OSTIA_LOG_FORMAT`).
 
-| Kind     | Name                   | Staging                   | Production                  |
-| -------- | ---------------------- | ------------------------- | --------------------------- |
-| Variable | `OSTIA_DEPLOY_ENABLED` | `false` until the adapter | `false`                     |
-| Variable | `OSTIA_API_URL`        | staging API origin        | production API origin       |
-| Variable | `OSTIA_WEB_URL`        | staging web origin        | production web origin       |
-| Variable | `IMAGE_REPOSITORY`     | staging image repository  | production image repository |
-| Variable | `OSTIA_LOG_FORMAT`     | `json` (shared)           | `json`                      |
-| Secret   | `DATABASE_URL`         | staging PostgreSQL        | production PostgreSQL       |
-| Secret   | `KMS_KEY_ID`           | staging key               | production key              |
-| Secret   | `OAUTH_CLIENT_ID`      | staging OAuth client      | production OAuth client     |
+| Kind     | Name                   | Staging                  | Production                  |
+| -------- | ---------------------- | ------------------------ | --------------------------- |
+| Variable | `OSTIA_DEPLOY_ENABLED` | `false` while blocked    | `false`                     |
+| Variable | `OSTIA_API_URL`        | staging API origin       | production API origin       |
+| Variable | `OSTIA_WEB_URL`        | staging web origin       | production web origin       |
+| Variable | `IMAGE_REPOSITORY`     | staging image repository | production image repository |
+| Variable | `OSTIA_LOG_FORMAT`     | `json` (shared)          | `json`                      |
+| Secret   | `DATABASE_URL`         | staging PostgreSQL       | production PostgreSQL       |
+| Secret   | `KMS_KEY_ID`           | staging key              | production key              |
+| Secret   | `OAUTH_CLIENT_ID`      | staging OAuth client     | production OAuth client     |
 
-Hosting-specific values (container registry token, DNS credentials, TLS
-issuer) are added to the same table when the Fly.io adapter is provisioned
-(ADR 0019).
+Hosting-specific values are added only after a free-compatible runtime and
+adapter have been verified under ADR 0023. Do not create provider tokens or
+resources for the superseded Fly.io plan.
 Never copy a production credential into staging or the other way around.
 
 ## Deploy
@@ -99,20 +134,25 @@ stops before the migration job.
 Because a skipped staging deploy records `deployed: false`, production stays
 blocked until `OSTIA_DEPLOY_ENABLED=true` has run staging successfully.
 
-## Activation checklist (ADR 0019-0022 accepted)
+## Activation checklist (currently blocked by ADR 0023)
 
-1. Provision the Fly.io app, its managed PostgreSQL and the Cloudflare DNS/TLS
-   for the beta domain in Singapore (ADR 0019-0021).
-2. Add the provider adapter at `infra/<environment>/deploy.sh`. It receives
-   `OSTIA_ENVIRONMENT` and `RELEASE_SHA` and must be idempotent.
-3. Provision staging resources under a separate project/account from
-   production, with its own database, KMS key, OAuth client and image
-   repository.
-4. Fill the GitHub environment variables and secrets above; set
-   `OSTIA_API_URL` to the real staging origin.
-5. Set `OSTIA_DEPLOY_ENABLED=true` for staging only, dispatch once, and keep
-   the `smoke.ok` line as evidence.
-6. Enable production only after staging has run for a release cycle.
+1. Resolve the compatibility and account blockers above without a paid
+   upgrade, trial or billable resource. Any change to the spending policy
+   requires a separate explicit maintainer decision first.
+2. Verify the real identity implementation, worker and private TCP path;
+   do not confuse their fixtures or primitives with complete runtimes.
+3. Add an idempotent provider adapter at `infra/<environment>/deploy.sh` for
+   the verified target. It receives `OSTIA_ENVIRONMENT` and `RELEASE_SHA`.
+   Cover successful and failed provider calls with simulated CLIs before any
+   authorized live test. The current refusal tests do not cover a successful
+   provider deployment.
+4. Remove the checked-in hosting block only in the reviewed implementation
+   of the verified free runtime. Keep staging resources separate from
+   production and provide the environment values without committing secrets.
+5. Only after those steps, set `OSTIA_DEPLOY_ENABLED=true` for staging,
+   dispatch once, and retain the hosted `smoke.ok` and staging artifact.
+6. Production remains outside this work. A later production promotion still
+   requires the existing approval and same-candidate staging evidence.
 
 ## Smoke
 
@@ -152,7 +192,15 @@ The web runtime serves the same shape at `/api/health` and `/api/version`.
 
 ```sh
 bun scripts/ci/check-environments.mjs
+bun test scripts/deploy scripts/ci/check-deploy-guard.test.mjs
 bun run check
 bun run test
 bun run build
 ```
+
+The policy tests exercise the CLIs from a temporary configured target with
+simulated provider executables and confirm that no provider is invoked.
+The API integration suite also runs the smoke CLI against the real API and
+disposable PostgreSQL, including wrong-SHA, wrong-environment and missing-DB
+refusals. None of these tests creates hosted staging evidence. Run local
+PostgreSQL through Docker and remove only that test's resources afterwards.

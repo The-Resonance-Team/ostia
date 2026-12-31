@@ -31,9 +31,10 @@ stay in Hub.
 Ostia's own decisions continue the numbering at 0019: `NNNN-short-title.md`
 with status, context, decision and consequences.
 
-| ADR                                                  | Title                                                                                    | Status   |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- | -------- |
-| [0019](./0019-beta-hosting-substrate.md)             | Run the beta bundle as containers on one managed platform                                | accepted |
-| [0020](./0020-postgresql-durable-state.md)           | Use managed PostgreSQL for durable state with guarded reservations and fenced job leases | accepted |
-| [0021](./0021-beta-region-singapore.md)              | Run the beta in one region: Singapore (ap-southeast-1)                                   | accepted |
-| [0022](./0022-wildcard-hosts-and-tenant-sessions.md) | Serve tenants on wildcard subdomains with host-scoped sessions                           | accepted |
+| ADR                                                  | Title                                                                                    | Status             |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------ |
+| [0019](./0019-beta-hosting-substrate.md)             | Run the beta bundle as containers on one managed platform                                | superseded by 0023 |
+| [0020](./0020-postgresql-durable-state.md)           | Use managed PostgreSQL for durable state with guarded reservations and fenced job leases | accepted           |
+| [0021](./0021-beta-region-singapore.md)              | Run the beta in one region: Singapore (ap-southeast-1)                                   | accepted           |
+| [0022](./0022-wildcard-hosts-and-tenant-sessions.md) | Serve tenants on wildcard subdomains with host-scoped sessions                           | accepted           |
+| [0023](./0023-free-only-hosting.md)                  | Keep hosting free-only and block activation until a compatible runtime is verified       | accepted           |

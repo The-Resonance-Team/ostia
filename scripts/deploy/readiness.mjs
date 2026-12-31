@@ -1,4 +1,5 @@
 import { appendFileSync, statSync } from 'node:fs';
+import { HOSTING_BLOCKERS } from './hosting-policy.mjs';
 
 function isApiOrigin(value) {
   try {
@@ -33,14 +34,16 @@ export function deploymentReadiness(env, adapterReady = hasAdapter) {
   if (!isApiOrigin(env.OSTIA_API_URL)) missing.push('OSTIA_API_URL');
   const adapter = `infra/${environment}/deploy.sh`;
   if (!adapterReady(adapter)) missing.push(adapter);
-  return { enabled: missing.length === 0, missing };
+  const configured = missing.length === 0;
+  missing.push(...HOSTING_BLOCKERS);
+  return { configured, enabled: missing.length === 0, missing };
 }
 
 if (import.meta.main) {
   const { enabled, missing } = deploymentReadiness(process.env);
   appendFileSync(process.env.GITHUB_OUTPUT, `enabled=${enabled}\n`);
   if (!enabled) {
-    const message = `Deployment pending. Missing or invalid: ${missing.join(', ')}. No migration or deployment attempted.`;
+    const message = `Deployment pending. Missing or blocked: ${missing.join(', ')}. No migration or deployment attempted. Hosting blockers are reviewed source, not approval variables (ADR 0023).`;
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
       `## Deployment pending\n\n${message}\n\nSee docs/runbooks/staging.md.\n`,
