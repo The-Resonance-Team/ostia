@@ -82,7 +82,7 @@ export function fixture(run) {
         "const path = require('node:path');",
         "const responses = JSON.parse(fs.readFileSync(process.env.FAKE_RESPONSES, 'utf8'));",
         'const args = process.argv.slice(2);',
-        "fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify(args) + (process.env.GH_TOKEN === 'fixture-environment-token' ? ' dedicated-token' : '') + '\\n');",
+        "fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify(args) + '\\n');",
         "if (responses.fail) { console.error('fixture-private-token'); process.exit(1); }",
         "if (args[0] === 'api') {",
         "  const endpoint = args.find((arg) => arg.startsWith('repos/'));",
@@ -101,10 +101,21 @@ export function fixture(run) {
       ].join('\n'),
     { mode: 0o755 },
   );
-  const invoke = (
-    tag = 'v1.2.3-rc.1',
-    { candidateEnvironmentToken = 'fixture-environment-token' } = {},
-  ) => {
+  writeFileSync(
+    join(bin, 'curl'),
+    `#!${process.execPath}\n` +
+      [
+        "const fs = require('node:fs');",
+        `const responses = JSON.parse(fs.readFileSync(${JSON.stringify(join(dir, 'responses.json'))}, 'utf8'));`,
+        'const args = process.argv.slice(2);',
+        `fs.appendFileSync(${JSON.stringify(join(dir, 'gh.log'))}, JSON.stringify(args) + ' public-read\\n');`,
+        "if (process.env.GH_TOKEN || process.env.GITHUB_TOKEN || args[0] !== '--disable' || args.some((arg) => /authorization|bearer/iu.test(arg))) process.exit(2);",
+        "if (responses.publicFailure) { console.error('fixture-private-response'); process.exit(22); }",
+        "console.log(JSON.stringify(responses['production-environment']));",
+      ].join('\n'),
+    { mode: 0o755 },
+  );
+  const invoke = (tag = 'v1.2.3-rc.1') => {
     const output = join(dir, 'output');
     const data = join(dir, 'responses.json');
     const log = join(dir, 'gh.log');
@@ -116,9 +127,6 @@ export function fixture(run) {
       env: {
         PATH: bin,
         GH_TOKEN: 'fixture-only',
-        ...(candidateEnvironmentToken
-          ? { CANDIDATE_ENVIRONMENT_TOKEN: candidateEnvironmentToken }
-          : {}),
         GITHUB_REPOSITORY: repo,
         RELEASE_SHA: sha,
         RELEASE_TAG: tag,

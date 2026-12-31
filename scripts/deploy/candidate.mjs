@@ -10,35 +10,59 @@ import { SOURCE_DIGEST, verifyProductionGuard } from './guard.mjs';
 import { tagTarget } from './tag.mjs';
 
 function gh(...args) {
-  return ghWithToken(undefined, args);
-}
-
-function ghWithToken(token, args) {
   try {
     return execFileSync('gh', args, {
       encoding: 'utf8',
       stdio: 'pipe',
       timeout: 30_000,
-      env: token ? { ...process.env, GH_TOKEN: token, GITHUB_TOKEN: token } : process.env,
     });
   } catch {
     throw new Error('GitHub candidate lookup failed; no deployment authorized');
   }
 }
 
-function api(path, fields = {}, token) {
+function api(path, fields = {}) {
   try {
     return JSON.parse(
-      ghWithToken(token, [
+      gh(
         'api',
         '--method',
         'GET',
         path,
         ...Object.entries(fields).flatMap(([key, value]) => ['-f', `${key}=${value}`]),
-      ]),
+      ),
     );
   } catch {
     throw new Error('GitHub candidate lookup failed; no deployment authorized');
+  }
+}
+
+function productionApproval(repository) {
+  // Public metadata needs no extra credential. Disabling curl config and
+  // withholding the runner environment keep this GET unauthenticated.
+  // https://docs.github.com/en/rest/deployments/environments#get-an-environment
+  try {
+    return JSON.parse(
+      execFileSync(
+        'curl',
+        [
+          '--disable',
+          '--fail',
+          '--silent',
+          '--show-error',
+          '--max-time',
+          '30',
+          '--header',
+          'Accept: application/vnd.github+json',
+          `https://api.github.com/repos/${repository}/environments/production`,
+        ],
+        { encoding: 'utf8', stdio: 'pipe', timeout: 35_000, env: { PATH: process.env.PATH } },
+      ),
+    );
+  } catch {
+    throw new Error(
+      'Public production environment reviewer lookup failed; no deployment authorized',
+    );
   }
 }
 
@@ -149,23 +173,7 @@ try {
 
   let stagingRunId = '';
   if (target.environment === 'production') {
-    // The workflow token (contents:read + actions:read) cannot read the
-    // Environments API; no grantable workflow permission covers it. Require
-    // the dedicated read-only credential wired in by the maintainer.
-    const environmentToken = process.env.CANDIDATE_ENVIRONMENT_TOKEN;
-    if (!environmentToken) {
-      throw new Error(
-        'Production reviewer check requires CANDIDATE_ENVIRONMENT_TOKEN with Environments read access; no deployment authorized',
-      );
-    }
-    let approval;
-    try {
-      approval = api(`repos/${repository}/environments/production`, {}, environmentToken);
-    } catch {
-      throw new Error(
-        'Production environment reviewer lookup failed with CANDIDATE_ENVIRONMENT_TOKEN; no deployment authorized',
-      );
-    }
+    const approval = productionApproval(repository);
     const reviewers = Array.isArray(approval?.protection_rules)
       ? approval.protection_rules.find((rule) => rule.type === 'required_reviewers')?.reviewers
       : undefined;

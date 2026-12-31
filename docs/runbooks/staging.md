@@ -97,22 +97,17 @@ unprotected approval settings fail closed instead of allowing Actions to
 create an unprotected production environment. This read does not change
 repository settings.
 
-The candidate job's workflow token (`contents: read` and `actions: read`)
-cannot read `GET /repos/{repository}/environments/production`: no scope in
-the workflow `permissions:` block grants Environments read. Maintainer-owned
-follow-up before any stable promotion: create a dedicated, least-privilege
-credential scoped only to this repository with Environments read (a
-fine-grained PAT with that repository permission set to read-only), store it as
-the repository secret `CANDIDATE_ENVIRONMENT_TOKEN`, and wire that one
-secret into the candidate step in `.github/workflows/deploy.yml` as
-`CANDIDATE_ENVIRONMENT_TOKEN: ${{ secrets.CANDIDATE_ENVIRONMENT_TOKEN }}`
-(alongside the existing workflow-token `GH_TOKEN`, which still covers the
-Actions lookups). Until that workflow line and secret exist, every stable
-candidate fails closed with an error naming `CANDIDATE_ENVIRONMENT_TOKEN`;
-RC/staging selection is unaffected. Verify the real credential can read
-the production environment and its required reviewers before relying on a
-stable tag: the simulated `gh` fixture in `candidate-fixture.mjs` supplies
-a fake dedicated token and cannot prove hosted token scopes.
+This repository is public. The production reviewer lookup is an
+unauthenticated HTTPS GET with curl configuration disabled and no runner
+credentials in the child environment. GitHub's
+[Get an environment documentation](https://docs.github.com/en/rest/deployments/environments#get-an-environment)
+allows public-resource reads without authentication; it lists Actions read
+for authenticated fine-grained tokens. No additional repository secret or
+personal access token is required. Actions run and artifact lookups continue
+to use the workflow token with `actions: read`. Missing, private, rate-limited
+or unreadable environment metadata blocks promotion; it never skips approval
+verification or requests broader credentials. If repository visibility changes,
+review this assumption before activation.
 
 Then add the values. The names are identical in both environments; the
 values must not be, except the keys the manifest marks shared
