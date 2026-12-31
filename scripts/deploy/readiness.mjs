@@ -1,5 +1,6 @@
 import { appendFileSync, statSync } from 'node:fs';
 import { HOSTING_BLOCKERS } from './hosting-policy.mjs';
+import { tagTarget } from './tag.mjs';
 
 function isApiOrigin(value) {
   try {
@@ -29,7 +30,12 @@ export function deploymentReadiness(env, adapterReady = hasAdapter) {
   if (!['staging', 'production'].includes(environment))
     throw new Error('Invalid deployment environment');
   const missing = [];
-  if (env.OSTIA_DEPLOY_ENABLED !== 'true') missing.push('OSTIA_DEPLOY_ENABLED');
+  try {
+    if (tagTarget(env.RELEASE_TAG).environment !== environment) missing.push('RELEASE_TAG');
+  } catch {
+    missing.push('RELEASE_TAG');
+  }
+  if (!/^[a-f0-9]{40}$/u.test(env.RELEASE_SHA ?? '')) missing.push('RELEASE_SHA');
   if (env.DATABASE_CONFIGURED !== 'true') missing.push('DATABASE_URL');
   if (!isApiOrigin(env.OSTIA_API_URL)) missing.push('OSTIA_API_URL');
   const adapter = `infra/${environment}/deploy.sh`;
@@ -48,14 +54,7 @@ if (import.meta.main) {
       process.env.GITHUB_STEP_SUMMARY,
       `## Deployment pending\n\n${message}\n\nSee docs/runbooks/staging.md.\n`,
     );
-    if (
-      process.env.OSTIA_DEPLOY_ENABLED === 'true' ||
-      process.env.OSTIA_ENVIRONMENT === 'production'
-    ) {
-      console.error(`::error::${message}`);
-      process.exitCode = 1;
-    } else {
-      console.log(`::notice::${message}`);
-    }
+    console.error(`::error::${message}`);
+    process.exitCode = 1;
   }
 }

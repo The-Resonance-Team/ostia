@@ -8,15 +8,17 @@
  * verified.
  *
  * Usage:
- *   bun scripts/deploy/record-staging.mjs --sha <commit> --manifest <file> \
+ *   bun scripts/deploy/record-staging.mjs --sha <commit> --tag <vX.Y.Z-rc.N> --manifest <file> \
  *     --deployed true --smoke-ok true --out .scratch/staging-evidence/evidence.json
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { COMMIT, SOURCE_DIGEST, STAGING_EVIDENCE_SCHEMA_VERSION } from './guard.mjs';
+import { tagTarget } from './tag.mjs';
 
 export function buildStagingEvidence({
   sha,
+  releaseTag,
   sourceDigest,
   deployed,
   smokeOk,
@@ -28,9 +30,12 @@ export function buildStagingEvidence({
   if (!SOURCE_DIGEST.test(sourceDigest ?? '')) {
     throw new Error('sourceDigest must be sha256:<64 hex>');
   }
+  if (tagTarget(releaseTag).environment !== 'staging')
+    throw new Error('Staging evidence requires an RC release tag');
   return {
     schemaVersion: STAGING_EVIDENCE_SCHEMA_VERSION,
     environment: 'staging',
+    releaseTag,
     sha,
     sourceDigest,
     deployed: deployed === true,
@@ -59,6 +64,7 @@ if (import.meta.main) {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
     const evidence = buildStagingEvidence({
       sha: option('--sha', process.env.RELEASE_SHA),
+      releaseTag: option('--tag', process.env.RELEASE_TAG),
       sourceDigest: manifest.sourceDigest,
       deployed: option('--deployed', 'false') === 'true',
       smokeOk: option('--smoke-ok', 'false') === 'true',

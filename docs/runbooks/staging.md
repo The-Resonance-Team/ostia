@@ -32,66 +32,96 @@ warn that the first deployment of a new project is production even without
 
 ## What is wired
 
-| Piece                 | Where                                                              | Behavior                                                                                                                                                                                                                          |
-| --------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Deploy workflow       | `.github/workflows/deploy.yml`                                     | Staging deploys automatically after a successful `release` run on main, from the same commit. Production is a manual dispatch with the candidate SHA and the staging run that verified it, and is refused by the guard otherwise. |
-| Environments          | GitHub repository settings                                         | `staging` and `production` each own their variables and secrets. Production should require reviewers; staging should not share its credentials.                                                                                   |
-| Environment manifest  | `infra/environments/environments.json`                             | Required variable names, URL keys and the only keys allowed to share a value. Checked by `scripts/ci/check-environments.mjs` in CI and in the deploy job.                                                                         |
-| Example configuration | `infra/environments/staging.env.example`, `production.env.example` | Fake values only, all hosts under `.invalid`.                                                                                                                                                                                     |
-| Migration job         | `apps/worker/src/migrate-cli.ts`                                   | Runs `bun run migrate` with `DATABASE_URL` before the deploy step. Advisory-locked, transactional, checksum-verified.                                                                                                             |
-| Hosting policy        | `scripts/deploy/hosting-policy.mjs`                                | A checked-in block prevents activation of the evaluated paid container runtime under the free-only decision. It has no environment-variable bypass.                                                                               |
-| Smoke                 | `scripts/deploy/smoke.mjs`                                         | Calls `/health`, `/ready` and `/version` and checks the deployed SHA.                                                                                                                                                             |
-| Staging evidence      | `scripts/deploy/record-staging.mjs`                                | Records the SHA, source digest, deployed flag and smoke result as the `staging-evidence` artifact. Production reads it.                                                                                                           |
-| Production guard      | `scripts/deploy/guard.mjs`                                         | Refuses production unless staging deployed and smoked the same SHA and source digest within 168 hours, on a manual dispatch.                                                                                                      |
-| Deploy adapter        | `infra/<environment>/deploy.sh`                                    | Not committed yet. `scripts/deploy/deploy.mjs` refuses to run without it.                                                                                                                                                         |
+| Piece                 | Where                                                              | Behavior                                                                                                                                                                           |
+| --------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deploy workflow       | `.github/workflows/deploy.yml`                                     | A new `vX.Y.Z-rc.N` tag selects staging; `vX.Y.Z` selects production with matching successful RC evidence and environment approval. Main pushes and artifact builds do not deploy. |
+| Tagged candidate      | `scripts/deploy/tag.mjs`, `candidate.mjs`                          | Bind a new tag to its exact merged commit, require successful main checks and release, and select matching RC staging evidence for production.                                     |
+| Environments          | GitHub repository settings                                         | `staging` and `production` each own their variables and secrets. Production should require reviewers; staging should not share its credentials.                                    |
+| Environment manifest  | `infra/environments/environments.json`                             | Required variable names, URL keys and the only keys allowed to share a value. Checked by `scripts/ci/check-environments.mjs` in CI and in the deploy job.                          |
+| Example configuration | `infra/environments/staging.env.example`, `production.env.example` | Fake values only, all hosts under `.invalid`.                                                                                                                                      |
+| Migration job         | `apps/worker/src/migrate-cli.ts`                                   | Runs `bun run migrate` with `DATABASE_URL` before the deploy step. Advisory-locked, transactional, checksum-verified.                                                              |
+| Hosting policy        | `scripts/deploy/hosting-policy.mjs`                                | A checked-in block prevents activation of the evaluated paid container runtime under the free-only decision. It has no environment-variable bypass.                                |
+| Smoke                 | `scripts/deploy/smoke.mjs`                                         | Calls `/health`, `/ready` and `/version` and checks the deployed SHA.                                                                                                              |
+| Staging evidence      | `scripts/deploy/record-staging.mjs`                                | Schema 2 records the RC tag, SHA, source digest, deployed flag and smoke result. Production reads the matching run's artifact.                                                     |
+| Production guard      | `scripts/deploy/guard.mjs`                                         | Refuses production without a stable tag push, the same version's RC tag, a matching SHA/source digest and successful staging deployment/smoke within 168 hours.                    |
+| Deploy adapter        | `infra/<environment>/deploy.sh`                                    | Not committed yet. `scripts/deploy/deploy.mjs` refuses to run without it.                                                                                                          |
 
 ## Readiness before migrations
 
-`scripts/deploy/readiness.mjs` checks the deployment flag, presence of `DATABASE_URL`,
-an HTTPS `OSTIA_API_URL` origin, a nonempty adapter file at
-`infra/<environment>/deploy.sh` and the checked-in hosting policy. The summary
-lists missing names only. A disabled staging run records pending evidence and skips
-migration, deploy and smoke, even if a database is already configured. An enabled
-but incomplete target fails before migration. Production must also pass the existing
-promotion guard and cannot proceed with deployment disabled.
+`scripts/deploy/readiness.mjs` checks that `RELEASE_TAG` matches the environment,
+`RELEASE_SHA` is a full commit, the database is configured, the API origin is
+HTTPS, the adapter is nonempty, and the checked-in hosting policy permits it.
+There is no deployment toggle. The summary lists prerequisite names only.
+A blocked tag run fails before migration or provider deployment and records
+false staging evidence when its manifest is available. Production also needs
+the promotion guard. A tag is an explicit deployment request, not a reason to
+report incomplete readiness as success.
 
 `CLOUDFLARE_CONTAINERS_PAID_APPROVAL` names the current hosting block; it is
 not an approval variable. A similarly named environment variable has no effect.
-Even a fully configured target remains disabled while this block exists.
+Even a fully configured tagged target remains blocked while this block exists.
 The `configured` field of the readiness function describes the ordinary
 prerequisites, not permission to deploy. The workflow exposes only `enabled`.
 
 `scripts/deploy/deploy.mjs` repeats the same readiness checks before running an
-adapter. It accepts only `staging` or `production` and a full 40-character
-lowercase hexadecimal SHA. Both entry points receive the same secret-free
-workflow inputs; the database value is provided only to the migration step.
+adapter. It requires a matching `--tag`, environment and full SHA, then verifies
+the local and remote tag against the checked-out commit merged into main.
+Both entry points receive the same secret-free workflow inputs; the database
+value is provided only to the migration step.
 
-To verify configuration, dispatch staging with deployment disabled. It must
-still report the hosting block even when all ordinary inputs are present.
-This checks refusal and workflow inputs, not hosted availability. Remaining setup is in
+Verify configuration with the local CLI regression tests; do not create a
+live tag just to test refusal. The hosting block still applies when all
+ordinary inputs are present. This is not hosted availability. Remaining setup is in
 [the staging bring-up checklist](./staging-bringup.md).
 
 ## One-time GitHub setup
 
 Create both environments under **Settings → Environments**:
 
-1. `staging`: no required reviewers, deployment branches limited to `main`.
-2. `production`: required reviewers and the same branch limit.
+1. `staging`: allow release-candidate **tags**, for example `v*-rc.*`.
+2. `production`: require reviewers and allow stable release **tags**, for
+   example `v*`. The CLI enforces the exact stable syntax; an RC tag cannot
+   select the production environment.
+
+A branch-only `main` restriction does not authorize a tag deployment. Configure
+the environment's selected tag patterns explicitly. Protect `v*` tags against
+updates and deletion, with only authorized release operators able to create
+them. These repository settings are maintainer-owned and were not changed by
+this implementation.
+
+The 2026-12-31 repository check found only `staging`, without deployment
+protection rules; `production` does not exist yet. The candidate job reads
+the production environment and requires at least one configured User or Team
+reviewer before it can select that environment. Missing, unreadable or
+unprotected approval settings fail closed instead of allowing Actions to
+create an unprotected production environment. This read does not change
+repository settings.
+
+This repository is public. The production reviewer lookup is an
+unauthenticated HTTPS GET with curl configuration disabled and no runner
+credentials in the child environment. GitHub's
+[Get an environment documentation](https://docs.github.com/en/rest/deployments/environments#get-an-environment)
+allows public-resource reads without authentication; it lists Actions read
+for authenticated fine-grained tokens. No additional repository secret or
+personal access token is required. Actions run and artifact lookups continue
+to use the workflow token with `actions: read`. Missing, private, rate-limited
+or unreadable environment metadata blocks promotion; it never skips approval
+verification or requests broader credentials. If repository visibility changes,
+review this assumption before activation.
 
 Then add the values. The names are identical in both environments; the
 values must not be, except the keys the manifest marks shared
 (`OSTIA_LOG_FORMAT`).
 
-| Kind     | Name                   | Staging                  | Production                  |
-| -------- | ---------------------- | ------------------------ | --------------------------- |
-| Variable | `OSTIA_DEPLOY_ENABLED` | `false` while blocked    | `false`                     |
-| Variable | `OSTIA_API_URL`        | staging API origin       | production API origin       |
-| Variable | `OSTIA_WEB_URL`        | staging web origin       | production web origin       |
-| Variable | `IMAGE_REPOSITORY`     | staging image repository | production image repository |
-| Variable | `OSTIA_LOG_FORMAT`     | `json` (shared)          | `json`                      |
-| Secret   | `DATABASE_URL`         | staging PostgreSQL       | production PostgreSQL       |
-| Secret   | `KMS_KEY_ID`           | staging key              | production key              |
-| Secret   | `OAUTH_CLIENT_ID`      | staging OAuth client     | production OAuth client     |
+| Kind     | Name               | Staging                  | Production                  |
+| -------- | ------------------ | ------------------------ | --------------------------- |
+| Variable | `OSTIA_API_URL`    | staging API origin       | production API origin       |
+| Variable | `OSTIA_WEB_URL`    | staging web origin       | production web origin       |
+| Variable | `IMAGE_REPOSITORY` | staging image repository | production image repository |
+| Variable | `OSTIA_LOG_FORMAT` | `json` (shared)          | `json`                      |
+| Secret   | `DATABASE_URL`     | staging PostgreSQL       | production PostgreSQL       |
+| Secret   | `KMS_KEY_ID`       | staging key              | production key              |
+| Secret   | `OAUTH_CLIENT_ID`  | staging OAuth client     | production OAuth client     |
 
 Hosting-specific values are added only after a free-compatible runtime and
 adapter have been verified under ADR 0023. Do not create provider tokens or
@@ -100,39 +130,51 @@ Never copy a production credential into staging or the other way around.
 
 ## Deploy
 
-Staging runs automatically: `ci` → `release` on main → `deploy` for
-`staging` with the release SHA. It writes the `staging-evidence` artifact
-even when nothing deployed, so the artifact states the truth.
+[ADR 0024](../adr/0024-tag-based-deployment.md) defines the tag contract:
 
-Production is a manual dispatch of the same candidate, with the staging run
-that verified it:
+| New tag       | Target     | Required evidence                                                                                                |
+| ------------- | ---------- | ---------------------------------------------------------------------------------------------------------------- |
+| `v1.2.3-rc.1` | staging    | Completed successful main-branch CI, security, CodeQL and release runs for the exact tagged commit.              |
+| `v1.2.3`      | production | The same checks, a successful `v1.2.3-rc.N` staging run on the same commit, and production environment approval. |
+
+Tag only a commit merged into `main`. Numeric version components have no
+leading zeros; RC numbers start at 1. Branch pushes, tag deletion/replacement,
+malformed tags and manual dispatches cannot select a deployment. The remote
+tag is checked again after waiting for environment approval. The candidate
+retains the original ref object ID across the fresh approval checkout; a new
+annotated tag on the same commit is still a replacement and is refused.
+
+After the hosting prerequisites are resolved and deployment is authorized:
 
 ```sh
-gh workflow run deploy.yml --repo The-Resonance-Team/ostia \
-  -f environment=production -f release-sha=<candidate-sha> \
-  -f staging-run-id=<successful-staging-deploy-run>
+git tag -a v1.2.3-rc.1 <verified-main-sha> -m 'Staging candidate 1.2.3-rc.1'
+git push origin refs/tags/v1.2.3-rc.1
+# Wait for real staging deployment and smoke, then promote the SAME commit:
+git tag -a v1.2.3 <verified-main-sha> -m 'Release 1.2.3'
+git push origin refs/tags/v1.2.3
 ```
 
-Both paths build the release manifest for the checked-out SHA, run the
-access-flows policy gate, and then deploy. Production additionally downloads
-the staging evidence and runs the guard before the migration job or any other
-production side effect. The guard requires all of:
+These are future operator commands, not actions performed by this change.
+If checks or release artifacts are still pending when a tag is pushed, the
+candidate check fails closed. Once they pass, rerun that workflow; do not move
+the tag. The candidate lookup is bounded to 100 recent successful deploy runs
+for that commit. Missing, expired or unreadable evidence never authorizes
+production. Release lookup is separately bounded to 100 recent successful
+main-branch release runs. A `workflow_run` run's metadata may name a newer
+main tip than the commit it built, so eligibility uses the downloaded
+manifest and provenance, not that run's metadata SHA. The artifact must bind
+the exact commit, repository, manifest digest and successful run/attempt.
+After approval, download that release artifact again and compare its source
+digest to the regenerated manifest before migrations.
 
-- the evidence names the same commit and the same `sourceDigest` as the
-  regenerated manifest;
-- staging actually deployed (`deployed: true`) and its smoke passed;
-- the evidence is at most 168 hours old;
-- the trigger is a manual `workflow_dispatch` (the approval is the
-  production environment's required reviewers).
-
-Deploys are serialized per environment: the concurrency group is
-`deploy-<environment>` with `cancel-in-progress: false`, so a running deploy
-is never cancelled and two releases cannot interleave writes. A production
-dispatch without `staging-run-id`, or with evidence that failed any check,
-stops before the migration job.
-
-Because a skipped staging deploy records `deployed: false`, production stays
-blocked until `OSTIA_DEPLOY_ENABLED=true` has run staging successfully.
+Production automatically selects the matching RC run, re-downloads its
+`staging-evidence` artifact, and checks schema 2, the tag version, commit,
+source digest, `deployed=true`, `smoke.ok=true` and freshness (168 hours).
+Schema 1 artifacts from the former pipeline cannot authorize promotion.
+The access-flows policy gate and migration ordering remain in place.
+Deploys are serialized per environment with `cancel-in-progress: false`.
+A blocked RC's false evidence cannot authorize production. Tags never remove
+the independent hosting cost block.
 
 ## Activation checklist (currently blocked by ADR 0023)
 
@@ -142,15 +184,15 @@ blocked until `OSTIA_DEPLOY_ENABLED=true` has run staging successfully.
 2. Verify the real identity implementation, worker and private TCP path;
    do not confuse their fixtures or primitives with complete runtimes.
 3. Add an idempotent provider adapter at `infra/<environment>/deploy.sh` for
-   the verified target. It receives `OSTIA_ENVIRONMENT` and `RELEASE_SHA`.
+   the verified target. It receives `OSTIA_ENVIRONMENT`, `RELEASE_TAG` and `RELEASE_SHA`.
    Cover successful and failed provider calls with simulated CLIs before any
    authorized live test. The current refusal tests do not cover a successful
    provider deployment.
 4. Remove the checked-in hosting block only in the reviewed implementation
    of the verified free runtime. Keep staging resources separate from
    production and provide the environment values without committing secrets.
-5. Only after those steps, set `OSTIA_DEPLOY_ENABLED=true` for staging,
-   dispatch once, and retain the hosted `smoke.ok` and staging artifact.
+5. Only after those steps and successful checks for the exact commit, push an
+   RC tag and retain the hosted `smoke.ok` and staging artifact.
 6. Production remains outside this work. A later production promotion still
    requires the existing approval and same-candidate staging evidence.
 
@@ -175,10 +217,25 @@ The web runtime serves the same shape at `/api/health` and `/api/version`.
 
 ## Rollback
 
-1. Re-run staging for the previous known-good SHA first (it produces fresh
-   evidence), then dispatch production for that SHA with the new staging run
-   id. The workflow checks out the SHA, so rollback is the same guarded code
-   path as a deploy; the guard never has an emergency bypass.
+1. Create a new RC version on the known-good main commit and obtain fresh
+   staging evidence, then create that version's stable tag on the same commit.
+   Never move or reuse release tags. Before tagging, confirm that commit
+   still has eligible release evidence: a successful main `release.yml` run
+   among the 100 most recent successful release runs with an unexpired
+   `release-candidate-<run-id>` artifact (retained for 14 days). Rerunning
+   the deploy workflow cannot recreate that artifact. If the artifact has
+   expired but the original main `release.yml` run is still within that
+   100-run bound, rerun that original run first and wait for its new
+   successful attempt and fresh artifact; only then push the rollback RC
+   tag. A `workflow_dispatch` of `release.yml` on current `main` builds the
+   current tip, not an older known-good SHA, so it is not a substitute. If
+   the run is outside the 100-run bound (or rerunning it is unavailable),
+   there is no tag-only rebuild path: land a reviewed forward-fix commit on
+   current `main` restoring the known-good behaviour, let it obtain fresh
+   main/release evidence, and tag that commit instead. The target commit
+   must contain this tag workflow; older incompatible commits need a
+   reviewed forward-fix. There is no arbitrary-SHA dispatch or emergency
+   guard bypass.
 2. Database: the migration procedure is expand/contract. Never run a
    destructive down-migration during an incident; roll the app back when the
    schema is backward compatible, otherwise forward-fix. The migration runner

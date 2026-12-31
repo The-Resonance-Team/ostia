@@ -38,3 +38,4 @@ with status, context, decision and consequences.
 | [0021](./0021-beta-region-singapore.md)              | Run the beta in one region: Singapore (ap-southeast-1)                                   | accepted           |
 | [0022](./0022-wildcard-hosts-and-tenant-sessions.md) | Serve tenants on wildcard subdomains with host-scoped sessions                           | accepted           |
 | [0023](./0023-free-only-hosting.md)                  | Keep hosting free-only and block activation until a compatible runtime is verified       | accepted           |
+| [0024](./0024-tag-based-deployment.md)               | Select deployments with release tags, not a deployment toggle                            | accepted           |

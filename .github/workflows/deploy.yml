@@ -1,91 +1,119 @@
 name: deploy
+run-name: Deploy ${{ github.ref_name }}
 
 on:
-  # A successful release candidate on main deploys staging automatically.
-  workflow_run:
-    workflows: [release]
-    types: [completed]
-    branches: [main]
-  workflow_dispatch:
-    inputs:
-      environment:
-        description: Target environment
-        required: true
-        default: staging
-        type: choice
-        options: [staging, production]
-      release-sha:
-        description: Candidate SHA produced by release.yml
-        required: true
-        type: string
-      staging-run-id:
-        description: Successful staging deploy run for this candidate (required for production)
-        required: false
-        default: ''
-        type: string
+  push:
+    tags: ['v*']
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  # One deploy per environment. A queued deploy waits; a running one is never
-  # cancelled, so two releases cannot interleave writes.
-  group: deploy-${{ github.event_name == 'workflow_run' && 'staging' || github.event.inputs.environment }}
+  # Serialize by target, not by version: two tags cannot interleave writes.
+  group: deploy-${{ contains(github.ref_name, '-rc.') && 'staging' || 'production' }}
   cancel-in-progress: false
 
 jobs:
+  candidate:
+    name: Verify tagged candidate
+    if: github.repository == 'The-Resonance-Team/ostia' && github.event.created == true && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      environment: ${{ steps.tag.outputs.environment }}
+      sha: ${{ steps.tag.outputs.sha }}
+      tag: ${{ steps.tag.outputs.tag }}
+      ref-sha: ${{ steps.tag.outputs.ref-sha }}
+      release-run-id: ${{ steps.checks.outputs.release-run-id }}
+      staging-run-id: ${{ steps.checks.outputs.staging-run-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Resolve release tag
+        id: tag
+        run: bun scripts/deploy/tag.mjs
+      - name: Verify candidate checks and select staging evidence
+        id: checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ steps.tag.outputs.sha }}
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+        run: bun scripts/deploy/candidate.mjs
+
   deploy:
     name: deploy
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    needs: candidate
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # The GitHub environment owns this target's variables, secrets and approval
-    # rules. Production requires reviewers; staging and production never share
-    # a credential.
+    # Production still requires environment approval. The tag selects the
+    # candidate; it does not waive evidence, cost policy or required reviewers.
     environment:
-      name: ${{ github.event_name == 'workflow_run' && 'staging' || github.event.inputs.environment }}
+      name: ${{ needs.candidate.outputs.environment }}
     env:
-      OSTIA_ENVIRONMENT: ${{ github.event_name == 'workflow_run' && 'staging' || github.event.inputs.environment }}
-      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.event.inputs.release-sha }}
+      OSTIA_ENVIRONMENT: ${{ needs.candidate.outputs.environment }}
+      RELEASE_SHA: ${{ needs.candidate.outputs.sha }}
+      RELEASE_TAG: ${{ needs.candidate.outputs.tag }}
+      RELEASE_REF_SHA: ${{ needs.candidate.outputs.ref-sha }}
       # Both entry points use the same secret-free readiness inputs.
-      OSTIA_DEPLOY_ENABLED: ${{ vars.OSTIA_DEPLOY_ENABLED }}
       OSTIA_API_URL: ${{ vars.OSTIA_API_URL }}
       DATABASE_CONFIGURED: ${{ secrets.DATABASE_URL != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.RELEASE_SHA }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup
+      - name: Revalidate release tag after approval
+        # A removed or moved tag must not deploy after waiting for a reviewer.
+        run: bun scripts/deploy/tag.mjs
       - name: Validate environment separation
         run: bun scripts/ci/check-environments.mjs
+      - name: Download verified release candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_RUN_ID: ${{ needs.candidate.outputs.release-run-id }}
+        run: |
+          if ! [[ "$RELEASE_RUN_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error title=Release candidate required::No verified release artifact."
+            exit 1
+          fi
+          gh run download "$RELEASE_RUN_ID" --name "release-candidate-$RELEASE_RUN_ID" --dir .scratch/release-candidate
       - name: Release manifest
-        # Binds the checked-out tree to the SHA: SBOM, provenance, contract
-        # checksum, policy revision and schema versions.
-        run: bun scripts/release/manifest.mjs --out .scratch/release --sha "$RELEASE_SHA"
+        # Regenerate for the exact tagged SHA. Production compares this source
+        # digest to the matching RC evidence before any migration or deployment.
+        run: bun scripts/release/manifest.mjs --out .scratch/release --sha "$RELEASE_SHA" --check .scratch/release-candidate/manifest.json
       - name: Access-flows policy gate
         run: bun scripts/release/policy-gate.mjs --manifest .scratch/release/manifest.json
       - name: Download staging evidence
         if: env.OSTIA_ENVIRONMENT == 'production'
         env:
           GH_TOKEN: ${{ github.token }}
-          STAGING_RUN_ID: ${{ github.event.inputs.staging-run-id }}
+          STAGING_RUN_ID: ${{ needs.candidate.outputs.staging-run-id }}
         run: |
-          if [ -z "$STAGING_RUN_ID" ]; then
-            echo "::error title=Staging evidence required::Dispatch production with staging-run-id from a successful staging deploy of this candidate."
+          if ! [[ "$STAGING_RUN_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error title=Staging evidence required::No verified matching RC staging run."
             exit 1
           fi
           gh run download "$STAGING_RUN_ID" --name staging-evidence --dir .scratch/staging-evidence
       - name: Production deploy guard
-        # Production promotes only a candidate staging deployed and smoked for
-        # the same commit and source digest; the manual dispatch is the approval.
         if: env.OSTIA_ENVIRONMENT == 'production'
+        env:
+          STAGING_RUN_ID: ${{ needs.candidate.outputs.staging-run-id }}
         run: >-
           bun scripts/deploy/guard.mjs
           --environment production
           --sha "$RELEASE_SHA"
-          --event "${{ github.event_name }}"
+          --tag "$RELEASE_TAG"
+          --staging-run-id "$STAGING_RUN_ID"
+          --event "$GITHUB_EVENT_NAME"
           --staging-evidence .scratch/staging-evidence/evidence.json
           --manifest .scratch/release/manifest.json
       - name: Check deployment readiness
@@ -101,23 +129,21 @@ jobs:
         if: steps.ready.outputs.enabled == 'true'
         id: deploy
         run: |
-          bun scripts/deploy/deploy.mjs --environment "$OSTIA_ENVIRONMENT" --sha "$RELEASE_SHA"
+          bun scripts/deploy/deploy.mjs --tag "$RELEASE_TAG" --environment "$OSTIA_ENVIRONMENT" --sha "$RELEASE_SHA"
           echo "deployed=true" >> "$GITHUB_OUTPUT"
       - name: Smoke the environment
         id: smoke
         if: steps.deploy.outputs.deployed == 'true'
-        env:
-          OSTIA_API_URL: ${{ vars.OSTIA_API_URL }}
         run: |
           bun scripts/deploy/smoke.mjs --base-url "$OSTIA_API_URL" --sha "$RELEASE_SHA"
           echo "ok=true" >> "$GITHUB_OUTPUT"
       - name: Record staging evidence
-        # Written even when nothing deployed, so production's guard reports the
-        # real reason instead of a missing artifact.
+        # Written even when readiness blocks, so pending is never a fake pass.
         if: always() && env.OSTIA_ENVIRONMENT == 'staging'
         run: >-
           bun scripts/deploy/record-staging.mjs
           --sha "$RELEASE_SHA"
+          --tag "$RELEASE_TAG"
           --manifest .scratch/release/manifest.json
           --deployed "${{ steps.deploy.outputs.deployed || 'false' }}"
           --smoke-ok "${{ steps.smoke.outputs.ok || 'false' }}"

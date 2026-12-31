@@ -314,9 +314,11 @@ psql "$DATABASE_URL" -c 'SELECT version();'
 
 ### C3. Create the GitHub environments
 
-Under **Settings -> Environments**, create `staging` (no required reviewers,
-deployment branches limited to `main`) and `production` (required reviewers,
-same branch limit) as described in the [staging runbook](./staging.md). Verify:
+Under **Settings -> Environments**, configure `staging` for RC **tags** such as
+`v*-rc.*`, and `production` for stable **tags** such as `v*` with required
+reviewers, as described in the [staging runbook](./staging.md). A branch-only
+`main` policy does not authorize tag deployments. These settings remain
+maintainer-owned prerequisites, not changes made by this work. Verify:
 
 ```sh
 gh api 'repos/The-Resonance-Team/ostia/environments' --jq '.environments[].name'
@@ -346,7 +348,6 @@ Deployment values (GitHub environment):
 | `OAUTH_REDIRECT_URL`           | variable | `environments.json`                                         | `https://<base domain>/auth/callback`         |
 | `IMAGE_REPOSITORY`             | variable | `environments.json`                                         | staging image repository                      |
 | `OSTIA_LOG_FORMAT`             | variable | `environments.json`                                         | `json`; the only key allowed to share a value |
-| `OSTIA_DEPLOY_ENABLED`         | variable | [staging runbook](./staging.md)                             | `false` until C6, `true` for C7               |
 | `OSTIA_BETA_ADMIN_TOKEN`       | secret   | `staging.env.example`                                       | bearer token of the beta admin surface        |
 | `OSTIA_ACCOUNT_RETENTION_DAYS` | variable | `staging.env.example`                                       | default 30                                    |
 | `OSTIA_EXPORT_TTL_SECONDS`     | variable | `staging.env.example`                                       | default 86400                                 |
@@ -398,12 +399,12 @@ other way around.
 
 This item is PENDING until C1 establishes a free-compatible target. Write an
 idempotent `infra/<environment>/deploy.sh` for that target, receiving
-`OSTIA_ENVIRONMENT` and `RELEASE_SHA` (see `scripts/deploy/deploy.mjs`). Do not
+`OSTIA_ENVIRONMENT`, `RELEASE_TAG` and `RELEASE_SHA` (see `scripts/deploy/deploy.mjs`). Do not
 commit a no-op adapter or deploy the placeholder worker. Both entry points
 enforce the checked-in cost block even when an adapter file exists:
 
 ```sh
-bun scripts/deploy/deploy.mjs --environment staging --sha <candidate-sha>
+bun scripts/deploy/deploy.mjs --tag v1.2.3-rc.1 --environment staging --sha <candidate-sha>
 ```
 
 - **Owner:** Platform
@@ -415,12 +416,14 @@ bun scripts/deploy/deploy.mjs --environment staging --sha <candidate-sha>
 
 ### C7. Run the first staging deploy and smoke it
 
-Dispatch the deploy workflow (staging also runs automatically after a
-successful `release` on main) and keep the smoke evidence:
+Only after C1-C6 and successful main CI/security/CodeQL/release runs, create
+an RC tag on the verified main commit and keep the smoke evidence. Main
+release artifacts no longer deploy. There is no deployment toggle; tags do
+not bypass the hosting block or readiness checks:
 
 ```sh
-gh workflow run deploy.yml --repo The-Resonance-Team/ostia \
-  -f environment=staging -f release-sha=<candidate-sha>
+git tag -a v1.2.3-rc.1 <candidate-sha> -m 'Staging candidate 1.2.3-rc.1'
+git push origin refs/tags/v1.2.3-rc.1
 bun scripts/deploy/smoke.mjs --base-url "$OSTIA_API_URL" --sha <candidate-sha>
 ```
 
@@ -846,9 +849,8 @@ Follow [launch step 1](./cutover.md#step-1---boot-production-and-the-personal-wo
 step 2 and step 3, keeping the write points. Key commands:
 
 ```sh
-gh workflow run deploy.yml --repo The-Resonance-Team/ostia \
-  -f environment=production -f release-sha=<candidate-sha> \
-  -f staging-run-id=<successful-staging-deploy-run>
+git tag -a v1.2.3 <candidate-sha> -m 'Release 1.2.3'
+git push origin refs/tags/v1.2.3
 
 bun scripts/deploy/smoke.mjs --base-url "$OSTIA_API_URL" --sha <candidate-sha>
 

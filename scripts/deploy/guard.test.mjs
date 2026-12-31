@@ -10,13 +10,16 @@ const NOW = Date.parse('2026-12-18T12:00:00.000Z');
 
 function evidence(overrides = {}) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     environment: 'staging',
+    releaseTag: 'v1.2.3-rc.1',
     sha: SHA,
     sourceDigest: DIGEST,
     deployed: true,
     smoke: { ok: true },
     recordedAt: '2026-12-18T11:00:00.000Z',
+    runId: '42',
+    workflow: 'deploy',
     ...overrides,
   };
 }
@@ -24,7 +27,9 @@ function evidence(overrides = {}) {
 function production(overrides = {}) {
   return verifyProductionGuard({
     environment: 'production',
-    eventName: 'workflow_dispatch',
+    eventName: 'push',
+    releaseTag: 'v1.2.3',
+    stagingRunId: '42',
     evidence: evidence(),
     sha: SHA,
     sourceDigest: DIGEST,
@@ -76,8 +81,29 @@ describe('production deploy guard', () => {
     expect(production({ evidence: future }).join('\n')).toContain('in the future');
   });
 
-  test('blocks a non-manual production trigger', () => {
-    expect(production({ eventName: 'workflow_run' }).join('\n')).toContain('manual dispatch');
+  test('requires a stable tag push, not a dispatch or release completion', () => {
+    for (const eventName of ['workflow_dispatch', 'workflow_run']) {
+      expect(production({ eventName }).join('\n')).toContain('stable release tag push');
+    }
+    expect(production({ releaseTag: 'v1.2.3-rc.1' }).join('\n')).toContain('stable release tag');
+    expect(production({ releaseTag: undefined }).join('\n')).toContain('stable release tag');
+  });
+
+  test('requires an RC tag of the same version as the stable production tag', () => {
+    for (const releaseTag of ['v1.2.4-rc.1', 'v1.2.3', undefined]) {
+      expect(production({ evidence: evidence({ releaseTag }) }).join('\n')).toContain(
+        'matching RC',
+      );
+    }
+  });
+
+  test('re-downloaded evidence must still belong to the selected deploy run', () => {
+    for (const fields of [{ runId: '99' }, { workflow: 'release' }]) {
+      expect(production({ evidence: evidence(fields) }).join('\n')).toContain(
+        'selected deploy run',
+      );
+    }
+    expect(production({ stagingRunId: undefined }).join('\n')).toContain('selected deploy run');
   });
 
   test('blocks a non-production environment', () => {
@@ -93,7 +119,7 @@ describe('production deploy guard', () => {
   });
 
   test('blocks an unsupported evidence schema', () => {
-    expect(production({ evidence: evidence({ schemaVersion: 2 }) }).join('\n')).toContain(
+    expect(production({ evidence: evidence({ schemaVersion: 1 }) }).join('\n')).toContain(
       'unsupported schema version',
     );
   });
@@ -104,7 +130,7 @@ describe('production deploy guard', () => {
     );
   });
 
-  test('staging evidence alone does not require a dispatch', () => {
+  test('staging evidence validation is independent of a production event', () => {
     expect(
       verifyStagingEvidence({ evidence: evidence(), sha: SHA, sourceDigest: DIGEST, now: NOW }),
     ).toEqual([]);
@@ -115,6 +141,7 @@ describe('staging evidence', () => {
   test('records only what actually happened', () => {
     const recorded = buildStagingEvidence({
       sha: SHA,
+      releaseTag: 'v1.2.3-rc.1',
       sourceDigest: DIGEST,
       deployed: false,
       smokeOk: false,
@@ -123,8 +150,9 @@ describe('staging evidence', () => {
       workflow: 'deploy',
     });
     expect(recorded).toMatchObject({
-      schemaVersion: 1,
+      schemaVersion: 2,
       environment: 'staging',
+      releaseTag: 'v1.2.3-rc.1',
       sha: SHA,
       sourceDigest: DIGEST,
       deployed: false,

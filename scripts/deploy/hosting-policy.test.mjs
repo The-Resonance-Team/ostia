@@ -23,7 +23,7 @@ function target(run) {
   const env = {
     PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
     OSTIA_ENVIRONMENT: 'staging',
-    OSTIA_DEPLOY_ENABLED: 'true',
+    RELEASE_TAG: 'v1.2.3-rc.1',
     OSTIA_API_URL: 'https://api.staging.example.com',
     DATABASE_CONFIGURED: 'true',
     RELEASE_SHA: sha,

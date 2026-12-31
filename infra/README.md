@@ -13,6 +13,11 @@ There is no verified free-compatible bundle or deploy adapter yet. Both
 checked-in hosting block before migration or a provider invocation. Adding
 `<environment>/deploy.sh` does not remove that block. Do not commit a no-op
 adapter or treat simulated provider CLIs as evidence of a hosted deployment.
+Deployment selection follows [ADR 0024](../docs/adr/0024-tag-based-deployment.md):
+`vX.Y.Z-rc.N` selects staging, and `vX.Y.Z` selects production only with matching
+RC evidence and environment approval. No deployment toggle is required;
+main-branch release artifact builds no longer trigger deployment. The hosting
+block remains independent of tags.
 See [current blockers](../docs/runbooks/staging.md#current-activation-blockers)
 and the [bring-up checklist](../docs/runbooks/staging-bringup.md).
 
