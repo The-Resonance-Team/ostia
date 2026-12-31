@@ -74,19 +74,21 @@ export function checkDeployWorkflow(source) {
   require(steps.some(
     (item) => item.with?.name === 'staging-evidence',
   ), 'deploy workflow must upload the staging evidence artifact');
+  const guard = index('scripts/deploy/guard.mjs');
+  const migration = steps.indexOf(step('Migration job'));
   const releaseDownload = steps.indexOf(step('Download verified release candidate'));
   const manifest = index('scripts/release/manifest.mjs');
   require(releaseDownload >= 0 &&
     releaseDownload < manifest &&
+    manifest < guard &&
+    manifest < migration &&
     step('Download verified release candidate')?.env?.RELEASE_RUN_ID === input('release-run-id') &&
     step('Download verified release candidate')?.run?.includes('gh run download') &&
     steps[manifest]?.run?.includes(
       '--check .scratch/release-candidate/manifest.json',
     ), 'deploy must compare the regenerated manifest to its verified release artifact');
 
-  const guard = index('scripts/deploy/guard.mjs');
   const adapter = index('scripts/deploy/deploy.mjs');
-  const migration = steps.indexOf(step('Migration job'));
   const ready = index('scripts/deploy/readiness.mjs');
   const policy = index('scripts/release/policy-gate.mjs');
   require(guard !== -1, 'production deploy guard is missing');
