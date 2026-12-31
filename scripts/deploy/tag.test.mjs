@@ -62,6 +62,7 @@ function repository(run) {
         GITHUB_EVENT_NAME: options.eventName ?? 'push',
         GITHUB_EVENT_PATH: eventPath,
         GITHUB_OUTPUT: output,
+        ...(options.refSha === undefined ? {} : { RELEASE_REF_SHA: options.refSha }),
       },
     });
     return {
@@ -78,16 +79,16 @@ function repository(run) {
 }
 
 test('new RC and stable tags route the exact main commit to staging and production', () => {
-  repository(({ tag, invoke, sha }) => {
+  repository(({ git, tag, invoke, sha }) => {
     tag('v1.2.3-rc.1');
     tag('v1.2.3', true);
     expect(invoke('v1.2.3-rc.1')).toMatchObject({
       exit: 0,
-      output: `environment=staging\nsha=${sha}\ntag=v1.2.3-rc.1\n`,
+      output: `environment=staging\nsha=${sha}\ntag=v1.2.3-rc.1\nref-sha=${sha}\n`,
     });
     expect(invoke('v1.2.3')).toMatchObject({
       exit: 0,
-      output: `environment=production\nsha=${sha}\ntag=v1.2.3\n`,
+      output: `environment=production\nsha=${sha}\ntag=v1.2.3\nref-sha=${git('rev-parse', 'refs/tags/v1.2.3')}\n`,
     });
   });
 });
@@ -165,5 +166,17 @@ test('an annotated remote tag replacement is rejected even when its commit did n
     git('push', '--force', 'origin', 'refs/tags/v1.2.3-rc.1');
     git('update-ref', 'refs/tags/v1.2.3-rc.1', original);
     expect(invoke('v1.2.3-rc.1').exit).toBe(1);
+  });
+});
+
+test('approval revalidation retains the original ref identity across a fresh checkout', () => {
+  repository(({ git, tag, invoke, sha }) => {
+    tag('v1.2.3-rc.1');
+    expect(invoke('v1.2.3-rc.1', { refSha: sha }).exit).toBe(0);
+    git('tag', '--force', '-a', 'v1.2.3-rc.1', '-m', 'replacement on same commit');
+    git('push', '--force', 'origin', 'refs/tags/v1.2.3-rc.1');
+    const result = invoke('v1.2.3-rc.1', { refSha: sha, event: { after: sha } });
+    expect(result.exit).toBe(1);
+    expect(result.output).toBe('');
   });
 });

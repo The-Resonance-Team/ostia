@@ -95,6 +95,7 @@ describe('deployment readiness', () => {
       'DATABASE_CONFIGURED',
       'OSTIA_API_URL',
       'OSTIA_ENVIRONMENT',
+      'RELEASE_REF_SHA',
       'RELEASE_SHA',
       'RELEASE_TAG',
     ]);
@@ -118,5 +119,17 @@ describe('deployment readiness', () => {
     expect(checkDeployWorkflow(real.replace('github.event.forced == false', 'true'))).toContain(
       'candidate must reject foreign repositories, deletions and replaced tags',
     );
+  });
+
+  test('the original tag ref and verified release artifact must survive the approval boundary', () => {
+    expect(checkDeployWorkflow(real.replace(/^\s+ref-sha:.*$/mu, ''))).toContain(
+      'candidate outputs must bind the verified tag, SHA and environment',
+    );
+    expect(checkDeployWorkflow(real.replace(/^\s+RELEASE_REF_SHA:.*$/mu, ''))).toContain(
+      'deploy inputs must come from the verified candidate',
+    );
+    expect(
+      checkDeployWorkflow(real.replace('--check .scratch/release-candidate/manifest.json', '')),
+    ).toContain('deploy must compare the regenerated manifest to its verified release artifact');
   });
 });

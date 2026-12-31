@@ -4,6 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createProvenance } from '../release/provenance.mjs';
+import { canonicalJson, sha256 } from '../release/source.mjs';
 import { SOURCE_DIGEST, verifyProductionGuard } from './guard.mjs';
 import { tagTarget } from './tag.mjs';
 
@@ -31,6 +33,25 @@ function api(path, fields = {}) {
   }
 }
 
+function readArtifact(repository, runId, name, files) {
+  const artifacts = api(`repos/${repository}/actions/runs/${runId}/artifacts`, {
+    per_page: 100,
+  }).artifacts;
+  if (!Array.isArray(artifacts)) throw new Error('Candidate artifact lookup is unreadable');
+  if (!artifacts.some((artifact) => artifact.name === name && artifact.expired === false)) return;
+  const dir = mkdtempSync(join(tmpdir(), 'ostia-tag-artifact-'));
+  try {
+    gh('run', 'download', String(runId), '--repo', repository, '--name', name, '--dir', dir);
+    try {
+      return Object.fromEntries(files.map((path) => [path, readFileSync(join(dir, path), 'utf8')]));
+    } catch {
+      return;
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 try {
   const repository = process.env.GITHUB_REPOSITORY;
   const sha = process.env.RELEASE_SHA;
@@ -39,15 +60,17 @@ try {
     throw new Error('Candidate must name the canonical repository and a full commit SHA');
   }
   const base = `repos/${repository}/actions`;
-  for (const workflow of ['ci.yml', 'security.yml', 'codeql.yml', 'release.yml']) {
-    const fields = { head_sha: sha, branch: 'main', per_page: 1 };
-    if (workflow !== 'release.yml') fields.event = 'push';
-    const run = api(`${base}/workflows/${workflow}/runs`, fields).workflow_runs?.[0];
-    const events = workflow === 'release.yml' ? ['workflow_run', 'workflow_dispatch'] : ['push'];
+  for (const workflow of ['ci.yml', 'security.yml', 'codeql.yml']) {
+    const run = api(`${base}/workflows/${workflow}/runs`, {
+      head_sha: sha,
+      branch: 'main',
+      event: 'push',
+      per_page: 1,
+    }).workflow_runs?.[0];
     if (
       run?.head_sha !== sha ||
       run.head_branch !== 'main' ||
-      !events.includes(run.event) ||
+      run.event !== 'push' ||
       run.status !== 'completed' ||
       run.conclusion !== 'success'
     ) {
@@ -56,6 +79,64 @@ try {
       );
     }
   }
+
+  // workflow_run metadata names the default-branch tip, not necessarily the
+  // upstream commit release.yml checked out. Only its artifact proves that SHA.
+  const releases = api(`${base}/workflows/release.yml/runs`, {
+    branch: 'main',
+    status: 'success',
+    per_page: 100,
+  }).workflow_runs;
+  if (!Array.isArray(releases)) throw new Error('Release run lookup is unreadable');
+  let releaseRunId = '';
+  let releaseDigest;
+  for (const run of releases) {
+    if (
+      run.head_branch !== 'main' ||
+      !['workflow_run', 'workflow_dispatch'].includes(run.event) ||
+      run.status !== 'completed' ||
+      run.conclusion !== 'success' ||
+      !/^[1-9][0-9]*$/u.test(String(run.id))
+    )
+      continue;
+    const files = readArtifact(repository, run.id, `release-candidate-${run.id}`, [
+      'manifest.json',
+      'provenance.intoto.json',
+    ]);
+    if (!files) continue;
+    let manifest, proof;
+    try {
+      manifest = JSON.parse(files['manifest.json']);
+      proof = JSON.parse(files['provenance.intoto.json']);
+    } catch {
+      continue;
+    }
+    const expectedProof = createProvenance({
+      manifestSha256: sha256(files['manifest.json']),
+      repository,
+      ref: 'refs/heads/main',
+      sha,
+      workflow: 'release',
+      runId: String(run.id),
+      runAttempt: String(run.run_attempt),
+    });
+    if (
+      manifest?.schemaVersion !== 1 ||
+      manifest.product !== 'ostia' ||
+      manifest.repository !== repository ||
+      manifest.sha !== sha ||
+      !SOURCE_DIGEST.test(manifest.sourceDigest ?? '') ||
+      canonicalJson(proof) !== canonicalJson(expectedProof)
+    )
+      continue;
+    releaseRunId = String(run.id);
+    releaseDigest = manifest.sourceDigest;
+    break;
+  }
+  if (!releaseRunId)
+    throw new Error(
+      'No successful main release.yml artifact proves this exact commit; no deployment authorized',
+    );
 
   let stagingRunId = '';
   if (target.environment === 'production') {
@@ -101,53 +182,27 @@ try {
         !/^[1-9][0-9]*$/u.test(String(run.id))
       )
         continue;
-      const artifacts = api(`${base}/runs/${run.id}/artifacts`, { per_page: 100 }).artifacts;
-      if (!Array.isArray(artifacts)) throw new Error('Staging artifact lookup is unreadable');
-      if (
-        !artifacts.some(
-          (artifact) => artifact.name === 'staging-evidence' && artifact.expired === false,
-        )
-      )
-        continue;
-      const dir = mkdtempSync(join(tmpdir(), 'ostia-staging-tag-'));
+      const files = readArtifact(repository, run.id, 'staging-evidence', ['evidence.json']);
+      if (!files) continue;
+      let evidence;
       try {
-        gh(
-          'run',
-          'download',
-          String(run.id),
-          '--repo',
-          repository,
-          '--name',
-          'staging-evidence',
-          '--dir',
-          dir,
-        );
-        let evidence;
-        try {
-          evidence = JSON.parse(readFileSync(join(dir, 'evidence.json'), 'utf8'));
-        } catch {
-          continue;
-        }
-        if (
-          evidence?.releaseTag !== run.head_branch ||
-          !SOURCE_DIGEST.test(evidence.sourceDigest ?? '')
-        )
-          continue;
-        const problems = verifyProductionGuard({
-          environment: 'production',
-          eventName: 'push',
-          releaseTag: target.tag,
-          stagingRunId: String(run.id),
-          sha,
-          sourceDigest: evidence.sourceDigest,
-          evidence,
-        });
-        if (problems.length === 0) {
-          stagingRunId = String(run.id);
-          break;
-        }
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
+        evidence = JSON.parse(files['evidence.json']);
+      } catch {
+        continue;
+      }
+      if (evidence?.releaseTag !== run.head_branch) continue;
+      const problems = verifyProductionGuard({
+        environment: 'production',
+        eventName: 'push',
+        releaseTag: target.tag,
+        stagingRunId: String(run.id),
+        sha,
+        sourceDigest: releaseDigest,
+        evidence,
+      });
+      if (problems.length === 0) {
+        stagingRunId = String(run.id);
+        break;
       }
     }
     if (!stagingRunId)
@@ -155,7 +210,10 @@ try {
         'No successful matching RC staging evidence for this version and commit; production blocked',
       );
   }
-  appendFileSync(process.env.GITHUB_OUTPUT, `staging-run-id=${stagingRunId}\n`);
+  appendFileSync(
+    process.env.GITHUB_OUTPUT,
+    `release-run-id=${releaseRunId}\nstaging-run-id=${stagingRunId}\n`,
+  );
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Candidate verification failed');
   process.exitCode = 1;

@@ -67,6 +67,10 @@ Each case is exercised by a test, not only described.
 
 ## Trust boundaries
 
+The release-candidate regressions in `scripts/deploy/release-candidate.test.mjs`
+also cover overlapping main commits: run metadata cannot replace proof of the
+commit actually built, and incorrect manifest/provenance bindings fail closed.
+
 1. Browser to ingress: everything in the request is untrusted; Host is parsed
    and classified before any lookup.
 2. Ingress to Workspace: the host selects one Workspace, and every query runs

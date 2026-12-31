@@ -16,7 +16,7 @@ export function tagTarget(tag) {
 }
 
 /** Bind a release tag, checkout and main ancestry to the same commit. */
-export function verifyReleaseTag({ tag, sha, environment, pushedSha = sha }) {
+export function verifyReleaseTag({ tag, sha, environment, pushedSha = sha, expectedRefSha }) {
   const target = tagTarget(tag);
   if (target.environment !== environment || !/^[a-f0-9]{40}$/u.test(sha ?? '')) {
     throw new Error('Release tag, environment and full commit SHA must agree');
@@ -28,12 +28,14 @@ export function verifyReleaseTag({ tag, sha, environment, pushedSha = sha }) {
       timeout: 20_000,
     }).trim();
   const ref = `refs/tags/${tag}`;
+  let tagSha;
   try {
-    const tagSha = git('rev-parse', '--verify', ref);
+    tagSha = git('rev-parse', '--verify', ref);
     if (
       git('rev-parse', '--verify', 'HEAD^{commit}') !== sha ||
       git('rev-parse', '--verify', `${ref}^{commit}`) !== sha ||
-      (pushedSha !== sha && pushedSha !== tagSha)
+      (pushedSha !== sha && pushedSha !== tagSha) ||
+      (expectedRefSha !== undefined && expectedRefSha !== tagSha)
     ) {
       throw new Error('mismatch');
     }
@@ -52,7 +54,7 @@ export function verifyReleaseTag({ tag, sha, environment, pushedSha = sha }) {
   } catch {
     throw new Error('Release tag must still name the checked-out commit merged into origin/main');
   }
-  return target;
+  return { ...target, refSha: tagSha };
 }
 
 if (import.meta.main) {
@@ -75,10 +77,15 @@ if (import.meta.main) {
     const tag = ref.slice('refs/tags/'.length);
     const target = tagTarget(tag);
     const sha = process.env.GITHUB_SHA;
-    verifyReleaseTag({ ...target, sha, pushedSha: event.after });
+    const { refSha } = verifyReleaseTag({
+      ...target,
+      sha,
+      pushedSha: event.after,
+      expectedRefSha: process.env.RELEASE_REF_SHA,
+    });
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `environment=${target.environment}\nsha=${sha}\ntag=${tag}\n`,
+      `environment=${target.environment}\nsha=${sha}\ntag=${tag}\nref-sha=${refSha}\n`,
     );
   } catch (error) {
     console.error(error instanceof Error ? error.message : 'Release tag validation failed');

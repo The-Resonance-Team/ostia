@@ -24,6 +24,8 @@ jobs:
       environment: ${{ steps.tag.outputs.environment }}
       sha: ${{ steps.tag.outputs.sha }}
       tag: ${{ steps.tag.outputs.tag }}
+      ref-sha: ${{ steps.tag.outputs.ref-sha }}
+      release-run-id: ${{ steps.checks.outputs.release-run-id }}
       staging-run-id: ${{ steps.checks.outputs.staging-run-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,6 +60,7 @@ jobs:
       OSTIA_ENVIRONMENT: ${{ needs.candidate.outputs.environment }}
       RELEASE_SHA: ${{ needs.candidate.outputs.sha }}
       RELEASE_TAG: ${{ needs.candidate.outputs.tag }}
+      RELEASE_REF_SHA: ${{ needs.candidate.outputs.ref-sha }}
       # Both entry points use the same secret-free readiness inputs.
       OSTIA_API_URL: ${{ vars.OSTIA_API_URL }}
       DATABASE_CONFIGURED: ${{ secrets.DATABASE_URL != '' }}
@@ -73,10 +76,20 @@ jobs:
         run: bun scripts/deploy/tag.mjs
       - name: Validate environment separation
         run: bun scripts/ci/check-environments.mjs
+      - name: Download verified release candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_RUN_ID: ${{ needs.candidate.outputs.release-run-id }}
+        run: |
+          if ! [[ "$RELEASE_RUN_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error title=Release candidate required::No verified release artifact."
+            exit 1
+          fi
+          gh run download "$RELEASE_RUN_ID" --name "release-candidate-$RELEASE_RUN_ID" --dir .scratch/release-candidate
       - name: Release manifest
         # Regenerate for the exact tagged SHA. Production compares this source
         # digest to the matching RC evidence before any migration or deployment.
-        run: bun scripts/release/manifest.mjs --out .scratch/release --sha "$RELEASE_SHA"
+        run: bun scripts/release/manifest.mjs --out .scratch/release --sha "$RELEASE_SHA" --check .scratch/release-candidate/manifest.json
       - name: Access-flows policy gate
         run: bun scripts/release/policy-gate.mjs --manifest .scratch/release/manifest.json
       - name: Download staging evidence

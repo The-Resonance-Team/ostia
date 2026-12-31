@@ -35,10 +35,13 @@ export function checkDeployWorkflow(source) {
     "github.repository == 'The-Resonance-Team/ostia' && github.event.created == true && github.event.deleted == false && github.event.forced == false", 'candidate must reject foreign repositories, deletions and replaced tags');
   require(candidate?.outputs?.environment === '${{ steps.tag.outputs.environment }}' &&
     candidate?.outputs?.sha === '${{ steps.tag.outputs.sha }}' &&
+    candidate?.outputs?.['ref-sha'] === '${{ steps.tag.outputs.ref-sha }}' &&
     candidate?.outputs?.tag ===
       '${{ steps.tag.outputs.tag }}', 'candidate outputs must bind the verified tag, SHA and environment');
   require(candidate?.outputs?.['staging-run-id'] ===
     '${{ steps.checks.outputs.staging-run-id }}', 'verified candidate must provide the staging run id');
+  require(candidate?.outputs?.['release-run-id'] ===
+    '${{ steps.checks.outputs.release-run-id }}', 'verified candidate must provide the release artifact run id');
   const candidateSteps = candidate?.steps ?? [];
   require(candidateSteps.find((item) => item.id === 'tag')?.run === 'bun scripts/deploy/tag.mjs' &&
     candidateSteps.find((item) => item.id === 'checks')?.run ===
@@ -50,6 +53,7 @@ export function checkDeployWorkflow(source) {
     OSTIA_ENVIRONMENT: input('environment'),
     RELEASE_SHA: input('sha'),
     RELEASE_TAG: input('tag'),
+    RELEASE_REF_SHA: input('ref-sha'),
   })) {
     require(deploy?.env?.[name] === value, 'deploy inputs must come from the verified candidate');
   }
@@ -70,6 +74,15 @@ export function checkDeployWorkflow(source) {
   require(steps.some(
     (item) => item.with?.name === 'staging-evidence',
   ), 'deploy workflow must upload the staging evidence artifact');
+  const releaseDownload = steps.indexOf(step('Download verified release candidate'));
+  const manifest = index('scripts/release/manifest.mjs');
+  require(releaseDownload >= 0 &&
+    releaseDownload < manifest &&
+    step('Download verified release candidate')?.env?.RELEASE_RUN_ID === input('release-run-id') &&
+    step('Download verified release candidate')?.run?.includes('gh run download') &&
+    steps[manifest]?.run?.includes(
+      '--check .scratch/release-candidate/manifest.json',
+    ), 'deploy must compare the regenerated manifest to its verified release artifact');
 
   const guard = index('scripts/deploy/guard.mjs');
   const adapter = index('scripts/deploy/deploy.mjs');

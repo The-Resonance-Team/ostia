@@ -128,7 +128,9 @@ Never copy a production credential into staging or the other way around.
 Tag only a commit merged into `main`. Numeric version components have no
 leading zeros; RC numbers start at 1. Branch pushes, tag deletion/replacement,
 malformed tags and manual dispatches cannot select a deployment. The remote
-tag is checked again after waiting for environment approval.
+tag is checked again after waiting for environment approval. The candidate
+retains the original ref object ID across the fresh approval checkout; a new
+annotated tag on the same commit is still a replacement and is refused.
 
 After the hosting prerequisites are resolved and deployment is authorized:
 
@@ -145,7 +147,13 @@ If checks or release artifacts are still pending when a tag is pushed, the
 candidate check fails closed. Once they pass, rerun that workflow; do not move
 the tag. The candidate lookup is bounded to 100 recent successful deploy runs
 for that commit. Missing, expired or unreadable evidence never authorizes
-production.
+production. Release lookup is separately bounded to 100 recent successful
+main-branch release runs. A `workflow_run` run's metadata may name a newer
+main tip than the commit it built, so eligibility uses the downloaded
+manifest and provenance, not that run's metadata SHA. The artifact must bind
+the exact commit, repository, manifest digest and successful run/attempt.
+After approval, download that release artifact again and compare its source
+digest to the regenerated manifest before migrations.
 
 Production automatically selects the matching RC run, re-downloads its
 `staging-evidence` artifact, and checks schema 2, the tag version, commit,

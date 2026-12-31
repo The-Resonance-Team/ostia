@@ -46,7 +46,7 @@ if (!enabled) {
 }
 
 try {
-  verifyReleaseTag({ tag, sha, environment });
+  verifyReleaseTag({ tag, sha, environment, expectedRefSha: process.env.RELEASE_REF_SHA });
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Release tag validation failed');
   process.exit(1);

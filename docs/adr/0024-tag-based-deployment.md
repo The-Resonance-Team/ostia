@@ -19,6 +19,12 @@ Production candidate selection also checks that its environment already
 exists with required reviewers; a tag must not auto-create an unprotected
 environment when maintainer setup is incomplete.
 
+Preserve the verified tag ref object across the approval checkout, not just
+its peeled commit. Release eligibility verifies the downloaded manifest and
+provenance for the actual built commit and run/attempt: `workflow_run`
+metadata can name a newer main tip. The deploy job checks that artifact
+against its regenerated source digest before migration.
+
 A stable tag promotes only the same commit as a successful RC of the same
 version. Select its staging run automatically, then re-download its evidence
 and compare the source digest to the regenerated manifest before migration.
