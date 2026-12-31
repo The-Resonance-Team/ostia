@@ -97,6 +97,23 @@ unprotected approval settings fail closed instead of allowing Actions to
 create an unprotected production environment. This read does not change
 repository settings.
 
+The candidate job's workflow token (`contents: read` and `actions: read`)
+cannot read `GET /repos/{repository}/environments/production`: no scope in
+the workflow `permissions:` block grants Environments read. Maintainer-owned
+follow-up before any stable promotion: create a dedicated, least-privilege
+credential scoped only to this repository with Environments read (a
+fine-grained PAT with that repository permission set to read-only), store it as
+the repository secret `CANDIDATE_ENVIRONMENT_TOKEN`, and wire that one
+secret into the candidate step in `.github/workflows/deploy.yml` as
+`CANDIDATE_ENVIRONMENT_TOKEN: ${{ secrets.CANDIDATE_ENVIRONMENT_TOKEN }}`
+(alongside the existing workflow-token `GH_TOKEN`, which still covers the
+Actions lookups). Until that workflow line and secret exist, every stable
+candidate fails closed with an error naming `CANDIDATE_ENVIRONMENT_TOKEN`;
+RC/staging selection is unaffected. Verify the real credential can read
+the production environment and its required reviewers before relying on a
+stable tag: the simulated `gh` fixture in `candidate-fixture.mjs` supplies
+a fake dedicated token and cannot prove hosted token scopes.
+
 Then add the values. The names are identical in both environments; the
 values must not be, except the keys the manifest marks shared
 (`OSTIA_LOG_FORMAT`).
@@ -207,9 +224,23 @@ The web runtime serves the same shape at `/api/health` and `/api/version`.
 
 1. Create a new RC version on the known-good main commit and obtain fresh
    staging evidence, then create that version's stable tag on the same commit.
-   Never move or reuse release tags. The target commit must contain this tag
-   workflow; older incompatible commits need a reviewed forward-fix. There
-   is no arbitrary-SHA dispatch or emergency guard bypass.
+   Never move or reuse release tags. Before tagging, confirm that commit
+   still has eligible release evidence: a successful main `release.yml` run
+   among the 100 most recent successful release runs with an unexpired
+   `release-candidate-<run-id>` artifact (retained for 14 days). Rerunning
+   the deploy workflow cannot recreate that artifact. If the artifact has
+   expired but the original main `release.yml` run is still within that
+   100-run bound, rerun that original run first and wait for its new
+   successful attempt and fresh artifact; only then push the rollback RC
+   tag. A `workflow_dispatch` of `release.yml` on current `main` builds the
+   current tip, not an older known-good SHA, so it is not a substitute. If
+   the run is outside the 100-run bound (or rerunning it is unavailable),
+   there is no tag-only rebuild path: land a reviewed forward-fix commit on
+   current `main` restoring the known-good behaviour, let it obtain fresh
+   main/release evidence, and tag that commit instead. The target commit
+   must contain this tag workflow; older incompatible commits need a
+   reviewed forward-fix. There is no arbitrary-SHA dispatch or emergency
+   guard bypass.
 2. Database: the migration procedure is expand/contract. Never run a
    destructive down-migration during an incident; roll the app back when the
    schema is backward compatible, otherwise forward-fix. The migration runner

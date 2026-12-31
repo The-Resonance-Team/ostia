@@ -82,7 +82,7 @@ export function fixture(run) {
         "const path = require('node:path');",
         "const responses = JSON.parse(fs.readFileSync(process.env.FAKE_RESPONSES, 'utf8'));",
         'const args = process.argv.slice(2);',
-        "fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify(args) + '\\n');",
+        "fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify(args) + (process.env.GH_TOKEN === 'fixture-environment-token' ? ' dedicated-token' : '') + '\\n');",
         "if (responses.fail) { console.error('fixture-private-token'); process.exit(1); }",
         "if (args[0] === 'api') {",
         "  const endpoint = args.find((arg) => arg.startsWith('repos/'));",
@@ -101,7 +101,10 @@ export function fixture(run) {
       ].join('\n'),
     { mode: 0o755 },
   );
-  const invoke = (tag = 'v1.2.3-rc.1') => {
+  const invoke = (
+    tag = 'v1.2.3-rc.1',
+    { candidateEnvironmentToken = 'fixture-environment-token' } = {},
+  ) => {
     const output = join(dir, 'output');
     const data = join(dir, 'responses.json');
     const log = join(dir, 'gh.log');
@@ -113,6 +116,9 @@ export function fixture(run) {
       env: {
         PATH: bin,
         GH_TOKEN: 'fixture-only',
+        ...(candidateEnvironmentToken
+          ? { CANDIDATE_ENVIRONMENT_TOKEN: candidateEnvironmentToken }
+          : {}),
         GITHUB_REPOSITORY: repo,
         RELEASE_SHA: sha,
         RELEASE_TAG: tag,

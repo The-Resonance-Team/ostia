@@ -42,6 +42,20 @@ test('stable eligibility selects verified matching RC evidence rather than any g
     expect(result.exit).toBe(0);
     expect(result.output).toBe('release-run-id=20\nstaging-run-id=42\n');
     expect(result.calls).toContain('download');
+    expect(result.calls).toContain('environments/production');
+    expect(result.calls).toContain('dedicated-token');
+  });
+});
+
+test('stable tags fail closed without the dedicated environment-read credential', () => {
+  fixture(({ invoke }) => {
+    const result = invoke('v1.2.3', { candidateEnvironmentToken: false });
+    expect(result.exit).toBe(1);
+    expect(result.output).toBe('');
+    expect(result.error).toContain('CANDIDATE_ENVIRONMENT_TOKEN');
+    expect(result.calls).not.toContain('environments/production');
+    expect(result.calls).not.toContain('staging-evidence');
+    expect(invoke('v1.2.3-rc.1', { candidateEnvironmentToken: false }).exit).toBe(0);
   });
 });
 
