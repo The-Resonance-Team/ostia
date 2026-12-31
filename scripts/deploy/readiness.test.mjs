@@ -27,15 +27,24 @@ test('preflight lists missing names without logging the supplied values', () => 
     () => false,
   );
   expect(result.enabled).toBe(false);
-  expect(result.missing).toEqual(['DATABASE_URL', 'OSTIA_API_URL', 'infra/staging/deploy.sh']);
+  expect(result.missing).toEqual([
+    'DATABASE_URL',
+    'OSTIA_API_URL',
+    'infra/staging/deploy.sh',
+    'CLOUDFLARE_CONTAINERS_PAID_APPROVAL',
+  ]);
   expect(JSON.stringify(result)).not.toContain('fixture-private');
 });
 
-test('a complete staging target needs its own adapter, database and HTTPS API origin', () => {
+test('a configured target still needs a free-compatible hosting decision', () => {
   const staging = (path) => path === 'infra/staging/deploy.sh';
-  expect(deploymentReadiness(candidate, staging).enabled).toBe(true);
+  expect(deploymentReadiness(candidate, staging)).toEqual({
+    configured: true,
+    enabled: false,
+    missing: ['CLOUDFLARE_CONTAINERS_PAID_APPROVAL'],
+  });
   expect(
-    deploymentReadiness({ ...candidate, OSTIA_ENVIRONMENT: 'production' }, staging).enabled,
+    deploymentReadiness({ ...candidate, OSTIA_ENVIRONMENT: 'production' }, staging).configured,
   ).toBe(false);
   for (const url of [
     '',
@@ -44,7 +53,9 @@ test('a complete staging target needs its own adapter, database and HTTPS API or
     'https://staging.example.invalid',
     'https://staging.example.invalid.',
   ]) {
-    expect(deploymentReadiness({ ...candidate, OSTIA_API_URL: url }, staging).enabled).toBe(false);
+    expect(deploymentReadiness({ ...candidate, OSTIA_API_URL: url }, staging).configured).toBe(
+      false,
+    );
   }
   expect(() =>
     deploymentReadiness({ ...candidate, OSTIA_ENVIRONMENT: 'other' }, staging),
@@ -73,7 +84,7 @@ test('CLI blocks migration for an empty adapter or a directory and never runs th
     expect(run()).toEqual([1, 'enabled=false']);
     expect(readFileSync(summary, 'utf8')).toContain('infra/staging/deploy.sh');
     writeFileSync(adapter, 'touch adapter-ran\n');
-    expect(run()).toEqual([0, 'enabled=true']);
+    expect(run()).toEqual([1, 'enabled=false']);
     expect(existsSync(join(dir, 'adapter-ran'))).toBe(false);
     expect(run({ OSTIA_DEPLOY_ENABLED: 'false' })).toEqual([0, 'enabled=false']);
     expect(run({ OSTIA_ENVIRONMENT: 'production', OSTIA_DEPLOY_ENABLED: 'false' })).toEqual([

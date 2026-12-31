@@ -7,8 +7,13 @@ the proxy never sees or stores credentials.
 
 It is its own deployment because it needs a long-lived TCP listener. The API,
 web and worker do not hold one; the proxy runs as a separate process or
-container, in the same private network as MySQL (ADR 0019), and is never
+container, in the same private network as MySQL, and is never
 exposed on a public interface.
+
+**Hosting status:** [ADR 0023](../adr/0023-free-only-hosting.md) supersedes
+the paid container topology from ADR 0019. A free private TCP hosting path is
+not verified. The configurations below describe the proxy's network contract,
+not permission to provision a paid host or proof that staging runs this proxy.
 
 ## Topology
 
@@ -33,7 +38,7 @@ MySQL client ── private network ──▶ proxy :3307 ── private network
 
 The proxy must reach MySQL without crossing the public internet:
 
-- **Same private network** (the beta bundle, ADR 0019): use the MySQL private
+- **Same private network** (when verified for the selected free target): use the MySQL private
   address as `MYSQL_TARGET`, for example `mysql.internal:3306` behind the
   platform's private DNS. Do not use a public endpoint.
 - **VPC / WireGuard / Tailscale**: join the proxy host to the same private

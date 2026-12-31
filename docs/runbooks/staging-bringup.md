@@ -9,6 +9,13 @@
 > This document is public: it contains no secret, no real hostname and no
 > customer data. Values only the maintainer has are `<placeholders>`.
 
+**Cost boundary (2026-12-31):** [ADR 0023](../adr/0023-free-only-hosting.md)
+supersedes the paid container plan. Work is free-only, with no upgrade,
+trial, payment or usage-billed resource. The [current activation blockers](./staging.md#current-activation-blockers)
+take precedence over provisioning steps below. Keep staging disabled and do
+not deploy production. A pending account, runtime or product prerequisite is
+not a pass.
+
 ## How to use this checklist
 
 - Work top to bottom. Phases A-D make staging possible, E-G prove it, H is
@@ -53,7 +60,8 @@ Status markers are the handoff report's: **PASS** (done with evidence),
 failed; the cutover decision table decides) and **N/A** (reviewed, does not
 apply, with a reason).
 
-**Definition of done.** Staging is up when G2 and G3 have no FAIL. The
+**Definition of done.** Staging is up only when G2 and G3 are PASS; PENDING
+is not success. The
 environment is cutover-ready when G4 and the H preconditions pass. The task is
 closed when I1 and I2 are accepted.
 
@@ -138,22 +146,24 @@ cutover record; never in this repository.
   which zone it is scoped to; the DNS call in B3 is the functional test.
 - **Blocks:** B2-B4, C1, H.
 
-### A3. Fly.io account and organization
+### A3. Verify the permitted free hosting accounts
 
-Confirm access to the Fly.io organization that will run the beta bundle
-(ADR 0019). Record `<fly-org>` and later `<fly-app>` in the private cutover
-record. The repository has no adapter yet; `infra/<environment>/deploy.sh` is
-where the automation lands (C6), so this step is done in the platform console.
+Use the existing Cloudflare and Vercel accounts. Record the plan and deploy
+availability, without an upgrade or trial. Do not create a Fly.io, Railway or
+Render organization for the withdrawn plan. The 2026-12-31 observations and
+compatibility gaps are in the staging runbook; they do not prove that a free
+runtime is available. Any separate database provider must also stay free.
 
 - **Owner:** Maintainer
-- **Evidence:** a redacted console screenshot showing the organization and the
-  Singapore region choice; the values stay in the private record.
+- **Evidence:** dated, redacted plan and account-status observations; the
+  runtime compatibility result. Account identifiers stay in the private record.
 - **Blocks:** C1, C6, C7.
 
 ### A4. Decide the identity provider (open)
 
 No identity provider is chosen in the repository yet; the map lists it as not
-yet specified. ADR 0022 fixes the requirements: an OAuth/OIDC authorization-code
+yet specified. The default code rejects real sign-in, so this requires an
+implementation as well as account configuration. ADR 0022 fixes the requirements: an OAuth/OIDC authorization-code
 client with **exactly one** registered redirect URI on the apex (no wildcard),
 an identity session on the apex and a host-only tenant session after the
 handoff. Record the decision (an ADR is preferred) with the provider, the
@@ -268,30 +278,37 @@ staging and production.
 
 ## Phase C - Platform
 
-### C1. Create the Fly.io app in Singapore
+### C1. Verify a free-compatible runtime before provisioning
 
-Create the app (and any Machines) in the Singapore region (ADR 0019, ADR 0021)
-in the organization from A3. Record `<fly-app>` and the platform region code in
-the private record.
+This item is PENDING under ADR 0023. Do not create the former Fly.io bundle or
+activate Cloudflare Containers on a paid plan. Verify the API build/runtime,
+worker scheduling and private TCP path on a free-compatible target first.
+Keep Singapore preferred for API/database placement, but verify the actual
+product regions and connectivity instead of assuming a shared network.
 
 - **Owner:** Platform
-- **Evidence:** a redacted console screenshot showing the app and the Singapore
-  region; the private record entry.
+- **Evidence:** a reviewed compatibility result and later an authorized free
+  runtime's region and network evidence. No deployment is claimed yet.
 - **Blocks:** C2, C6, C7.
 
-### C2. Provision managed PostgreSQL with PITR
+### C2. Verify free PostgreSQL and its backup limits
 
-Provision managed PostgreSQL in Singapore, reachable from the app over the
-private network, with point-in-time restore and a daily logical dump
-(ADR 0020). Check the plan's connection, storage and PITR limits before
-purchase. Store the connection string as `DATABASE_URL` (secret) and verify:
+Complete authorized database sign-in, then verify a genuinely free plan with
+no trial or payment. Keep PostgreSQL's transaction and RLS requirements
+(ADR 0020); do not substitute D1 or an ephemeral container database. Verify
+connection, storage, region, TLS and backup limits. The production PITR
+requirement and managed restore drill stay PENDING if the free plan does not
+provide them. Do not purchase a plan to close this checklist.
+
+Once a free database is authorized and provisioned, store its connection
+string as `DATABASE_URL` (secret) and verify:
 
 ```sh
 psql "$DATABASE_URL" -c 'SELECT version();'
 ```
 
 - **Owner:** Platform
-- **Evidence:** the plan/limits and PITR retention screenshot, the `psql`
+- **Evidence:** the free plan/limits and actual backup retention, the `psql`
   output and the `DATABASE_URL` secret name (never the value).
 - **Blocks:** C9, G1, G4, H.
 
@@ -363,6 +380,9 @@ in a GitHub environment: `CONTROL_MCP_BRIDGE_TOKEN`, `OSTIA_SMOKE_BASE_URL`,
 
 ### C5. Fill the production variables and secrets
 
+Not authorized in the current staging-only, free-only work. Keep production
+disabled; the steps below apply only to a later approved promotion.
+
 Repeat C4 for the `production` environment with production-only values. No key
 may share a value between the environments except `OSTIA_LOG_FORMAT`
 (`environments.json`); never copy a production credential into staging or the
@@ -376,18 +396,21 @@ other way around.
 
 ### C6. Add the deploy adapter
 
-Write an idempotent `infra/<environment>/deploy.sh` that receives
-`OSTIA_ENVIRONMENT` and `RELEASE_SHA` (see `scripts/deploy/deploy.mjs`) and
-deploys the API, web, worker and proxy containers on the platform. Until it
-exists the deploy script refuses to fake a deploy:
+This item is PENDING until C1 establishes a free-compatible target. Write an
+idempotent `infra/<environment>/deploy.sh` for that target, receiving
+`OSTIA_ENVIRONMENT` and `RELEASE_SHA` (see `scripts/deploy/deploy.mjs`). Do not
+commit a no-op adapter or deploy the placeholder worker. Both entry points
+enforce the checked-in cost block even when an adapter file exists:
 
 ```sh
 bun scripts/deploy/deploy.mjs --environment staging --sha <candidate-sha>
 ```
 
 - **Owner:** Platform
-- **Evidence:** the adapter PR and a local dry run: the refusal before, then
-  `{"event":"deploy.start"}` and `{"event":"deploy.complete"}` after.
+- **Evidence:** a reviewed real adapter and successful/failed provider CLI
+  simulations, followed by C7's hosted smoke when authorized. A local
+  `deploy.complete` from a simulated CLI is not hosted evidence. The current
+  tests prove refusal only; no successful provider adapter is claimed.
 - **Blocks:** C7.
 
 ### C7. Run the first staging deploy and smoke it

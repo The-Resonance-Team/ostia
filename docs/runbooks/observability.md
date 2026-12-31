@@ -136,8 +136,10 @@ contact points are environment secrets and are never committed.
 
 ## Provisioning at staging bring-up
 
-1. Provision one Grafana stack, Prometheus and Alertmanager per environment
-   (ADR 0019 hosting), with separate credentials.
+1. Verify a free-compatible observability path under
+   [ADR 0023](../adr/0023-free-only-hosting.md), with separate credentials per
+   environment. Do not purchase a stack or assume the former container
+   topology is available. Hosted setup remains PENDING until then.
 2. Scrape the API and proxy `/metrics`; add `environment` as a target label.
 3. Ship JSON logs to Loki and set the dashboards' Loki datasource.
 4. Follow the blackbox and PostgreSQL steps above; remove the PENDING notes

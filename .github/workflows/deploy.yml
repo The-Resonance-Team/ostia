@@ -48,6 +48,10 @@ jobs:
     env:
       OSTIA_ENVIRONMENT: ${{ github.event_name == 'workflow_run' && 'staging' || github.event.inputs.environment }}
       RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.event.inputs.release-sha }}
+      # Both entry points use the same secret-free readiness inputs.
+      OSTIA_DEPLOY_ENABLED: ${{ vars.OSTIA_DEPLOY_ENABLED }}
+      OSTIA_API_URL: ${{ vars.OSTIA_API_URL }}
+      DATABASE_CONFIGURED: ${{ secrets.DATABASE_URL != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,10 +90,6 @@ jobs:
           --manifest .scratch/release/manifest.json
       - name: Check deployment readiness
         id: ready
-        env:
-          OSTIA_DEPLOY_ENABLED: ${{ vars.OSTIA_DEPLOY_ENABLED }}
-          OSTIA_API_URL: ${{ vars.OSTIA_API_URL }}
-          DATABASE_CONFIGURED: ${{ secrets.DATABASE_URL != '' }}
         run: bun scripts/deploy/readiness.mjs
       - name: Migration job
         if: steps.ready.outputs.enabled == 'true'

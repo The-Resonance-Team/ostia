@@ -37,6 +37,9 @@ export function checkDeployWorkflow(source) {
   }
   require(/name: Migration job\s+if: steps\.ready\.outputs\.enabled == 'true'/u, 'migration job must require deployment readiness');
   require(/name: Deploy candidate\s+if: steps\.ready\.outputs\.enabled == 'true'/u, 'deploy must require deployment readiness');
+  require(/^ {6}OSTIA_DEPLOY_ENABLED: \$\{\{ vars\.OSTIA_DEPLOY_ENABLED \}\}$/mu, 'both deploy entry points must share the deployment flag');
+  require(/^ {6}OSTIA_API_URL: \$\{\{ vars\.OSTIA_API_URL \}\}$/mu, 'both deploy entry points must share the API origin');
+  require(/^ {6}DATABASE_CONFIGURED: \$\{\{ secrets\.DATABASE_URL != '' \}\}$/mu, 'both deploy entry points must share database presence without its value');
   const policy = source.indexOf('scripts/release/policy-gate.mjs');
   if (guard === -1) problems.push('production deploy guard is missing');
   else {

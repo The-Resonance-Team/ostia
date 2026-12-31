@@ -21,6 +21,9 @@
       "wrangler": "4.176.0"
     }
   },
+  "overrides": {
+    "ws": "8.23.4"
+  },
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
